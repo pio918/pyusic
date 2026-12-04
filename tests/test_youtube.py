@@ -303,3 +303,23 @@ def test_store_uses_injected_directories(tmp_path):
     assert store.file == cfg / "library.json"
     assert store._list_file("https://example/list").parent == cache / "lists"
     assert (cache / "lists").is_dir() and (cache / "thumbs").is_dir()
+
+
+def test_library_json_is_versioned_and_keeps_device_id(tmp_path):
+    a = yt.Store(tmp_path / "c", tmp_path / "k")
+    a.add("x", "https://example/list")
+    data = json.loads(a.file.read_text())
+    assert data["schema_version"] == yt.SCHEMA_VERSION and data["device_id"] == a.device_id and data["modified"] > 0
+    b = yt.Store(tmp_path / "c", tmp_path / "k")
+    assert b.device_id == a.device_id and b.playlists[0]["url"] == "https://example/list"
+
+
+def test_old_library_without_new_fields_loads_and_unknown_keys_survive(tmp_path):
+    cfg = tmp_path / "c"
+    cfg.mkdir()
+    (cfg / "library.json").write_text(json.dumps({"playlists": [{"name": "old", "url": "u"}], "future": {"a": 1}}))
+    s = yt.Store(cfg, tmp_path / "k")
+    assert s.playlists[0]["name"] == "old" and s.device_id
+    s.save()
+    data = json.loads((cfg / "library.json").read_text())
+    assert data["future"] == {"a": 1} and data["schema_version"] == 1

@@ -7,6 +7,7 @@ import json
 import os
 import re
 import time
+import uuid
 import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -407,8 +408,14 @@ def make_zip(folder: Path, zip_path: Path) -> None:
 # --------------------------------------------------------------------------- storage
 
 
+SCHEMA_VERSION = 1
+
+
 class Store:
-    """Saved playlists, settings, and cached track lists."""
+    """Saved playlists, settings, and cached track lists.
+
+    library.json carries `schema_version`, a stable `device_id` and a `modified` timestamp, the groundwork
+    for syncing between devices later. Keys this version does not know are kept on save (a newer app wrote them)."""
 
     def __init__(self, config_dir: Path | None = None, cache_dir: Path | None = None) -> None:
         """Directories are injected (Android has its own); default to the XDG ones."""
@@ -421,6 +428,9 @@ class Store:
         self.playlists: list[dict] = []
         self.favorites: list[Track] = []
         self.dead: dict[str, str] = {}     # track id -> why it failed for good (see player.is_permanent)
+        self.device_id = uuid.uuid4().hex
+        self.modified = 0.0
+        self.extra: dict = {}              # unknown top-level keys, written back untouched
         self.settings: dict = {"volume": 70, "shuffle": False, "repeat": "off",
                                "viz_mode": "bars", "viz_color": "theme", "viz_gain": 1.0}
         try:
@@ -430,7 +440,12 @@ class Store:
             dead = data.get("dead")
             self.dead = {str(k): str(v) for k, v in dead.items()} if isinstance(dead, dict) else {}
             self.settings.update(data.get("settings", {}))
-        except (OSError, ValueError, TypeError):
+            if isinstance(data.get("device_id"), str) and data["device_id"]:
+                self.device_id = data["device_id"]
+            self.modified = float(data.get("modified", 0) or 0)
+            known = {"schema_version", "device_id", "modified", "playlists", "favorites", "dead", "settings"}
+            self.extra = {k: v for k, v in data.items() if k not in known}
+        except (OSError, ValueError, TypeError, AttributeError):
             pass
 
     def is_fav(self, track_id: str) -> bool:
@@ -467,8 +482,10 @@ class Store:
 
     def save(self) -> None:
         tmp = self.file.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"playlists": self.playlists, "settings": self.settings,
-                                   "favorites": [asdict(t) for t in self.favorites],
+        self.modified = time.time()
+        tmp.write_text(json.dumps({**self.extra, "schema_version": SCHEMA_VERSION, "device_id": self.device_id,
+                                   "modified": self.modified, "playlists": self.playlists,
+                                   "settings": self.settings, "favorites": [asdict(t) for t in self.favorites],
                                    "dead": self.dead}, indent=2))
         tmp.replace(self.file)
 
