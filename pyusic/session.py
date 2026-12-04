@@ -8,7 +8,7 @@ import asyncio
 from pathlib import Path
 from typing import Callable
 
-from .player import is_permanent
+from .reasons import is_permanent
 from .playqueue import PlayQueue
 from .sleep import SleepTimer
 from .youtube import ResolveCache, Store, Stream, Track, choose, resolve
