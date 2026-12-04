@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import random
 import shutil
 import signal
 import sys
@@ -44,6 +43,7 @@ except Exception:  # library layout changed: fall back to its default quality
 from . import viz
 from .control import Control, send as ctl_send
 from .player import Player, PlayerError
+from .playqueue import PlayQueue
 from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, get_thumbnail, search)
 
 # --------------------------------------------------------------------------- theme
@@ -483,9 +483,7 @@ class Pyusic(App):
         self.search_results: tuple[str, list[Track]] | None = None
         self.opened: str | None = None      # id of the opened sidebar entry
         # playback
-        self.queue: list[Track] = []
-        self.order: list[int] = []
-        self.pos = -1
+        self.queue = PlayQueue()
         self.current: Track | None = None
         self.position = 0.0
         self.duration = 0.0
@@ -956,24 +954,12 @@ class Pyusic(App):
     async def _track_selected(self, e: OptionList.OptionSelected) -> None:
         await self.play_queue(self.view, e.option_index)
 
-    def build_order(self, first: int) -> None:
-        self.order = list(range(len(self.queue)))
-        if self.shuffle:
-            rest = [i for i in self.order if i != first]
-            random.shuffle(rest)
-            self.order = [first] + rest
-            self.pos = 0
-        else:
-            self.pos = first
-
     async def play_queue(self, tracks: list[Track], start: int) -> None:
-        self.queue = list(tracks)
-        self.build_order(start)
-        await self.play_pos(self.pos)
+        self.queue.load(tracks, start, self.shuffle)
+        await self.play_pos(self.queue.pos)
 
     async def play_pos(self, pos: int) -> None:
-        self.pos = pos
-        track = self.queue[self.order[pos]]
+        track = self.queue.select(pos)
         self.current = track
         self.position, self.duration, self.loading, self.paused = 0.0, float(track.duration), True, False
         self._shown_sec = -1
@@ -1001,21 +987,11 @@ class Pyusic(App):
     async def advance(self, step: int, auto: bool = False) -> None:
         if not self.queue:
             return
-        if auto and self.repeat == "one":
-            await self.play_pos(self.pos)
-            return
-        nxt = self.pos + step
-        if nxt >= len(self.order):
-            if self.repeat == "all" or not auto:
-                if self.shuffle:
-                    self.build_order(random.randrange(len(self.queue)))
-                nxt = 0
-            else:
-                await self.stop_playback()
-                return
-        elif nxt < 0:
-            nxt = 0
-        await self.play_pos(nxt)
+        nxt = self.queue.step(step, self.repeat, self.shuffle, auto)
+        if nxt is None:
+            await self.stop_playback()
+        else:
+            await self.play_pos(nxt)
 
     async def stop_playback(self) -> None:
         await self.player.stop()
@@ -1084,7 +1060,7 @@ class Pyusic(App):
         await self.advance(1)
 
     async def action_prev(self) -> None:
-        if self.position > 4 or self.pos <= 0:
+        if self.position > 4 or self.queue.pos <= 0:
             await self.player.cmd("seek", 0, "absolute")
         else:
             await self.advance(-1)
@@ -1101,9 +1077,7 @@ class Pyusic(App):
 
     def action_shuffle(self) -> None:
         self.shuffle = not self.shuffle
-        if self.queue:
-            cur = self.order[self.pos]
-            self.build_order(cur)
+        self.queue.reshuffle(self.shuffle)
         self.update_now_ui()
 
     def action_quality(self) -> None:
