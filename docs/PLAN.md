@@ -23,6 +23,16 @@ Ordine = priorità. Ogni fase è indipendente e rilasciabile da sola. Stime: S �
 | 3.3 Testi, 4 Omarchy/scrobbling | **non fatti**: servizi esterni, in attesa di OK |
 | 5 Divisione `app.py`, 6 Pacchetto | non fatti (da fare a codice stabile) |
 
+## Lista della spesa (idee approvate a parole, non ancora iniziate)
+
+Si parte solo quando l'utente dà il via.
+
+- **Schermata di aiuto `?` da sistemare** (screenshot 2026-12-04): le righe lunghe vanno a capo senza rientro
+  e finiscono sotto la colonna dei tasti, la finestra è stretta (64 colonne) e alta, e le righe nuove (`U`, `f`,
+  `e E o`, `l`, `z`, `Q`) sono troppo lunghe. Da fare: descrizioni più corte, tabella a due colonne con rientro
+  fisso, finestra più larga con scorrimento se non ci sta, righe aggiunte in `HELP` verificate a larghezze diverse.
+- Titolo vero nei tasti multimediali (MPRIS), radio dal brano (`R`), brani morti segnati, test della UI.
+
 ---
 
 ## Fase 0 — Fondamenta (S)
