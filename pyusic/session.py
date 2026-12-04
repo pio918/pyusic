@@ -10,9 +10,11 @@ from typing import Callable
 
 from .player import is_permanent
 from .playqueue import PlayQueue
+from .sleep import SleepTimer
 from .youtube import ResolveCache, Store, Stream, Track, choose, resolve
 
 STREAM_MODES = ["auto", "opus", "hls"]
+STREAM_LABELS = {"auto": "auto (Opus, HLS if refused)", "opus": "Opus only (~143k, best)", "hls": "HLS only (AAC ~133k, most compatible)"}
 # yt-dlp format used only on the old slow path (mpv's own ytdl hook)
 HLS_FORMAT = "ba[protocol^=m3u8]/bestaudio/best"
 
@@ -36,6 +38,9 @@ class Session:
         self.resolved = ResolveCache()
         self.offline: dict[str, Path] = {}
         self.errors_in_a_row = 0
+        self.sleep = SleepTimer()
+        self._sleep_base: float | None = None   # volume before the fade-out started
+        self._sleep_shown = -1
         self._shown_sec = -1
         self._direct_for: str | None = None   # track id currently playing from a pre-resolved URL
         self._hls_for: str | None = None      # track id currently playing via the HLS fallback
@@ -224,3 +229,92 @@ class Session:
                 else:
                     self.say(f"Can't play “{self.current.title}”{why} — skipping", severity="warning")
                     self.spawn(self.advance(1, auto=True))
+
+    # ---- commands (what a remote, a key or a button asks for) ----
+
+    async def toggle_pause(self) -> None:
+        await self.player.cmd("cycle", "pause")
+
+    async def prev(self) -> None:
+        if self.position > 4 or self.queue.pos <= 0:
+            await self.player.cmd("seek", 0, "absolute")
+        else:
+            await self.advance(-1)
+
+    async def seek(self, secs: float) -> None:
+        if self.current:
+            await self.player.cmd("seek", secs, "relative")
+
+    async def change_volume(self, delta: float) -> None:
+        await self.player.cmd("set_property", "volume", max(0, min(130, self.volume + delta)))
+
+    async def toggle_mute(self) -> None:
+        await self.player.cmd("cycle", "mute")
+
+    def toggle_shuffle(self) -> None:
+        self.shuffle = not self.shuffle
+        self.queue.reshuffle(self.shuffle)
+        self.ui_now()
+
+    def cycle_repeat(self) -> None:
+        self.repeat = {"off": "all", "all": "one", "one": "off"}[self.repeat]
+        self.ui_now()
+
+    def cycle_stream(self) -> None:
+        self.stream = STREAM_MODES[(STREAM_MODES.index(self.stream) + 1) % len(STREAM_MODES)]
+        self.store.settings["stream"] = self.stream
+        self.store.save()
+        self.say(f"stream: {STREAM_LABELS[self.stream]} (applies from the next track)", timeout=3)
+
+    async def toggle_normalize(self) -> None:
+        self.normalize = not self.normalize
+        self.store.settings["normalize"] = self.normalize
+        self.store.save()
+        await self.player.set_normalize(self.normalize)
+        self.say(f"loudness normalisation: {'on' if self.normalize else 'off'}", timeout=2)
+
+    def toggle_favorite(self, t: Track) -> bool:
+        added = self.store.toggle_fav(t)
+        self.say(f"{'★ added to' if added else 'removed from'} favorites: {t.title}", timeout=2)
+        return added
+
+    def enqueue(self, t: Track, front: bool = False) -> int:
+        place = self.queue.enqueue(t, front)
+        self.say(f"Up next #{place}: {t.title}", timeout=2)
+        return place
+
+    # ---- sleep timer ----
+
+    def set_sleep(self, minutes: float) -> None:
+        if minutes != self.sleep.minutes_left() or not self.sleep.active:
+            self.sleep.start(minutes)
+        asyncio.create_task(self._restore_volume())
+        self.say(f"sleep timer: {int(minutes)} min" if minutes else "sleep timer: off", timeout=2)
+        self._sleep_shown = -1
+        self.ui_now()
+
+    async def _restore_volume(self) -> None:
+        if self._sleep_base is not None:
+            await self.player.cmd("set_property", "volume", self._sleep_base)
+            self._sleep_base = None
+
+    async def sleep_tick(self) -> None:
+        if not self.sleep.active:
+            return
+        if self.sleep.expired():
+            self.sleep.cancel()
+            if self.current is not None and not self.paused:
+                await self.player.cmd("set_property", "pause", True)
+            await self._restore_volume()
+            self.say("sleep timer: paused", timeout=5)
+            self.ui_now()
+            return
+        f = self.sleep.volume_factor()
+        if f < 1.0:
+            if self._sleep_base is None:
+                self._sleep_base = self.volume
+            await self.player.cmd("set_property", "volume", self._sleep_base * f)
+        mins = self.sleep.minutes_left()
+        if mins != self._sleep_shown:
+            self._sleep_shown = mins
+            self.ui_now()

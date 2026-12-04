@@ -48,7 +48,7 @@ from .player import Player, PlayerError, is_permanent
 from .playqueue import PlayQueue
 from .sleep import SleepTimer
 from .covers import get_thumbnail
-from .session import HLS_FORMAT, STREAM_MODES, Session
+from .session import HLS_FORMAT, STREAM_LABELS, STREAM_MODES, Session
 from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, search, radio, ytdlp_update, ResolveCache, resolve, choose, Stream)
 
 # --------------------------------------------------------------------------- theme
@@ -318,7 +318,6 @@ class Choice(ModalScreen[str | None]):
         self.dismiss(what or None)
 
 
-STREAM_LABELS = {"auto": "auto (Opus, HLS if refused)", "opus": "Opus only (~143k, best)", "hls": "HLS only (AAC ~133k, most compatible)"}
 
 
 class UpNext(ModalScreen[None]):
@@ -542,9 +541,6 @@ class Pyusic(Session, App):
         self.opened: str | None = None      # id of the opened sidebar entry
         # playback
         self.art_src = None
-        self.sleep = SleepTimer()
-        self._sleep_base: float | None = None   # volume before the fade-out started
-        self._sleep_shown = -1
         self.resume: dict | None = self.store.settings.get("resume") if resume and isinstance(self.store.settings.get("resume"), dict) else None
         self.queue_src: str | None = None    # url of the saved playlist the queue came from
         self.analyzer: viz.Analyzer | None = None
@@ -1140,25 +1136,19 @@ class Pyusic(Session, App):
         await self.advance(1)
 
     async def action_prev(self) -> None:
-        if self.position > 4 or self.queue.pos <= 0:
-            await self.player.cmd("seek", 0, "absolute")
-        else:
-            await self.advance(-1)
+        await self.prev()
 
     async def action_seek(self, secs: int) -> None:
-        if self.current:
-            await self.player.cmd("seek", secs, "relative")
+        await self.seek(secs)
 
     async def action_volume(self, delta: int) -> None:
-        await self.player.cmd("set_property", "volume", max(0, min(130, self.volume + delta)))
+        await self.change_volume(delta)
 
     async def action_mute(self) -> None:
-        await self.player.cmd("cycle", "mute")
+        await self.toggle_mute()
 
     def action_shuffle(self) -> None:
-        self.shuffle = not self.shuffle
-        self.queue.reshuffle(self.shuffle)
-        self.update_now_ui()
+        self.toggle_shuffle()
 
     def action_update_ytdlp(self) -> None:
         async def go() -> None:
@@ -1174,46 +1164,8 @@ class Pyusic(Session, App):
     def action_sleep_cycle(self) -> None:
         self.set_sleep(self.sleep.cycle())
 
-    def set_sleep(self, minutes: float) -> None:
-        if minutes != self.sleep.minutes_left() or not self.sleep.active:
-            self.sleep.start(minutes)
-        asyncio.create_task(self._restore_volume())
-        self.notify(f"sleep timer: {int(minutes)} min" if minutes else "sleep timer: off", timeout=2)
-        self._sleep_shown = -1
-        self.update_now_ui()
-
-    async def _restore_volume(self) -> None:
-        if self._sleep_base is not None:
-            await self.player.cmd("set_property", "volume", self._sleep_base)
-            self._sleep_base = None
-
-    async def sleep_tick(self) -> None:
-        if not self.sleep.active:
-            return
-        if self.sleep.expired():
-            self.sleep.cancel()
-            if self.current is not None and not self.paused:
-                await self.player.cmd("set_property", "pause", True)
-            await self._restore_volume()
-            self.notify("sleep timer: paused", timeout=5)
-            self.update_now_ui()
-            return
-        f = self.sleep.volume_factor()
-        if f < 1.0:
-            if self._sleep_base is None:
-                self._sleep_base = self.volume
-            await self.player.cmd("set_property", "volume", self._sleep_base * f)
-        mins = self.sleep.minutes_left()
-        if mins != self._sleep_shown:
-            self._sleep_shown = mins
-            self.update_now_ui()
-
     async def action_normalize(self) -> None:
-        self.normalize = not self.normalize
-        self.store.settings["normalize"] = self.normalize
-        self.store.save()
-        await self.player.set_normalize(self.normalize)
-        self.notify(f"loudness normalisation: {'on' if self.normalize else 'off'}", timeout=2)
+        await self.toggle_normalize()
 
     def action_favorite(self) -> None:
         ol = self.query_one("#tracks", OptionList)
@@ -1223,8 +1175,7 @@ class Pyusic(Session, App):
             t = self.current
         if t is None or t.is_local_file:
             return
-        added = self.store.toggle_fav(t)
-        self.notify(f"{'★ added to' if added else 'removed from'} favorites: {t.title}", timeout=2)
+        self.toggle_favorite(t)
         hl = ol.highlighted
         self.refresh_sidebar()
         if self.opened == "fav":
@@ -1244,21 +1195,16 @@ class Pyusic(Session, App):
         if i is None or not (0 <= i < len(self.view)):
             return
         t = self.view[i]
-        place = self.queue.enqueue(t, front)
-        self.notify(f"Up next #{place}: {t.title}", timeout=2)
+        self.enqueue(t, front)
 
     def action_show_queue(self) -> None:
         self.ask(UpNext(self.queue), lambda _: None)
 
     def action_quality(self) -> None:
-        self.stream = STREAM_MODES[(STREAM_MODES.index(self.stream) + 1) % len(STREAM_MODES)]
-        self.store.settings["stream"] = self.stream
-        self.store.save()
-        self.notify(f"stream: {STREAM_LABELS[self.stream]} (applies from the next track)", timeout=3)
+        self.cycle_stream()
 
     def action_repeat(self) -> None:
-        self.repeat = {"off": "all", "all": "one", "one": "off"}[self.repeat]
-        self.update_now_ui()
+        self.cycle_repeat()
 
     @on(Slider.Changed)
     async def _slider(self, e: Slider.Changed) -> None:
