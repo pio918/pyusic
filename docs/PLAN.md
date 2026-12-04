@@ -31,7 +31,7 @@ Si parte solo quando l'utente dà il via.
   e finiscono sotto la colonna dei tasti, la finestra è stretta (64 colonne) e alta, e le righe nuove (`U`, `f`,
   `e E o`, `l`, `z`, `Q`) sono troppo lunghe. Da fare: descrizioni più corte, tabella a due colonne con rientro
   fisso, finestra più larga con scorrimento se non ci sta, righe aggiunte in `HELP` verificate a larghezze diverse.
-- **Fallback 403 più veloce** (piano dettagliato in `docs/PLAN-403.md`, in esecuzione): una sola risoluzione yt-dlp, scelta del formato
+- **Fallback 403 più veloce** (**fatto**, piano ed esito in `docs/PLAN-403.md`): una sola risoluzione yt-dlp, scelta del formato
   prevista dal parametro `spc` dell'URL, HLS già pronto dalla stessa risposta se serve ripiegare.
 
 Piccole (S)

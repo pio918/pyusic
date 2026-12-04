@@ -142,3 +142,23 @@ Rollback: ogni passo è un commit sul branch; `git revert` del commit di B (o di
 - **`resolve` dentro `play_track`** blocca l'avvio finché dura (stessa attesa dell'hook di mpv); protetto dal controllo
   `self.current is track`.
 - **HLS di alcuni video assente** (dirette, premiere): `choose` ripiega su Opus, e in caso di 403 resta il vecchio percorso.
+
+## Esito (2026-12-04)
+
+Eseguito con due agenti haiku in sequenza (A: `youtube.py` + test + fixture; B: `app.py`), con revisione dei diff e
+prove end-to-end fatte a mano con l'app vera e mpv reale (volume a zero, configurazione finta).
+
+| Prova | Prima | Dopo |
+|---|---|---|
+| Video con `spc`, modalità `auto` | ~9 s, passando da un 403 | **5,6 s**, nessun errore, una risoluzione |
+| Video senza `spc`, `auto` | ~3,5 s | 3,5 s, resta in Opus |
+| Euristica sbagliata (403 forzato) | ~9-10 s, due risoluzioni | **5,7-6,9 s**, una risoluzione, errore a ~3,7 s e HLS già pronto |
+| Cambio brano durante la risoluzione | — | parte solo il brano nuovo (1 chiamata a `play`) |
+| Modalità `opus` e `hls` | — | scelgono ancora Opus e HLS come da `Q` |
+
+Note:
+- Il confronto "prima" dei 9 s è la misura fatta prima del lavoro (vedi sopra), non rieseguita sul vecchio codice.
+- Una prima versione della prova 3 era sbagliata: il brano precedente suonava ancora e i suoi aggiornamenti di posizione
+  sembravano il primo audio del nuovo. Rifatta fermando mpv tra le prove.
+- Limite rimasto: con l'euristica sbagliata il brano passa comunque dall'errore (circa 3,7 s attesi per la prima risoluzione
+  + ~2-3 s di ripiego). Evitarlo del tutto non è possibile senza sapere in anticipo che YouTube rifiuta.
