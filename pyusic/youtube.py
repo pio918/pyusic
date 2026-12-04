@@ -11,6 +11,7 @@ import time
 import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 from PIL import Image, ImageChops
 
@@ -78,60 +79,93 @@ async def _ytdlp_json(*args: str) -> dict:
 
 
 @dataclass
-class Resolved:
+class Stream:
     url: str
-    user_agent: str
-    fmt: str
-    at: float
+    user_agent: str            # http_headers["User-Agent"] of the format, "" if absent
+
+
+@dataclass
+class Resolution:
+    opus: Stream | None        # best direct audio format (https), the last one yt-dlp lists
+    hls: Stream | None         # best HLS audio format (m3u8*), the last one yt-dlp lists
+    at: float                  # time.time() of the resolution
+
+    @property
+    def opus_refused(self) -> bool:
+        """YouTube refuses direct URLs carrying the `spc` parameter (403), so HLS is the way in."""
+        if self.opus is None:
+            return False
+        return "spc" in parse_qs(urlparse(self.opus.url).query)
+
+
+def _stream(f: dict) -> Stream:
+    return Stream(f["url"], (f.get("http_headers") or {}).get("User-Agent", ""))
+
+
+def pick_streams(data: dict) -> Resolution | None:
+    """Best direct and HLS audio URLs from `yt-dlp -J` output (no -f), or None if neither exists."""
+    direct: Stream | None = None
+    hls: Stream | None = None
+    for f in data.get("formats") or []:
+        url = f.get("url") or ""
+        if f.get("vcodec") != "none" or not url.startswith("http") or f.get("protocol") == "mhtml":
+            continue                                   # video, storyboard or unusable URL
+        proto = f.get("protocol") or ""
+        if proto.startswith("m3u8"):
+            hls = _stream(f)                           # HLS audio has acodec None: allowed
+        elif proto == "https" and f.get("acodec") not in (None, "none"):
+            direct = _stream(f)
+    if direct is None and hls is None:
+        return None
+    return Resolution(direct, hls, time.time())
+
+
+def choose(res: Resolution, mode: str) -> tuple[Stream, str] | None:
+    """Which stream to play for `mode` ("auto", "opus" or "hls"), and its kind ("opus" or "hls")."""
+    opus = (res.opus, "opus") if res.opus is not None else None
+    hls = (res.hls, "hls") if res.hls is not None else None
+    if mode == "hls":
+        order = [hls, opus]
+    elif mode == "opus":
+        order = [opus, hls]
+    else:                                              # "auto" (and any unknown mode)
+        order = [opus, hls] if not res.opus_refused else [hls, opus]
+    return next((c for c in order if c is not None), None)
+
+
+async def resolve(track: Track) -> Resolution | None:
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "yt-dlp", "--no-warnings", "--no-playlist", "-J", track.url,
+            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        out, _ = await proc.communicate()
+        return pick_streams(json.loads(out))
+    except (OSError, ValueError):
+        return None
 
 
 class ResolveCache:
-    """Direct stream URLs resolved ahead of time, so the next track starts without the ~4 s yt-dlp wait."""
+    """Streams resolved ahead of time, so the next track starts without the ~4 s yt-dlp wait."""
     TTL = 3600       # YouTube URLs live ~6 h; be conservative
     MAX = 8
 
     def __init__(self) -> None:
-        self._d: dict[str, Resolved] = {}
+        self._d: dict[str, Resolution] = {}
 
-    def get(self, track_id: str, fmt: str) -> Resolved | None:
+    def get(self, track_id: str) -> Resolution | None:
         r = self._d.get(track_id)
-        if r and r.fmt == fmt and time.time() - r.at < self.TTL:
+        if r and time.time() - r.at < self.TTL:
             return r
         return None
 
-    def put(self, track_id: str, r: Resolved) -> None:
+    def put(self, track_id: str, res: Resolution) -> None:
         self._d.pop(track_id, None)
-        self._d[track_id] = r
+        self._d[track_id] = res
         while len(self._d) > self.MAX:
             self._d.pop(next(iter(self._d)))
 
     def drop(self, track_id: str) -> None:
         self._d.pop(track_id, None)
-
-
-def pick_stream(data: dict, fmt: str) -> Resolved | None:
-    """One playable audio URL (+ the User-Agent it needs) from yt-dlp's -J output, or None."""
-    f = data
-    if data.get("requested_formats"):
-        if len(data["requested_formats"]) != 1:     # separate video+audio: leave it to mpv's own ytdl hook
-            return None
-        f = data["requested_formats"][0]
-    url = f.get("url")
-    if not url or not url.startswith("http"):
-        return None
-    ua = (f.get("http_headers") or {}).get("User-Agent", "")
-    return Resolved(url, ua, fmt, time.time())
-
-
-async def resolve(track: Track, fmt: str) -> Resolved | None:
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            "yt-dlp", "--no-warnings", "--no-playlist", "-J", "-f", fmt, track.url,
-            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-        out, _ = await proc.communicate()
-        return pick_stream(json.loads(out), fmt)
-    except (OSError, ValueError):
-        return None
 
 
 def _track(e: dict) -> Track | None:

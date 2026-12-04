@@ -1,3 +1,8 @@
+import json
+from pathlib import Path
+
+import pytest
+
 from pyusic import youtube as yt
 
 
@@ -62,27 +67,118 @@ def test_update_hint():
     assert yt.update_hint("/home/u/.local/bin/yt-dlp") is None
 
 
-def test_pick_stream():
-    one = {"requested_formats": [{"url": "https://x/a", "http_headers": {"User-Agent": "UA"}}]}
-    r = yt.pick_stream(one, "bestaudio/best")
-    assert (r.url, r.user_agent) == ("https://x/a", "UA")
-    assert yt.pick_stream({"requested_formats": [{"url": "a"}, {"url": "b"}]}, "f") is None   # video+audio
-    assert yt.pick_stream({"url": "https://x/b", "http_headers": {}}, "f").user_agent == ""
-    assert yt.pick_stream({"url": "manifest.mpd"}, "f") is None
+FIX = Path(__file__).parent / "fixtures"
 
 
-def test_resolve_cache_ttl_format_and_size(monkeypatch):
+def _load(name):
+    return json.loads((FIX / name).read_text())
+
+
+def test_pick_streams_with_spc():
+    r = yt.pick_streams(_load("formats_spc.json"))
+    assert r.opus_refused is True
+    assert r.hls.url.endswith("/234")                       # last HLS entry = best
+    assert "itag=251" in r.opus.url                         # last direct entry = best
+    assert r.opus.user_agent.startswith("Mozilla/")
+    assert r.hls.user_agent.startswith("Mozilla/")
+
+
+def test_pick_streams_without_spc():
+    r = yt.pick_streams(_load("formats_nospc.json"))
+    assert r.opus_refused is False
+    assert "itag=251" in r.opus.url and "spc" not in r.opus.url
+    assert r.hls.url.endswith("/234")
+
+
+def test_pick_streams_skips_storyboards():
+    data = {"formats": [{"format_id": "sb0", "protocol": "mhtml", "vcodec": "none", "acodec": "none",
+                         "url": "https://rr1.example/sb0"}]}
+    assert yt.pick_streams(data) is None                     # storyboards are not audio
+    data["formats"].append({"format_id": "233", "protocol": "m3u8_native", "vcodec": "none",
+                            "acodec": None, "url": "https://manifest.example/hls/233"})
+    assert yt.pick_streams(data).hls.url.endswith("/233")
+
+
+def test_pick_streams_without_audio_is_none():
+    assert yt.pick_streams({"formats": []}) is None
+    assert yt.pick_streams({}) is None
+    video_only = {"formats": [{"format_id": "137", "protocol": "https", "vcodec": "avc1", "acodec": "none",
+                               "url": "https://rr1.example/v"}]}
+    assert yt.pick_streams(video_only) is None
+    no_url = {"formats": [{"format_id": "251", "protocol": "https", "vcodec": "none", "acodec": "opus"}]}
+    assert yt.pick_streams(no_url) is None
+
+
+def test_pick_streams_user_agent_defaults_empty():
+    data = {"formats": [{"format_id": "251", "protocol": "https", "vcodec": "none", "acodec": "opus",
+                         "url": "https://rr1.example/videoplayback?itag=251"}]}
+    assert yt.pick_streams(data).opus.user_agent == ""
+
+
+def _res(opus_url=None, hls=True):
+    opus = yt.Stream(opus_url, "UA") if opus_url else None
+    h = yt.Stream("https://manifest.example/hls/234", "UA") if hls else None
+    return yt.Resolution(opus, h, 0.0)
+
+
+@pytest.mark.parametrize("mode, res, expected", [
+    # with spc: auto goes HLS, explicit modes unchanged
+    ("auto", _res("https://rr1.example/v?itag=251&spc=x"), "hls"),
+    ("opus", _res("https://rr1.example/v?itag=251&spc=x"), "opus"),
+    ("hls", _res("https://rr1.example/v?itag=251&spc=x"), "hls"),
+    # without spc: auto and opus go direct, hls still HLS
+    ("auto", _res("https://rr1.example/v?itag=251"), "opus"),
+    ("opus", _res("https://rr1.example/v?itag=251"), "opus"),
+    ("hls", _res("https://rr1.example/v?itag=251"), "hls"),
+    # no HLS: hls falls back to opus
+    ("auto", _res("https://rr1.example/v?itag=251", hls=False), "opus"),
+    ("opus", _res("https://rr1.example/v?itag=251", hls=False), "opus"),
+    ("hls", _res("https://rr1.example/v?itag=251", hls=False), "opus"),
+    # no opus: opus falls back to hls, auto goes hls
+    ("auto", _res(None), "hls"),
+    ("opus", _res(None), "hls"),
+    ("hls", _res(None), "hls"),
+    # unknown mode behaves like auto
+    ("bogus", _res("https://rr1.example/v?itag=251&spc=x"), "hls"),
+    ("bogus", _res("https://rr1.example/v?itag=251"), "opus"),
+])
+def test_choose_table(mode, res, expected):
+    stream, kind = yt.choose(res, mode)
+    assert kind == expected
+    assert stream is (res.hls if expected == "hls" else res.opus)
+
+
+def test_choose_none_only_when_nothing_playable():
+    assert yt.choose(_res(None, hls=False), "auto") is None
+    assert yt.choose(_res(None, hls=False), "hls") is None
+
+
+def test_resolve_cache_ttl(monkeypatch):
     c = yt.ResolveCache()
-    r = yt.Resolved("https://x", "UA", "F", 1000.0)
+    res = _res("https://rr1.example/v?itag=251")
+    res.at = 1000.0
     monkeypatch.setattr(yt.time, "time", lambda: 1000.0)
-    c.put("a", r)
-    assert c.get("a", "F") is r and c.get("a", "other") is None
+    c.put("a", res)
+    assert c.get("a") is res and c.get("missing") is None
+    monkeypatch.setattr(yt.time, "time", lambda: 1000.0 + yt.ResolveCache.TTL - 1)
+    assert c.get("a") is res
     monkeypatch.setattr(yt.time, "time", lambda: 1000.0 + yt.ResolveCache.TTL + 1)
-    assert c.get("a", "F") is None
+    assert c.get("a") is None
+
+
+def test_resolve_cache_eviction_and_drop(monkeypatch):
     monkeypatch.setattr(yt.time, "time", lambda: 1000.0)
+    c = yt.ResolveCache()
     for i in range(12):
-        c.put(f"id{i}", yt.Resolved("https://x", "", "F", 1000.0))
-    assert len(c._d) == yt.ResolveCache.MAX and c.get("id11", "F") and not c.get("id0", "F")
+        c.put(f"id{i}", _res("https://rr1.example/v?itag=251"))
+    assert len(c._d) == yt.ResolveCache.MAX
+    assert c.get("id11") and c.get("id3") is None and c.get("id0") is None   # oldest four dropped
+    c.put("id4", _res(None))                                 # re-put moves it to newest
+    c.put("id12", _res(None))                                # now id5 is the oldest
+    assert c.get("id4") is not None and c.get("id5") is None
+    c.drop("id4")
+    assert c.get("id4") is None
+    c.drop("never-there")                                    # no error
 
 
 def T(title, channel="", topic=False):

@@ -19,7 +19,8 @@ Il tempo perso è la **seconda risoluzione**, non l'attesa del 403.
 
 - Gli URL diretti (Opus/m4a) che contengono il parametro `spc` danno 403 in mpv: **6 su 6**.
 - Quelli senza `spc` funzionano: **2 su 2**.
-- `spc` è per video: se ce l'ha un formato diretto, ce l'hanno tutti.
+- `spc` è per video, ma non per ogni formato: in un video senza `spc` il formato 139 (m4a low) lo ha comunque, mentre
+  140 e 251 no. Per questo l'euristica guarda **il formato che verrebbe suonato** (l'ultimo diretto), non uno qualsiasi.
 - Un solo `yt-dlp -J` senza `-f` restituisce in `formats` sia gli URL diretti sia l'HLS: non serve una seconda chiamata.
 - Formati audio nel JSON: HLS = `protocol` che inizia per `m3u8`, `vcodec == "none"` (233 low, 234 high, senza `abr`);
   diretti = `protocol == "https"`, `vcodec == "none"` (139, 249, 250, 140, 251). **yt-dlp li elenca dal peggiore al migliore:
