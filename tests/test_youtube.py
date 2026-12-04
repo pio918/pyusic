@@ -294,3 +294,12 @@ def test_pick_streams_survives_non_dict_output():
     # yt-dlp prints `null` (or a list) for a removed/private video
     for bad in (None, [], "x", 3):
         assert yt.pick_streams(bad) is None
+
+
+def test_store_uses_injected_directories(tmp_path):
+    """The core must not depend on XDG paths: Android passes its own folders."""
+    cfg, cache = tmp_path / "a" / "cfg", tmp_path / "a" / "cache"
+    store = yt.Store(config_dir=cfg, cache_dir=cache)
+    assert store.file == cfg / "library.json"
+    store.save_cached("https://example/list", [yt.Track(id="x", title="t", url="u")]) if hasattr(store, "save_cached") else None
+    assert (cache / "lists").is_dir() and (cache / "thumbs").is_dir()

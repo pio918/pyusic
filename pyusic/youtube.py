@@ -426,11 +426,14 @@ def make_zip(folder: Path, zip_path: Path) -> None:
 class Store:
     """Saved playlists, settings, and cached track lists."""
 
-    def __init__(self) -> None:
-        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-        (CACHE_DIR / "lists").mkdir(parents=True, exist_ok=True)
-        (CACHE_DIR / "thumbs").mkdir(parents=True, exist_ok=True)
-        self.file = CONFIG_DIR / "library.json"
+    def __init__(self, config_dir: Path | None = None, cache_dir: Path | None = None) -> None:
+        """Directories are injected (Android has its own); default to the XDG ones."""
+        self.config_dir = Path(config_dir) if config_dir else CONFIG_DIR
+        self.cache_dir = Path(cache_dir) if cache_dir else CACHE_DIR
+        self.config_dir.mkdir(parents=True, exist_ok=True)
+        (self.cache_dir / "lists").mkdir(parents=True, exist_ok=True)
+        (self.cache_dir / "thumbs").mkdir(parents=True, exist_ok=True)
+        self.file = self.config_dir / "library.json"
         self.playlists: list[dict] = []
         self.favorites: list[Track] = []
         self.dead: dict[str, str] = {}     # track id -> why it failed for good (see player.is_permanent)
@@ -500,9 +503,8 @@ class Store:
         self._list_file(p["url"]).unlink(missing_ok=True)
         self.save()
 
-    @staticmethod
-    def _list_file(url: str) -> Path:
-        return CACHE_DIR / "lists" / (hashlib.sha1(url.encode()).hexdigest() + ".json")
+    def _list_file(self, url: str) -> Path:
+        return self.cache_dir / "lists" / (hashlib.sha1(url.encode()).hexdigest() + ".json")
 
     def load_cached(self, url: str) -> tuple[list[Track], float] | None:
         f = self._list_file(url)
