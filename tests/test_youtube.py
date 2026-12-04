@@ -83,3 +83,34 @@ def test_resolve_cache_ttl_format_and_size(monkeypatch):
     for i in range(12):
         c.put(f"id{i}", yt.Resolved("https://x", "", "F", 1000.0))
     assert len(c._d) == yt.ResolveCache.MAX and c.get("id11", "F") and not c.get("id0", "F")
+
+
+def T(title, channel="", topic=False):
+    return yt.Track(title, title, channel, 100, topic)
+
+
+def test_rank_demotes_karaoke_and_slowed_but_keeps_them():
+    ts = [T("Song (slowed + reverb)"), T("Song karaoke"), T("Song official")]
+    out = yt.rank_results(ts, "song")
+    assert [t.title for t in out] == ["Song official", "Song karaoke", "Song (slowed + reverb)"]   # two flags rank below one
+
+
+def test_rank_does_not_demote_what_the_query_asks_for():
+    ts = [T("Song"), T("Song karaoke")]
+    assert [t.title for t in yt.rank_results(ts, "song karaoke")] == ["Song", "Song karaoke"]
+
+
+def test_rank_prefers_topic_channels_and_is_stable():
+    ts = [T("A"), T("B", "Artist", topic=True), T("C")]
+    assert [t.title for t in yt.rank_results(ts, "x")] == ["B", "A", "C"]
+
+
+def test_rank_matching_channel_goes_up():
+    ts = [T("Other thing", "Someone"), T("Donne Ricche", "TonyPitony")]
+    assert yt.rank_results(ts, "tonypitony donne ricche")[0].channel == "TonyPitony"
+
+
+def test_track_topic_flag_and_old_cache_still_loads():
+    assert yt._track({"id": "a", "title": "S", "channel": "Art - Topic"}).topic is True
+    assert yt._track({"id": "a", "title": "S", "channel": "Art"}).topic is False
+    assert yt.Track(**{"id": "a", "title": "S", "channel": "c", "duration": 1}).topic is False

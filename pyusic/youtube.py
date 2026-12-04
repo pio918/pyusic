@@ -40,6 +40,7 @@ class Track:
     title: str
     channel: str = ""
     duration: int = 0
+    topic: bool = False      # auto-generated "Artist - Topic" channel: the official audio
 
     @property
     def is_local_file(self) -> bool:
@@ -139,9 +140,9 @@ def _track(e: dict) -> Track | None:
     title = clean((e.get("title") or "").strip())
     if not title or title in ("[Private video]", "[Deleted video]"):
         return None
-    channel = (e.get("channel") or e.get("uploader") or "").removesuffix(" - Topic")
-    channel = clean(channel)
-    return Track(e["id"], title, channel, int(e.get("duration") or 0))
+    raw = e.get("channel") or e.get("uploader") or ""
+    channel = clean(raw.removesuffix(" - Topic"))
+    return Track(e["id"], title, channel, int(e.get("duration") or 0), raw.endswith(" - Topic"))
 
 
 def _parse(data: dict) -> tuple[str, list[Track]]:
@@ -162,11 +163,39 @@ async def fetch_playlist(url: str) -> tuple[str, list[Track]]:
     return title, tracks
 
 
+# Versions people rarely mean when they search for a song. Never removed, only moved down,
+# and only when the query itself doesn't ask for them.
+DEMOTE = ["karaoke", "slowed", "reverb", "nightcore", "8d", "sped up", "speed up", "tutorial", "reaction"]
+
+
+def rank_results(tracks: list[Track], query: str) -> list[Track]:
+    """Stable re-order: official '- Topic' audio and matching channels up, remixes/karaoke-style down."""
+    q = query.lower()
+    q_words = set(re.findall(r"\w+", q))
+
+    def score(t: Track) -> int:
+        title = t.title.lower()
+        s = 0
+        for w in DEMOTE:
+            if w in title and w not in q:
+                s -= 2
+        if "cover" in title and "cover" not in q:
+            s -= 1
+        if t.topic:
+            s += 1
+        chan = set(re.findall(r"\w+", t.channel.lower()))
+        if chan and chan <= q_words | set(re.findall(r"\w+", title)) and chan & q_words:
+            s += 1
+        return s
+
+    return sorted(tracks, key=lambda t: -score(t))   # sorted() is stable
+
+
 async def search(query: str, n: int = 30) -> list[Track]:
     _, tracks = _parse(await _ytdlp_json(f"ytsearch{n}:{query}"))
     if not tracks:
         raise YtError("No results")
-    return tracks
+    return rank_results(tracks, query)
 
 
 def update_hint(path: str) -> str | None:
