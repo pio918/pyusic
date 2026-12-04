@@ -76,6 +76,63 @@ async def _ytdlp_json(*args: str) -> dict:
     return data
 
 
+@dataclass
+class Resolved:
+    url: str
+    user_agent: str
+    fmt: str
+    at: float
+
+
+class ResolveCache:
+    """Direct stream URLs resolved ahead of time, so the next track starts without the ~4 s yt-dlp wait."""
+    TTL = 3600       # YouTube URLs live ~6 h; be conservative
+    MAX = 8
+
+    def __init__(self) -> None:
+        self._d: dict[str, Resolved] = {}
+
+    def get(self, track_id: str, fmt: str) -> Resolved | None:
+        r = self._d.get(track_id)
+        if r and r.fmt == fmt and time.time() - r.at < self.TTL:
+            return r
+        return None
+
+    def put(self, track_id: str, r: Resolved) -> None:
+        self._d.pop(track_id, None)
+        self._d[track_id] = r
+        while len(self._d) > self.MAX:
+            self._d.pop(next(iter(self._d)))
+
+    def drop(self, track_id: str) -> None:
+        self._d.pop(track_id, None)
+
+
+def pick_stream(data: dict, fmt: str) -> Resolved | None:
+    """One playable audio URL (+ the User-Agent it needs) from yt-dlp's -J output, or None."""
+    f = data
+    if data.get("requested_formats"):
+        if len(data["requested_formats"]) != 1:     # separate video+audio: leave it to mpv's own ytdl hook
+            return None
+        f = data["requested_formats"][0]
+    url = f.get("url")
+    if not url or not url.startswith("http"):
+        return None
+    ua = (f.get("http_headers") or {}).get("User-Agent", "")
+    return Resolved(url, ua, fmt, time.time())
+
+
+async def resolve(track: Track, fmt: str) -> Resolved | None:
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "yt-dlp", "--no-warnings", "--no-playlist", "-J", "-f", fmt, track.url,
+            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        out, _ = await proc.communicate()
+        return pick_stream(json.loads(out), fmt)
+    except (OSError, ValueError):
+        return None
+
+
 def _track(e: dict) -> Track | None:
     if not e or not e.get("id"):
         return None

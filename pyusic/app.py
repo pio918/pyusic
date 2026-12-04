@@ -44,7 +44,7 @@ from . import viz
 from .control import Control, send as ctl_send
 from .player import Player, PlayerError
 from .playqueue import PlayQueue
-from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, get_thumbnail, search, ytdlp_update)
+from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, get_thumbnail, search, ytdlp_update, ResolveCache, resolve)
 
 # --------------------------------------------------------------------------- theme
 
@@ -301,6 +301,7 @@ class Choice(ModalScreen[str | None]):
 STREAM_MODES = ["auto", "opus", "hls"]
 STREAM_LABELS = {"auto": "auto (Opus, HLS if refused)", "opus": "Opus only (~143k, best)", "hls": "HLS only (AAC ~133k, most compatible)"}
 HLS_FORMAT = "ba[protocol^=m3u8]/bestaudio/best"
+DEFAULT_FORMAT = "bestaudio/best"
 
 HELP = """\
 [b]Playback[/b]
@@ -550,6 +551,8 @@ class Pyusic(App):
         self._shown_sec = -1
         self.art_src = None
         self.stream = self.store.settings.get("stream") if self.store.settings.get("stream") in STREAM_MODES else "auto"
+        self.resolved = ResolveCache()
+        self._direct_for: str | None = None   # track id currently playing from a pre-resolved URL
         self._hls_for: str | None = None   # track id currently playing via the HLS fallback
         self.analyzer: viz.Analyzer | None = None
         st = self.store.settings
@@ -1027,13 +1030,47 @@ class Pyusic(App):
             self.analyzer.kick()
         local = self.offline.get(track.id)
         self._hls_for = None
+        self._direct_for = None
+        fmt = HLS_FORMAT if self.stream == "hls" else DEFAULT_FORMAT
+        pre = None if (local and local.exists()) else self.resolved.get(track.id, fmt)
         if local and local.exists():
             await self.player.play(str(local))
+        elif pre:
+            self._direct_for = track.id
+            self._hls_for = track.id if self.stream == "hls" else None
+            await self.player.play(pre.url, user_agent=pre.user_agent)
         elif self.stream == "hls":
             self._hls_for = track.id
             await self.player.play(track.url, HLS_FORMAT)
         else:
             await self.player.play(track.url)
+        self.run_worker(self.prefetch_next(), group="prefetch", exclusive=True)
+
+    def next_candidate(self) -> Track | None:
+        """The track that will play after this one, if we can know it without side effects."""
+        q = self.queue
+        if self.repeat == "one" and self.current:
+            return None
+        if q.up_next:
+            return q.up_next[0]
+        if q.pos + 1 < len(q.order):
+            return q.tracks[q.order[q.pos + 1]]
+        if self.repeat == "all" and not self.shuffle and q.order:
+            return q.tracks[q.order[0]]
+        return None
+
+    async def prefetch_next(self) -> None:
+        await asyncio.sleep(3)    # let the current track start first
+        t = self.next_candidate()
+        if not t or t.is_local_file:
+            return
+        local = self.offline.get(t.id)
+        fmt = HLS_FORMAT if self.stream == "hls" else DEFAULT_FORMAT
+        if (local and local.exists()) or self.resolved.get(t.id, fmt):
+            return
+        r = await resolve(t, fmt)
+        if r:
+            self.resolved.put(t.id, r)
 
     async def load_art(self, track: Track) -> None:
         img = await get_thumbnail(track.id)
@@ -1092,6 +1129,12 @@ class Pyusic(App):
         elif kind == "end" and self.current is not None:
             if name == "eof":
                 self.run_worker(self.advance(1, auto=True), exclusive=False)
+            elif name == "error" and self._direct_for == self.current.id and self.stream != "auto":
+                # a pre-resolved URL failed (expired?): go through the normal, slower path once
+                self.resolved.drop(self.current.id)
+                self._direct_for = None
+                fmt = HLS_FORMAT if self.stream == "hls" else None
+                self.run_worker(self.player.play(self.current.url, fmt), exclusive=False)
             elif name == "error" and self.stream == "auto" and self._hls_for != self.current.id \
                     and not self.current.is_local_file:
                 # direct streams are sometimes refused (HTTP 403) by YouTube: retry once through HLS

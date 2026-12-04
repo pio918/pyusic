@@ -60,3 +60,26 @@ def test_store_roundtrip(tmp_path, monkeypatch):
 def test_update_hint():
     assert yt.update_hint("/usr/bin/yt-dlp") == "sudo pacman -Syu yt-dlp"
     assert yt.update_hint("/home/u/.local/bin/yt-dlp") is None
+
+
+def test_pick_stream():
+    one = {"requested_formats": [{"url": "https://x/a", "http_headers": {"User-Agent": "UA"}}]}
+    r = yt.pick_stream(one, "bestaudio/best")
+    assert (r.url, r.user_agent) == ("https://x/a", "UA")
+    assert yt.pick_stream({"requested_formats": [{"url": "a"}, {"url": "b"}]}, "f") is None   # video+audio
+    assert yt.pick_stream({"url": "https://x/b", "http_headers": {}}, "f").user_agent == ""
+    assert yt.pick_stream({"url": "manifest.mpd"}, "f") is None
+
+
+def test_resolve_cache_ttl_format_and_size(monkeypatch):
+    c = yt.ResolveCache()
+    r = yt.Resolved("https://x", "UA", "F", 1000.0)
+    monkeypatch.setattr(yt.time, "time", lambda: 1000.0)
+    c.put("a", r)
+    assert c.get("a", "F") is r and c.get("a", "other") is None
+    monkeypatch.setattr(yt.time, "time", lambda: 1000.0 + yt.ResolveCache.TTL + 1)
+    assert c.get("a", "F") is None
+    monkeypatch.setattr(yt.time, "time", lambda: 1000.0)
+    for i in range(12):
+        c.put(f"id{i}", yt.Resolved("https://x", "", "F", 1000.0))
+    assert len(c._d) == yt.ResolveCache.MAX and c.get("id11", "F") and not c.get("id0", "F")

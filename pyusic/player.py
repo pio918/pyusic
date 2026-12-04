@@ -111,9 +111,11 @@ class Player:
     def why(self, file_error: object = None) -> str:
         return describe_error(list(self.errors), file_error)
 
-    async def play(self, url: str, ytdl_format: str | None = None) -> None:
+    async def play(self, url: str, ytdl_format: str | None = None, user_agent: str | None = None) -> None:
         self.errors.clear()
-        if ytdl_format:  # per-file override (mpv >= 0.38: loadfile <url> <flags> <index> <options>)
+        if user_agent:   # an already-resolved direct URL: skip the (slow) ytdl hook. %n% = length-prefixed value
+            await self.cmd("loadfile", url, "replace", -1, f"ytdl=no,user-agent=%{len(user_agent)}%{user_agent}")
+        elif ytdl_format:  # per-file override (mpv >= 0.38: loadfile <url> <flags> <index> <options>)
             await self.cmd("loadfile", url, "replace", -1, f"ytdl-format={ytdl_format}")
         else:
             await self.cmd("loadfile", url, "replace")
