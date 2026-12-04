@@ -220,3 +220,9 @@ def test_favorites_toggle_and_persist(tmp_path, monkeypatch):
     assert s.toggle_fav(tr) is True and s.is_fav("a")
     assert [t.id for t in yt.Store().favorites] == ["a"]       # saved
     assert s.toggle_fav(tr) is False and not yt.Store().favorites
+
+
+def test_media_title_folds_in_the_channel_only_when_it_adds_something():
+    assert yt.Track("a", "TonyPitony - Donne Ricche", "TonyPitony").media_title == "TonyPitony - Donne Ricche"
+    assert yt.Track("a", "Donne Ricche", "TonyPitony").media_title == "Donne Ricche · TonyPitony"
+    assert yt.Track("a", "Donne Ricche").media_title == "Donne Ricche"

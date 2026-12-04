@@ -1079,7 +1079,7 @@ class Pyusic(App):
         self._hls_for = None
         self._direct_for = None
         if local and local.exists():
-            await self.player.play(str(local), start=at)
+            await self.player.play(str(local), start=at, title=track.media_title)
         else:
             res = self.resolved.get(track.id)
             if res is None:
@@ -1094,12 +1094,12 @@ class Pyusic(App):
                 self._direct_for = track.id
                 self._hls_for = track.id if kind == "hls" else None
                 self.update_now_ui()
-                await self.player.play(stream.url, user_agent=stream.user_agent, start=at)
+                await self.player.play(stream.url, user_agent=stream.user_agent, start=at, title=track.media_title)
             elif self.stream == "hls":
                 self._hls_for = track.id
-                await self.player.play(track.url, HLS_FORMAT, start=at)
+                await self.player.play(track.url, HLS_FORMAT, start=at, title=track.media_title)
             else:
-                await self.player.play(track.url, start=at)
+                await self.player.play(track.url, start=at, title=track.media_title)
         self.run_worker(self.prefetch_next(), group="prefetch", exclusive=True)
 
     def next_candidate(self) -> Track | None:
@@ -1198,20 +1198,20 @@ class Pyusic(App):
                 self._hls_for = self.current.id
                 self.notify(f"{self.player.why(val) or 'stream failed'} — switching to HLS", timeout=3)
                 self.update_now_ui()
-                self.run_worker(self.player.play(hls.url, user_agent=hls.user_agent), exclusive=False)
+                self.run_worker(self.player.play(hls.url, user_agent=hls.user_agent, title=self.current.media_title), exclusive=False)
             elif name == "error" and self._direct_for == self.current.id and self.stream != "auto":
                 # a pre-resolved URL failed (expired?): go through the normal, slower path once
                 self.resolved.drop(self.current.id)
                 self._direct_for = None
                 fmt = HLS_FORMAT if self.stream == "hls" else None
-                self.run_worker(self.player.play(self.current.url, fmt), exclusive=False)
+                self.run_worker(self.player.play(self.current.url, fmt, title=self.current.media_title), exclusive=False)
             elif name == "error" and self.stream == "auto" and self._hls_for != self.current.id \
                     and not self.current.is_local_file:
                 # direct streams are sometimes refused (HTTP 403) by YouTube: retry once through HLS
                 self._hls_for = self.current.id
                 self.notify(f"{self.player.why(val) or 'stream failed'} — retrying via HLS", timeout=3)
                 self.update_now_ui()
-                self.run_worker(self.player.play(self.current.url, HLS_FORMAT), exclusive=False)
+                self.run_worker(self.player.play(self.current.url, HLS_FORMAT, title=self.current.media_title), exclusive=False)
             elif name == "error":
                 self.errors_in_a_row += 1
                 why = f" ({self.player.why(val)})" if (self.player.why(val) or val) else ""

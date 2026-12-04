@@ -44,6 +44,14 @@ class Track:
     topic: bool = False      # auto-generated "Artist - Topic" channel: the official audio
 
     @property
+    def media_title(self) -> str:
+        """What media keys / notifications show. mpv only gets the artist from yt-dlp's own hook,
+        which pre-resolved streams skip, so the channel is folded into the title when it adds something."""
+        if not self.channel or self.channel.lower() in self.title.lower():
+            return self.title
+        return f"{self.title} · {self.channel}"
+
+    @property
     def is_local_file(self) -> bool:
         return self.id.startswith("local:")
 

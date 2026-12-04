@@ -1,4 +1,4 @@
-from pyusic.player import describe_error
+from pyusic.player import describe_error, quote
 
 
 def test_403():
@@ -33,3 +33,9 @@ def test_googlevideo_open_failure_is_the_403_case():
 def test_this_video_is_unavailable_and_prefers_ytdlp_error_line():
     assert "unavailable" in describe_error(["ERROR: [youtube] a: This video is unavailable", "Failed to recognize file format."])
     assert describe_error(["ERROR: [youtube] a: weird", "Failed to recognize file format."]) == "a: weird"
+
+
+def test_quote_counts_bytes_not_characters():
+    assert quote("abc") == "%3%abc"
+    assert quote("a·b") == "%4%a·b"      # '·' is 2 bytes in UTF-8
+    assert quote("") == "%0%"

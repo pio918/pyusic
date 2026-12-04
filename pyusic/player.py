@@ -17,6 +17,11 @@ NORMALIZE_AF = "lavfi=[loudnorm=I=-16:TP=-1.5:LRA=11]"
 PROPS = ["time-pos", "duration", "pause", "volume", "mute"]
 
 
+def quote(value: str) -> str:
+    """mpv's length-prefixed value syntax for option lists (%n%value). n counts BYTES, not characters."""
+    return f"%{len(value.encode())}%{value}"
+
+
 class PlayerError(Exception):
     pass
 
@@ -117,17 +122,19 @@ class Player:
         return describe_error(list(self.errors), file_error)
 
     async def play(self, url: str, ytdl_format: str | None = None, user_agent: str | None = None,
-                   start: float = 0) -> None:
+                   start: float = 0, title: str | None = None) -> None:
         """Load `url` replacing the current file. Per-file options use mpv's loadfile syntax
         (>= 0.38); values containing commas are length-prefixed (%n%value)."""
         self.errors.clear()
         opts: list[str] = []
         if user_agent:   # an already-resolved direct URL: skip the (slow) ytdl hook
-            opts += ["ytdl=no", f"user-agent=%{len(user_agent)}%{user_agent}"]
+            opts += ["ytdl=no", f"user-agent={quote(user_agent)}"]
         elif ytdl_format:
-            opts.append(f"ytdl-format=%{len(ytdl_format)}%{ytdl_format}")
+            opts.append(f"ytdl-format={quote(ytdl_format)}")
         if start > 1:
             opts.append(f"start={start:.1f}")
+        if title:        # shown by MPRIS clients; otherwise they get "pyusic" (see --force-media-title above)
+            opts.append(f"force-media-title={quote(title)}")
         if opts:
             await self.cmd("loadfile", url, "replace", -1, ",".join(opts))
         else:
