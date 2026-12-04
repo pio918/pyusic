@@ -5,7 +5,7 @@
 * control sock  $XDG_RUNTIME_DIR/pyusic/control.sock   — one command per line
 
 Commands: toggle play pause next prev prevtrack seek <±sec> seekto <sec> volume <±n> volumeto <n>
-          mute shuffle repeat
+          mute shuffle repeat sleep <minutes>
 """
 from __future__ import annotations
 

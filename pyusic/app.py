@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import random
 import shutil
 import signal
 import sys
@@ -16,7 +15,7 @@ from rich.text import Text
 from textual import events, on
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.containers import Horizontal, Vertical
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.message import Message
 from textual.screen import ModalScreen
 from textual.theme import Theme
@@ -42,9 +41,13 @@ except Exception:  # library layout changed: fall back to its default quality
     pass
 
 from . import viz
+from .helptext import render_help
+from .history import History, push
 from .control import Control, send as ctl_send
-from .player import Player, PlayerError
-from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, get_thumbnail, search)
+from .player import Player, PlayerError, is_permanent
+from .playqueue import PlayQueue
+from .sleep import SleepTimer
+from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, get_thumbnail, search, radio, ytdlp_update, ResolveCache, resolve, choose, Stream)
 
 # --------------------------------------------------------------------------- theme
 
@@ -241,11 +244,13 @@ class FilterInput(Input):
 
 
 class Prompt(ModalScreen[str | None]):
-    BINDINGS = [Binding("escape", "dismiss_none", show=False)]
+    BINDINGS = [Binding("escape", "dismiss_none", show=False),
+                Binding("up", "history_older", show=False), Binding("down", "history_newer", show=False)]
 
-    def __init__(self, title: str, placeholder: str, hint: str = "") -> None:
+    def __init__(self, title: str, placeholder: str, hint: str = "", history: list[str] | None = None) -> None:
         super().__init__()
         self.title_text, self.placeholder, self.hint = title, placeholder, hint
+        self.history = History(history or []) if history else None
 
     def compose(self) -> ComposeResult:
         with Vertical(id="dialog"):
@@ -258,6 +263,19 @@ class Prompt(ModalScreen[str | None]):
 
     def action_dismiss_none(self) -> None:
         self.dismiss(None)
+
+    def _show_history(self, text: str) -> None:
+        inp = self.query_one(Input)
+        inp.value = text
+        inp.cursor_position = len(text)
+
+    def action_history_older(self) -> None:
+        if self.history:
+            self._show_history(self.history.older(self.query_one(Input).value))
+
+    def action_history_newer(self) -> None:
+        if self.history and self.history.browsing:
+            self._show_history(self.history.newer())
 
 
 class Confirm(ModalScreen[bool]):
@@ -298,39 +316,71 @@ class Choice(ModalScreen[str | None]):
         self.dismiss(what or None)
 
 
-HELP = """\
-[b]Playback[/b]
-  space        play / pause
-  n  p         next / previous track
-  ← →          seek 5s   (shift: 30s)
-  + -          volume      m  mute
-  s  r         shuffle / repeat (off → all → one)
-  v  c         visualizer: next style / next colors     [ ]  sensitivity
-  w            visualizer full width / in the player panel     b  beat effect on/off
+STREAM_MODES = ["auto", "opus", "hls"]
+STREAM_LABELS = {"auto": "auto (Opus, HLS if refused)", "opus": "Opus only (~143k, best)", "hls": "HLS only (AAC ~133k, most compatible)"}
+HLS_FORMAT = "ba[protocol^=m3u8]/bestaudio/best"
 
-[b]Library[/b]
-  a            add a YouTube playlist URL, or a local music folder
-  g            search YouTube
-  /            filter the track list
-  D            download this list (folder or zip)    x  cancel download
-  u            refresh playlist
-  d            remove the highlighted playlist or search
-  tab          switch between playlists and tracks
-  enter        open playlist / play track
 
-You can also click the progress bar, volume bar and buttons.
-Start with a URL:  [b]pyusic <playlist-url>[/b]
-"""
+class UpNext(ModalScreen[None]):
+    """The up-next queue: reorder / remove. Edits the PlayQueue directly."""
+    BINDINGS = [Binding("escape,o,q", "close", show=False), Binding("d", "remove", show=False),
+                Binding("K", "move(-1)", show=False), Binding("J", "move(1)", show=False),
+                Binding("c", "clear", show=False)]
+
+    def __init__(self, queue: PlayQueue) -> None:
+        super().__init__()
+        self.pq = queue
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="dialog"):
+            yield Label("Up next", id="dlg-title")
+            yield OptionList(id="upnext")
+            yield Label("d remove   K J move   c clear   esc close", id="dlg-hint")
+
+    def on_mount(self) -> None:
+        self.fill(0)
+
+    def fill(self, hl: int) -> None:
+        ol = self.query_one("#upnext", OptionList)
+        ol.clear_options()
+        if not self.pq.up_next:
+            ol.add_option(Option("(empty — press e on a track to queue it)", disabled=True))
+            return
+        for i, t in enumerate(self.pq.up_next, 1):
+            ol.add_option(Option(Text(f"{i:>2}  {t.title}", overflow="ellipsis", no_wrap=True)))
+        ol.highlighted = max(0, min(hl, len(self.pq.up_next) - 1))
+
+    def _cur(self) -> int:
+        return self.query_one("#upnext", OptionList).highlighted or 0
+
+    def action_remove(self) -> None:
+        i = self._cur()
+        self.pq.remove(i)
+        self.fill(i)
+
+    def action_move(self, delta: int) -> None:
+        self.fill(self.pq.move(self._cur(), delta))
+
+    def action_clear(self) -> None:
+        self.pq.up_next.clear()
+        self.fill(0)
+
+    def action_close(self) -> None:
+        self.dismiss(None)
 
 
 class Help(ModalScreen[None]):
     BINDINGS = [Binding("escape,q,question_mark,enter", "dismiss_none", show=False)]
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="dialog"):
+        with Vertical(id="help-dialog"):
             yield Label("pyusic — keys", id="dlg-title")
-            yield Static(HELP)
-            yield Label("esc to close", id="dlg-hint")
+            with VerticalScroll(id="help-body"):
+                yield Static(render_help())
+            yield Label("↑↓ scroll   esc close", id="dlg-hint")
+
+    def on_mount(self) -> None:
+        self.query_one("#help-body", VerticalScroll).focus()
 
     def action_dismiss_none(self) -> None:
         self.dismiss(None)
@@ -382,6 +432,8 @@ Footer .footer-key--key { color: $yp-accent; background: $yp-bg; }
 Footer .footer-key--description { color: $yp-dim; background: $yp-bg; }
 #dialog { width: 64; height: auto; background: $yp-panel; border: round $yp-accent; padding: 1 2;
            align-horizontal: center; }
+#help-dialog { width: 76; max-width: 95%; height: 90%; background: $yp-panel; border: round $yp-accent; padding: 1 2; }
+#help-body { height: 1fr; }
 Prompt, Confirm, Help { align: center middle; background: $yp-bg 70%; }
 #dlg-title { text-style: bold; color: $yp-accent; margin-bottom: 1; width: 100%; }
 #dlg-hint { color: $yp-dim; margin-top: 1; width: 100%; }
@@ -407,6 +459,14 @@ class Pyusic(App):
         Binding("m", "mute", show=False),
         Binding("s", "shuffle", "Shuffle"),
         Binding("r", "repeat", "Repeat"),
+        Binding("f", "favorite", "Favorite"),
+        Binding("l", "normalize", "Loudness", show=False),
+        Binding("z", "sleep_cycle", "Sleep timer", show=False),
+        Binding("e", "enqueue", "Queue", show=False),
+        Binding("E", "enqueue(True)", show=False),
+        Binding("o", "show_queue", "Up next", show=False),
+        Binding("Q", "quality", "Stream quality", show=False),
+        Binding("U", "update_ytdlp", "Update yt-dlp", show=False),
         Binding("v", "viz_mode", "Visualizer"),
         Binding("c", "viz_color", show=False),
         Binding("w", "viz_place", "Wide viz", show=False),
@@ -415,6 +475,7 @@ class Pyusic(App):
         Binding("right_square_bracket", "viz_gain(0.1)", show=False),
         Binding("a", "add", "Add playlist"),
         Binding("g", "search", "Search"),
+        Binding("R", "radio", "Radio", show=False),
         Binding("slash", "filter", "Filter"),
         Binding("u", "refresh", "Refresh", show=False),
         Binding("d", "remove", "Remove"),
@@ -465,10 +526,13 @@ class Pyusic(App):
         for sl in self.query(Slider):
             sl.refresh()
 
-    def __init__(self, start_url: str | None = None) -> None:
+    def __init__(self, start_url: str | None = None, resume: bool = True) -> None:
         super().__init__()
         self.start_url = start_url
         self.store = Store()
+        if not resume:                       # --no-resume: forget the saved position for good
+            self.store.settings.pop("resume", None)
+            self.store.save()
         self.player = Player(self._player_event, self.store.settings["volume"])
         # library view
         self.all_tracks: list[Track] = []   # tracks of the opened list (unfiltered)
@@ -477,9 +541,7 @@ class Pyusic(App):
         self.search_results: tuple[str, list[Track]] | None = None
         self.opened: str | None = None      # id of the opened sidebar entry
         # playback
-        self.queue: list[Track] = []
-        self.order: list[int] = []
-        self.pos = -1
+        self.queue = PlayQueue()
         self.current: Track | None = None
         self.position = 0.0
         self.duration = 0.0
@@ -491,6 +553,16 @@ class Pyusic(App):
         self.repeat = self.store.settings["repeat"]
         self._shown_sec = -1
         self.art_src = None
+        self.stream = self.store.settings.get("stream") if self.store.settings.get("stream") in STREAM_MODES else "auto"
+        self.normalize = bool(self.store.settings.get("normalize", False))
+        self.sleep = SleepTimer()
+        self._sleep_base: float | None = None   # volume before the fade-out started
+        self._sleep_shown = -1
+        self.resolved = ResolveCache()
+        self.resume: dict | None = self.store.settings.get("resume") if resume and isinstance(self.store.settings.get("resume"), dict) else None
+        self.queue_src: str | None = None    # url of the saved playlist the queue came from
+        self._direct_for: str | None = None   # track id currently playing from a pre-resolved URL
+        self._hls_for: str | None = None   # track id currently playing via the HLS fallback
         self.analyzer: viz.Analyzer | None = None
         st = self.store.settings
         self.viz_mode = st.get("viz_mode") if st.get("viz_mode") in viz.MODES else "bars"
@@ -549,6 +621,7 @@ class Pyusic(App):
         self.register_theme(self.make_theme("omarchy"))
         self.theme = "omarchy"
         self.set_interval(1.5, self.check_theme)
+        self.set_interval(1, self.sleep_tick)
         self.query_one("#sidebar").border_title = "playlists"
         self.query_one("#now").border_title = "now playing"
         self.query_one("#art").styles.visibility = "visible"
@@ -565,18 +638,27 @@ class Pyusic(App):
         self.update_now_ui()
         try:
             await self.player.start()
+            if self.normalize:
+                await self.player.set_normalize(True)
         except PlayerError as e:
             self.notify(str(e), severity="error", timeout=10)
         if self.start_url:
             self.run_worker(self.add_playlist(self.start_url), exclusive=False)
+        elif not self.store.playlists and self.store.favorites:
+            self.open_entry("fav")
         elif self.store.playlists:
-            self.open_entry("pl:0")
+            urls = [p["url"] for p in self.store.playlists]
+            self.open_entry(f"pl:{urls.index(self.resume['url'])}" if self.resume and self.resume.get("url") in urls else "pl:0")
         else:
             self.show_empty()
         self.query_one("#playlists").focus()
 
     async def on_unmount(self) -> None:
-        self.store.settings.update(volume=int(self.volume), shuffle=self.shuffle, repeat=self.repeat)
+        self.store.settings.update(volume=int(self._sleep_base or self.volume), shuffle=self.shuffle, repeat=self.repeat, stream=self.stream)
+        if self.current and self.queue_src and self.position > 5 and not self.current.is_local_file:
+            self.store.settings["resume"] = {"url": self.queue_src, "track": self.current.id, "pos": int(self.position)}
+        elif self.resume is None and not self.current:
+            self.store.settings.pop("resume", None)
         self.store.save()
         if self.analyzer:
             await self.analyzer.close()
@@ -628,6 +710,9 @@ class Pyusic(App):
         ol = self.query_one("#playlists", OptionList)
         ol.clear_options()
         self.sidebar_ids = []
+        if self.store.favorites:
+            ol.add_option(Option(Text(f"★ Favorites ({len(self.store.favorites)})"), id="fav"))
+            self.sidebar_ids.append("fav")
         for i, p in enumerate(self.store.playlists):
             ol.add_option(Option(Text(clean(p["name"])), id=f"pl:{i}"))
             self.sidebar_ids.append(f"pl:{i}")
@@ -664,6 +749,9 @@ class Pyusic(App):
         if entry_id == "search" and self.search_results:
             self.set_tracks(self.search_results[0], self.search_results[1])
             return
+        if entry_id == "fav":
+            self.set_tracks("★ Favorites", list(self.store.favorites))
+            return
         idx = int(entry_id.split(":")[1])
         pl = self.store.playlists[idx]
         cached = self.store.load_cached(pl["url"])
@@ -681,6 +769,18 @@ class Pyusic(App):
         self.lib_title = clean(title)
         self.refresh_lib_title()
         self.apply_filter()
+        self.highlight_resume()
+
+    def highlight_resume(self) -> None:
+        """At startup, put the cursor on the track we were playing last time."""
+        r = self.resume
+        if not r or self.current is not None:
+            return
+        for i, t in enumerate(self.view):
+            if t.id == r.get("track"):
+                self.query_one("#tracks", OptionList).highlighted = i
+                self.notify(f"space resumes “{t.title}” at {fmt_time(r.get('pos', 0))}", timeout=5)
+                return
 
     def refresh_lib_title(self) -> None:
         extra = f"   downloading {self.dl_status}" if self.dl_status else ""
@@ -721,9 +821,13 @@ class Pyusic(App):
             acc = f"bold {P['accent']}"
             g.add_row(Text(">" if not self.paused else "=", style=acc), Text(t.title, style=acc),
                       Text(t.channel, style=P["accent"]), Text(fmt_time(t.duration), style=P["accent"]))
+        elif self.store.is_dead(t.id):
+            dim = P["dark_foreground"]     # unavailable: greyed out, struck through, skipped by playback
+            g.add_row(Text("✗", style=dim), Text(t.title, style=f"strike {dim}"),
+                      Text(t.channel, style=dim), Text(fmt_time(t.duration), style=dim))
         else:
             dim = P["dark_foreground"]
-            g.add_row(Text(str(i + 1), style=dim), Text(t.title), Text(t.channel, style=dim),
+            g.add_row(Text("★" if self.store.is_fav(t.id) else str(i + 1), style=P["accent"] if self.store.is_fav(t.id) else dim), Text(t.title), Text(t.channel, style=dim),
                       Text(fmt_time(t.duration), style=dim))
         return g
 
@@ -839,6 +943,9 @@ class Pyusic(App):
             self.search_results = None
             reopen()
             return
+        if entry == "fav":
+            self.notify("Press f on a track to remove it from the favorites.", timeout=4)
+            return
         idx = int(entry[3:])
         name = clean(self.store.playlists[idx]["name"])
 
@@ -924,8 +1031,11 @@ class Pyusic(App):
     def action_search(self) -> None:
         def got(q: str | None) -> None:
             if q:
+                self.store.settings["search_history"] = push(self.store.settings.get("search_history", []), q)
+                self.store.save()
                 self.run_worker(self.do_search(q), exclusive=False)
-        self.ask(Prompt("Search YouTube", "artist, song, album…"), got)
+        self.ask(Prompt("Search YouTube", "artist, song, album…", "↑ ↓ history",
+                        history=self.store.settings.get("search_history", [])), got)
 
     async def do_search(self, q: str) -> None:
         self.notify(f"Searching “{q}”…", timeout=3)
@@ -939,6 +1049,42 @@ class Pyusic(App):
         self.open_entry("search")
         self.query_one("#tracks").focus()
 
+    def action_radio(self) -> None:
+        seed = self.current
+        if seed is None:
+            ol = self.query_one("#tracks", OptionList)
+            i = ol.highlighted
+            if i is not None and 0 <= i < len(self.view):
+                seed = self.view[i]
+        if seed is None:
+            self.notify("Play or highlight a track first", severity="warning")
+            return
+        if seed.is_local_file:
+            self.notify("Radio works for YouTube tracks only", severity="warning")
+            return
+        self.notify(f"Starting radio from “{seed.title}”…", timeout=3)
+        self.run_worker(self.do_radio(seed, seed is self.current), exclusive=False)
+
+    async def do_radio(self, seed: Track, was_playing: bool) -> None:
+        try:
+            tracks = await radio(seed.id)
+        except YtError as e:
+            self.notify(str(e), title="Radio failed", severity="error")
+            return
+        self.search_results = (f"radio: {seed.title}", tracks)
+        self.refresh_sidebar()
+        self.open_entry("search")
+        self.query_one("#tracks").focus()
+        if was_playing and self.current is not None and self.current.id == seed.id and tracks[0].id == seed.id:
+            # The Mix starts with the seed itself: let it finish, the radio carries on after it.
+            self.queue.load(tracks, 0, self.shuffle)
+            self.queue_src = None
+            self.resume = None
+            self.run_worker(self.prefetch_next(), group="prefetch", exclusive=True)
+            self.notify(f"Radio queued after this track ({len(tracks)} tracks)", timeout=3)
+            return
+        await self.play_queue(tracks, 0)
+
     def action_help(self) -> None:
         self.ask(Help(), lambda _: None)
 
@@ -948,24 +1094,17 @@ class Pyusic(App):
     async def _track_selected(self, e: OptionList.OptionSelected) -> None:
         await self.play_queue(self.view, e.option_index)
 
-    def build_order(self, first: int) -> None:
-        self.order = list(range(len(self.queue)))
-        if self.shuffle:
-            rest = [i for i in self.order if i != first]
-            random.shuffle(rest)
-            self.order = [first] + rest
-            self.pos = 0
-        else:
-            self.pos = first
-
-    async def play_queue(self, tracks: list[Track], start: int) -> None:
-        self.queue = list(tracks)
-        self.build_order(start)
-        await self.play_pos(self.pos)
+    async def play_queue(self, tracks: list[Track], start: int, at: float = 0) -> None:
+        self.queue.load(tracks, start, self.shuffle)
+        src = self.opened
+        self.queue_src = self.store.playlists[int(src.split(":")[1])]["url"] if (src or "").startswith("pl:") else None
+        self.resume = None
+        await self.play_track(self.queue.select(self.queue.pos), at)
 
     async def play_pos(self, pos: int) -> None:
-        self.pos = pos
-        track = self.queue[self.order[pos]]
+        await self.play_track(self.queue.select(pos))
+
+    async def play_track(self, track: Track, at: float = 0) -> None:
         self.current = track
         self.position, self.duration, self.loading, self.paused = 0.0, float(track.duration), True, False
         self._shown_sec = -1
@@ -976,7 +1115,56 @@ class Pyusic(App):
         if self.analyzer:
             self.analyzer.kick()
         local = self.offline.get(track.id)
-        await self.player.play(str(local) if local and local.exists() else track.url)
+        self._hls_for = None
+        self._direct_for = None
+        if local and local.exists():
+            await self.player.play(str(local), start=at, title=track.media_title)
+        else:
+            res = self.resolved.get(track.id)
+            if res is None:
+                res = await resolve(track)
+                if res is not None:
+                    self.resolved.put(track.id, res)
+                if self.current is not track:    # the user changed track while resolving
+                    return
+            choice = choose(res, self.stream) if res is not None else None
+            if choice is not None:
+                stream, kind = choice
+                self._direct_for = track.id
+                self._hls_for = track.id if kind == "hls" else None
+                self.update_now_ui()
+                await self.player.play(stream.url, user_agent=stream.user_agent, start=at, title=track.media_title)
+            elif self.stream == "hls":
+                self._hls_for = track.id
+                await self.player.play(track.url, HLS_FORMAT, start=at, title=track.media_title)
+            else:
+                await self.player.play(track.url, start=at, title=track.media_title)
+        self.run_worker(self.prefetch_next(), group="prefetch", exclusive=True)
+
+    def next_candidate(self) -> Track | None:
+        """The track that will play after this one, if we can know it without side effects."""
+        q = self.queue
+        if self.repeat == "one" and self.current:
+            return None
+        if q.up_next:
+            return q.up_next[0]
+        if q.pos + 1 < len(q.order):
+            return q.tracks[q.order[q.pos + 1]]
+        if self.repeat == "all" and not self.shuffle and q.order:
+            return q.tracks[q.order[0]]
+        return None
+
+    async def prefetch_next(self) -> None:
+        await asyncio.sleep(3)    # let the current track start first
+        t = self.next_candidate()
+        if not t or t.is_local_file:
+            return
+        local = self.offline.get(t.id)
+        if (local and local.exists()) or self.resolved.get(t.id):
+            return
+        r = await resolve(t)
+        if r:
+            self.resolved.put(t.id, r)
 
     async def load_art(self, track: Track) -> None:
         img = await get_thumbnail(track.id)
@@ -984,23 +1172,26 @@ class Pyusic(App):
             self.set_art(img)
 
     async def advance(self, step: int, auto: bool = False) -> None:
+        dead_now = self.current is not None and self.store.is_dead(self.current.id)
+        if auto and self.repeat == "one" and self.current and not dead_now:
+            await self.play_track(self.current)    # also right for a track that came from up-next
+            return
+        skip = lambda t: self.store.is_dead(t.id)
+        if step > 0 and self.queue.up_next:
+            t = self.queue.pop_next(skip=skip)
+            if t is not None:
+                await self.play_track(t)
+                return
+            # every up-next track was unavailable: carry on with the playlist
         if not self.queue:
             return
-        if auto and self.repeat == "one":
-            await self.play_pos(self.pos)
-            return
-        nxt = self.pos + step
-        if nxt >= len(self.order):
-            if self.repeat == "all" or not auto:
-                if self.shuffle:
-                    self.build_order(random.randrange(len(self.queue)))
-                nxt = 0
-            else:
-                await self.stop_playback()
-                return
-        elif nxt < 0:
-            nxt = 0
-        await self.play_pos(nxt)
+        # a dead track under "repeat one" must not be replayed forever: move on as a manual next would
+        nxt = self.queue.step(step, self.repeat, self.shuffle, auto and not (dead_now and self.repeat == "one"),
+                              skip=skip)
+        if nxt is None:
+            await self.stop_playback()
+        else:
+            await self.play_pos(nxt)
 
     async def stop_playback(self) -> None:
         await self.player.stop()
@@ -1009,6 +1200,13 @@ class Pyusic(App):
         self.set_art(None)
         self.update_now_ui()
         self.refresh_rows()
+
+    def _cached_hls(self) -> Stream | None:
+        """The HLS stream already resolved for the current track, if any."""
+        if self.current is None:
+            return None
+        res = self.resolved.get(self.current.id)
+        return res.hls if res is not None else None
 
     # mpv → app (runs on the app's event loop)
     def _player_event(self, kind: str, name: str, value: object) -> None:
@@ -1019,6 +1217,9 @@ class Pyusic(App):
                 self.errors_in_a_row = 0
                 if self.loading:
                     self.loading = False
+                    if self.current is not None and self.store.is_dead(self.current.id):
+                        self.store.revive(self.current.id)     # it plays after all
+                        self.apply_filter_keep()
                     self.update_now_ui()
                 if int(self.position) != self._shown_sec:
                     self._shown_sec = int(self.position)
@@ -1039,11 +1240,40 @@ class Pyusic(App):
         elif kind == "end" and self.current is not None:
             if name == "eof":
                 self.run_worker(self.advance(1, auto=True), exclusive=False)
+            elif name == "error" and self.stream == "auto" and self._direct_for == self.current.id \
+                    and self._hls_for != self.current.id and self._cached_hls() is not None:
+                # direct Opus refused: switch to the HLS already resolved, no new yt-dlp call
+                hls = self._cached_hls()
+                self._hls_for = self.current.id
+                self.notify(f"{self.player.why(val) or 'stream failed'} — switching to HLS", timeout=3)
+                self.update_now_ui()
+                self.run_worker(self.player.play(hls.url, user_agent=hls.user_agent, title=self.current.media_title), exclusive=False)
+            elif name == "error" and self._direct_for == self.current.id and self.stream != "auto":
+                # a pre-resolved URL failed (expired?): go through the normal, slower path once
+                self.resolved.drop(self.current.id)
+                self._direct_for = None
+                fmt = HLS_FORMAT if self.stream == "hls" else None
+                self.run_worker(self.player.play(self.current.url, fmt, title=self.current.media_title), exclusive=False)
+            elif name == "error" and self.stream == "auto" and self._hls_for != self.current.id \
+                    and not self.current.is_local_file and not is_permanent(self.player.why(val)):
+                # direct streams are sometimes refused (HTTP 403) by YouTube: retry once through HLS
+                self._hls_for = self.current.id
+                self.notify(f"{self.player.why(val) or 'stream failed'} — retrying via HLS", timeout=3)
+                self.update_now_ui()
+                self.run_worker(self.player.play(self.current.url, HLS_FORMAT, title=self.current.media_title), exclusive=False)
             elif name == "error":
+                reason = self.player.why(val)
+                if is_permanent(reason):
+                    # gone for good: remember it and skip it, without counting it as a failure in a row
+                    self.store.mark_dead(self.current.id, reason)
+                    self.apply_filter_keep()
+                    self.notify(f"“{self.current.title}” is unavailable ({reason}) — skipping", severity="warning")
+                    self.run_worker(self.advance(1, auto=True), exclusive=False)
+                    return
                 self.errors_in_a_row += 1
-                why = f" ({val})" if val else ""
+                why = f" ({reason})" if (reason or val) else ""
                 if self.errors_in_a_row >= 3:
-                    self.notify(f"Playback keeps failing{why}. Stopped.", severity="error", timeout=10)
+                    self.notify(f"Playback keeps failing{why}. Stopped. Press U to check yt-dlp.", severity="error", timeout=10)
                     self.errors_in_a_row = 0
                     self.run_worker(self.stop_playback(), exclusive=False)
                 else:
@@ -1056,7 +1286,10 @@ class Pyusic(App):
         if self.current is None:
             ol = self.query_one("#tracks", OptionList)
             if self.view:
-                await self.play_queue(self.view, ol.highlighted or 0)
+                i = ol.highlighted or 0
+                r = self.resume
+                at = float(r.get("pos", 0)) if r and 0 <= i < len(self.view) and self.view[i].id == r.get("track") else 0
+                await self.play_queue(self.view, i, at)
             return
         await self.player.cmd("cycle", "pause")
 
@@ -1064,7 +1297,7 @@ class Pyusic(App):
         await self.advance(1)
 
     async def action_prev(self) -> None:
-        if self.position > 4 or self.pos <= 0:
+        if self.position > 4 or self.queue.pos <= 0:
             await self.player.cmd("seek", 0, "absolute")
         else:
             await self.advance(-1)
@@ -1081,10 +1314,104 @@ class Pyusic(App):
 
     def action_shuffle(self) -> None:
         self.shuffle = not self.shuffle
-        if self.queue:
-            cur = self.order[self.pos]
-            self.build_order(cur)
+        self.queue.reshuffle(self.shuffle)
         self.update_now_ui()
+
+    def action_update_ytdlp(self) -> None:
+        async def go() -> None:
+            self.notify("Checking yt-dlp…", timeout=2)
+            try:
+                _, msg = await ytdlp_update()
+            except YtError as e:
+                self.notify(str(e), title="yt-dlp", severity="error")
+                return
+            self.notify(msg, title="yt-dlp", timeout=12)
+        self.run_worker(go(), exclusive=False)
+
+    def action_sleep_cycle(self) -> None:
+        self.set_sleep(self.sleep.cycle())
+
+    def set_sleep(self, minutes: float) -> None:
+        if minutes != self.sleep.minutes_left() or not self.sleep.active:
+            self.sleep.start(minutes)
+        asyncio.create_task(self._restore_volume())
+        self.notify(f"sleep timer: {int(minutes)} min" if minutes else "sleep timer: off", timeout=2)
+        self._sleep_shown = -1
+        self.update_now_ui()
+
+    async def _restore_volume(self) -> None:
+        if self._sleep_base is not None:
+            await self.player.cmd("set_property", "volume", self._sleep_base)
+            self._sleep_base = None
+
+    async def sleep_tick(self) -> None:
+        if not self.sleep.active:
+            return
+        if self.sleep.expired():
+            self.sleep.cancel()
+            if self.current is not None and not self.paused:
+                await self.player.cmd("set_property", "pause", True)
+            await self._restore_volume()
+            self.notify("sleep timer: paused", timeout=5)
+            self.update_now_ui()
+            return
+        f = self.sleep.volume_factor()
+        if f < 1.0:
+            if self._sleep_base is None:
+                self._sleep_base = self.volume
+            await self.player.cmd("set_property", "volume", self._sleep_base * f)
+        mins = self.sleep.minutes_left()
+        if mins != self._sleep_shown:
+            self._sleep_shown = mins
+            self.update_now_ui()
+
+    async def action_normalize(self) -> None:
+        self.normalize = not self.normalize
+        self.store.settings["normalize"] = self.normalize
+        self.store.save()
+        await self.player.set_normalize(self.normalize)
+        self.notify(f"loudness normalisation: {'on' if self.normalize else 'off'}", timeout=2)
+
+    def action_favorite(self) -> None:
+        ol = self.query_one("#tracks", OptionList)
+        if self.focused is ol and ol.highlighted is not None and 0 <= ol.highlighted < len(self.view):
+            t = self.view[ol.highlighted]
+        else:
+            t = self.current
+        if t is None or t.is_local_file:
+            return
+        added = self.store.toggle_fav(t)
+        self.notify(f"{'★ added to' if added else 'removed from'} favorites: {t.title}", timeout=2)
+        hl = ol.highlighted
+        self.refresh_sidebar()
+        if self.opened == "fav":
+            self.open_entry("fav")
+            if hl is not None and self.view:
+                ol.highlighted = min(hl, len(self.view) - 1)
+            elif not self.view:
+                self.show_empty("No favorites yet. Press f on a track.")
+        else:
+            self.apply_filter()
+            if hl is not None and self.view:
+                ol.highlighted = min(hl, len(self.view) - 1)
+
+    def action_enqueue(self, front: bool = False) -> None:
+        ol = self.query_one("#tracks", OptionList)
+        i = ol.highlighted
+        if i is None or not (0 <= i < len(self.view)):
+            return
+        t = self.view[i]
+        place = self.queue.enqueue(t, front)
+        self.notify(f"Up next #{place}: {t.title}", timeout=2)
+
+    def action_show_queue(self) -> None:
+        self.ask(UpNext(self.queue), lambda _: None)
+
+    def action_quality(self) -> None:
+        self.stream = STREAM_MODES[(STREAM_MODES.index(self.stream) + 1) % len(STREAM_MODES)]
+        self.store.settings["stream"] = self.stream
+        self.store.save()
+        self.notify(f"stream: {STREAM_LABELS[self.stream]} (applies from the next track)", timeout=3)
 
     def action_repeat(self) -> None:
         self.repeat = {"off": "all", "all": "one", "one": "off"}[self.repeat]
@@ -1194,6 +1521,7 @@ class Pyusic(App):
             "position": int(self.position), "duration": int(self.duration),
             "volume": int(self.volume), "muted": self.muted,
             "shuffle": self.shuffle, "repeat": self.repeat, "cover": self.cover_rev,
+            "sleep": self.sleep.minutes_left() if self.sleep.active else 0,
         })
 
     async def remote_command(self, parts: list[str]) -> None:
@@ -1230,6 +1558,8 @@ class Pyusic(App):
                 self.action_shuffle()
             case "repeat":
                 self.action_repeat()
+            case "sleep":      # sleep <minutes>; 0 or no number = off
+                self.set_sleep(max(0, num))
             case _:
                 raise ValueError(f"unknown command: {cmd}")
 
@@ -1251,6 +1581,10 @@ class Pyusic(App):
         self.query_one("#np-title", Static).update(Text(t.title, overflow="ellipsis", no_wrap=False) if t
                                                    else "Nothing playing")
         sub = ("loading…" if self.loading else t.channel) if t else "pick a track and press enter"
+        if t and self._hls_for == t.id:
+            sub += "  · HLS"
+        if self.sleep.active:
+            sub += f"  · sleep {self.sleep.minutes_left()}m"
         self.query_one("#np-artist", Static).update(Text(sub, overflow="ellipsis", no_wrap=True))
         self.query_one("#play", Ctl).update("pause" if (t and not self.paused) else "play")
         self.query_one("#shuffle", Ctl).set_class(self.shuffle, "-on")
@@ -1262,14 +1596,17 @@ class Pyusic(App):
 
 
 def main() -> None:
+    resume = "--no-resume" not in sys.argv
+    sys.argv[:] = [a for a in sys.argv if a != "--no-resume"]
     if sys.argv[1:2] == ["ctl"]:
         sys.exit(ctl_send(sys.argv[2:]))
     url = sys.argv[1] if len(sys.argv) > 1 else None
     if url in ("-h", "--help"):
-        print("usage: pyusic [playlist-url]\n       pyusic ctl <toggle|next|prev|seek N|volume N|shuffle|repeat|mute>\n\n"
-              "A YouTube playlist music player. Press ? inside for keys.")
+        print("usage: pyusic [--no-resume] [playlist-url]\n       pyusic ctl <toggle|next|prev|seek N|volume N|shuffle|repeat|mute>\n\n"
+              "A YouTube playlist music player. Press ? inside for keys.\n"
+              "--no-resume: start at the top instead of the last track, and forget the saved position.")
         return
-    Pyusic(url).run()
+    Pyusic(url, resume=resume).run()
 
 
 if __name__ == "__main__":

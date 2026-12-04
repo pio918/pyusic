@@ -11,6 +11,7 @@ import time
 import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 from PIL import Image, ImageChops
 
@@ -40,6 +41,15 @@ class Track:
     title: str
     channel: str = ""
     duration: int = 0
+    topic: bool = False      # auto-generated "Artist - Topic" channel: the official audio
+
+    @property
+    def media_title(self) -> str:
+        """What media keys / notifications show. mpv only gets the artist from yt-dlp's own hook,
+        which pre-resolved streams skip, so the channel is folded into the title when it adds something."""
+        if not self.channel or self.channel.lower() in self.title.lower():
+            return self.title
+        return f"{self.title} · {self.channel}"
 
     @property
     def is_local_file(self) -> bool:
@@ -76,15 +86,107 @@ async def _ytdlp_json(*args: str) -> dict:
     return data
 
 
+@dataclass
+class Stream:
+    url: str
+    user_agent: str            # http_headers["User-Agent"] of the format, "" if absent
+
+
+@dataclass
+class Resolution:
+    opus: Stream | None        # best direct audio format (https), the last one yt-dlp lists
+    hls: Stream | None         # best HLS audio format (m3u8*), the last one yt-dlp lists
+    at: float                  # time.time() of the resolution
+
+    @property
+    def opus_refused(self) -> bool:
+        """YouTube refuses direct URLs carrying the `spc` parameter (403), so HLS is the way in."""
+        if self.opus is None:
+            return False
+        return "spc" in parse_qs(urlparse(self.opus.url).query)
+
+
+def _stream(f: dict) -> Stream:
+    return Stream(f["url"], (f.get("http_headers") or {}).get("User-Agent", ""))
+
+
+def pick_streams(data: dict) -> Resolution | None:
+    """Best direct and HLS audio URLs from `yt-dlp -J` output (no -f), or None if neither exists."""
+    if not isinstance(data, dict):        # yt-dlp prints `null` for a video it cannot extract
+        return None
+    direct: Stream | None = None
+    hls: Stream | None = None
+    for f in data.get("formats") or []:
+        url = f.get("url") or ""
+        if f.get("vcodec") != "none" or not url.startswith("http") or f.get("protocol") == "mhtml":
+            continue                                   # video, storyboard or unusable URL
+        proto = f.get("protocol") or ""
+        if proto.startswith("m3u8"):
+            hls = _stream(f)                           # HLS audio has acodec None: allowed
+        elif proto == "https" and f.get("acodec") not in (None, "none"):
+            direct = _stream(f)
+    if direct is None and hls is None:
+        return None
+    return Resolution(direct, hls, time.time())
+
+
+def choose(res: Resolution, mode: str) -> tuple[Stream, str] | None:
+    """Which stream to play for `mode` ("auto", "opus" or "hls"), and its kind ("opus" or "hls")."""
+    opus = (res.opus, "opus") if res.opus is not None else None
+    hls = (res.hls, "hls") if res.hls is not None else None
+    if mode == "hls":
+        order = [hls, opus]
+    elif mode == "opus":
+        order = [opus, hls]
+    else:                                              # "auto" (and any unknown mode)
+        order = [opus, hls] if not res.opus_refused else [hls, opus]
+    return next((c for c in order if c is not None), None)
+
+
+async def resolve(track: Track) -> Resolution | None:
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "yt-dlp", "--no-warnings", "--no-playlist", "-J", track.url,
+            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        out, _ = await proc.communicate()
+        return pick_streams(json.loads(out))
+    except (OSError, ValueError):
+        return None
+
+
+class ResolveCache:
+    """Streams resolved ahead of time, so the next track starts without the ~4 s yt-dlp wait."""
+    TTL = 3600       # YouTube URLs live ~6 h; be conservative
+    MAX = 8
+
+    def __init__(self) -> None:
+        self._d: dict[str, Resolution] = {}
+
+    def get(self, track_id: str) -> Resolution | None:
+        r = self._d.get(track_id)
+        if r and time.time() - r.at < self.TTL:
+            return r
+        return None
+
+    def put(self, track_id: str, res: Resolution) -> None:
+        self._d.pop(track_id, None)
+        self._d[track_id] = res
+        while len(self._d) > self.MAX:
+            self._d.pop(next(iter(self._d)))
+
+    def drop(self, track_id: str) -> None:
+        self._d.pop(track_id, None)
+
+
 def _track(e: dict) -> Track | None:
     if not e or not e.get("id"):
         return None
     title = clean((e.get("title") or "").strip())
     if not title or title in ("[Private video]", "[Deleted video]"):
         return None
-    channel = (e.get("channel") or e.get("uploader") or "").removesuffix(" - Topic")
-    channel = clean(channel)
-    return Track(e["id"], title, channel, int(e.get("duration") or 0))
+    raw = e.get("channel") or e.get("uploader") or ""
+    channel = clean(raw.removesuffix(" - Topic"))
+    return Track(e["id"], title, channel, int(e.get("duration") or 0), raw.endswith(" - Topic"))
 
 
 def _parse(data: dict) -> tuple[str, list[Track]]:
@@ -105,11 +207,78 @@ async def fetch_playlist(url: str) -> tuple[str, list[Track]]:
     return title, tracks
 
 
+# Versions people rarely mean when they search for a song. Never removed, only moved down,
+# and only when the query itself doesn't ask for them.
+DEMOTE = ["karaoke", "slowed", "reverb", "nightcore", "8d", "sped up", "speed up", "tutorial", "reaction"]
+
+
+def rank_results(tracks: list[Track], query: str) -> list[Track]:
+    """Stable re-order: official '- Topic' audio and matching channels up, remixes/karaoke-style down."""
+    q = query.lower()
+    q_words = set(re.findall(r"\w+", q))
+
+    def score(t: Track) -> int:
+        title = t.title.lower()
+        s = 0
+        for w in DEMOTE:
+            if w in title and w not in q:
+                s -= 2
+        if "cover" in title and "cover" not in q:
+            s -= 1
+        if t.topic:
+            s += 1
+        chan = set(re.findall(r"\w+", t.channel.lower()))
+        if chan and chan <= q_words | set(re.findall(r"\w+", title)) and chan & q_words:
+            s += 1
+        return s
+
+    return sorted(tracks, key=lambda t: -score(t))   # sorted() is stable
+
+
 async def search(query: str, n: int = 30) -> list[Track]:
     _, tracks = _parse(await _ytdlp_json(f"ytsearch{n}:{query}"))
     if not tracks:
         raise YtError("No results")
+    return rank_results(tracks, query)
+
+
+async def radio(track_id: str, n: int = 50) -> list[Track]:
+    """YouTube's auto "Mix" for a video (the seed comes first). --playlist-end keeps yt-dlp fast."""
+    _, tracks = _parse(await _ytdlp_json("--playlist-end", str(n),
+                                         f"https://www.youtube.com/watch?v={track_id}&list=RD{track_id}"))
+    if not tracks:
+        raise YtError("No radio found for this track")
     return tracks
+
+
+def update_hint(path: str) -> str | None:
+    """How to update a yt-dlp at `path` without being root: None if it can update itself (`yt-dlp -U`)."""
+    if path.startswith(("/usr/", "/bin/", "/opt/")):
+        return "sudo pacman -Syu yt-dlp"   # owned by the package manager: never run sudo ourselves
+    return None
+
+
+async def ytdlp_update() -> tuple[str, str]:
+    """Check/update yt-dlp. Returns (version, message for the user)."""
+    import shutil
+    exe = shutil.which("yt-dlp")
+    if not exe:
+        raise YtError("yt-dlp is not installed")
+    exe = os.path.realpath(exe)
+
+    async def run(*args: str) -> str:
+        proc = await asyncio.create_subprocess_exec(
+            exe, *args, stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+        out, _ = await proc.communicate()
+        return out.decode(errors="replace").strip()
+
+    version = await run("--version")
+    cmd = update_hint(exe)
+    if cmd:
+        return version, f"yt-dlp {version} is managed by pacman. To update, run in a terminal:  {cmd}"
+    out = await run("-U")
+    return await run("--version"), (out.splitlines() or ["updated"])[-1]
 
 
 # --------------------------------------------------------------------------- local files
@@ -263,18 +432,57 @@ class Store:
         (CACHE_DIR / "thumbs").mkdir(parents=True, exist_ok=True)
         self.file = CONFIG_DIR / "library.json"
         self.playlists: list[dict] = []
+        self.favorites: list[Track] = []
+        self.dead: dict[str, str] = {}     # track id -> why it failed for good (see player.is_permanent)
         self.settings: dict = {"volume": 70, "shuffle": False, "repeat": "off",
                                "viz_mode": "bars", "viz_color": "theme", "viz_gain": 1.0}
         try:
             data = json.loads(self.file.read_text())
             self.playlists = data.get("playlists", [])
+            self.favorites = [Track(**t) for t in data.get("favorites", [])]
+            dead = data.get("dead")
+            self.dead = {str(k): str(v) for k, v in dead.items()} if isinstance(dead, dict) else {}
             self.settings.update(data.get("settings", {}))
-        except (OSError, ValueError):
+        except (OSError, ValueError, TypeError):
             pass
+
+    def is_fav(self, track_id: str) -> bool:
+        return any(t.id == track_id for t in self.favorites)
+
+    def toggle_fav(self, track: Track) -> bool:
+        """Add or remove; returns True when it is now a favorite."""
+        if self.is_fav(track.id):
+            self.favorites = [t for t in self.favorites if t.id != track.id]
+            added = False
+        else:
+            self.favorites.append(track)
+            added = True
+        self.save()
+        return added
+
+    DEAD_MAX = 500
+
+    def mark_dead(self, track_id: str, reason: str) -> None:
+        """Remember a track that failed for good, so it is skipped from now on."""
+        self.dead.pop(track_id, None)          # re-insert last: the newest entry
+        self.dead[track_id] = reason
+        while len(self.dead) > self.DEAD_MAX:
+            del self.dead[next(iter(self.dead))]
+        self.save()
+
+    def is_dead(self, track_id: str) -> bool:
+        return track_id in self.dead
+
+    def revive(self, track_id: str) -> None:
+        """The track played fine after all: forget that it was dead."""
+        if self.dead.pop(track_id, None) is not None:
+            self.save()
 
     def save(self) -> None:
         tmp = self.file.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"playlists": self.playlists, "settings": self.settings}, indent=2))
+        tmp.write_text(json.dumps({"playlists": self.playlists, "settings": self.settings,
+                                   "favorites": [asdict(t) for t in self.favorites],
+                                   "dead": self.dead}, indent=2))
         tmp.replace(self.file)
 
     def add(self, name: str, url: str) -> int:

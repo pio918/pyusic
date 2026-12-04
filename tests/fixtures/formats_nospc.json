@@ -1,0 +1,147 @@
+{
+  "formats": [
+    {
+      "format_id": "sb3",
+      "protocol": "mhtml",
+      "vcodec": "none",
+      "acodec": "none",
+      "abr": 0,
+      "tbr": null,
+      "format_note": "storyboard",
+      "url": "https://rr1.example/videoplayback?itag=sb3",
+      "http_headers": {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
+      }
+    },
+    {
+      "format_id": "sb2",
+      "protocol": "mhtml",
+      "vcodec": "none",
+      "acodec": "none",
+      "abr": 0,
+      "tbr": null,
+      "format_note": "storyboard",
+      "url": "https://rr1.example/videoplayback?itag=sb2",
+      "http_headers": {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
+      }
+    },
+    {
+      "format_id": "sb1",
+      "protocol": "mhtml",
+      "vcodec": "none",
+      "acodec": "none",
+      "abr": 0,
+      "tbr": null,
+      "format_note": "storyboard",
+      "url": "https://rr1.example/videoplayback?itag=sb1",
+      "http_headers": {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
+      }
+    },
+    {
+      "format_id": "sb0",
+      "protocol": "mhtml",
+      "vcodec": "none",
+      "acodec": "none",
+      "abr": 0,
+      "tbr": null,
+      "format_note": "storyboard",
+      "url": "https://rr1.example/videoplayback?itag=sb0",
+      "http_headers": {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
+      }
+    },
+    {
+      "format_id": "233",
+      "protocol": "m3u8_native",
+      "vcodec": "none",
+      "acodec": null,
+      "abr": null,
+      "tbr": null,
+      "format_note": "Default, low",
+      "url": "https://manifest.example/hls/233",
+      "http_headers": {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
+      }
+    },
+    {
+      "format_id": "234",
+      "protocol": "m3u8_native",
+      "vcodec": "none",
+      "acodec": null,
+      "abr": null,
+      "tbr": null,
+      "format_note": "Default, high",
+      "url": "https://manifest.example/hls/234",
+      "http_headers": {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
+      }
+    },
+    {
+      "format_id": "139",
+      "protocol": "https",
+      "vcodec": "none",
+      "acodec": "mp4a.40.5",
+      "abr": 48.822,
+      "tbr": 48.822,
+      "format_note": "low",
+      "url": "https://rr1.example/videoplayback?itag=139&spc=x",
+      "http_headers": {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
+      }
+    },
+    {
+      "format_id": "249",
+      "protocol": "https",
+      "vcodec": "none",
+      "acodec": "opus",
+      "abr": 54.974,
+      "tbr": 54.974,
+      "format_note": "low",
+      "url": "https://rr1.example/videoplayback?itag=249",
+      "http_headers": {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
+      }
+    },
+    {
+      "format_id": "250",
+      "protocol": "https",
+      "vcodec": "none",
+      "acodec": "opus",
+      "abr": 72.148,
+      "tbr": 72.148,
+      "format_note": "low",
+      "url": "https://rr1.example/videoplayback?itag=250",
+      "http_headers": {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
+      }
+    },
+    {
+      "format_id": "140",
+      "protocol": "https",
+      "vcodec": "none",
+      "acodec": "mp4a.40.2",
+      "abr": 129.511,
+      "tbr": 129.511,
+      "format_note": "medium",
+      "url": "https://rr1.example/videoplayback?itag=140",
+      "http_headers": {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
+      }
+    },
+    {
+      "format_id": "251",
+      "protocol": "https",
+      "vcodec": "none",
+      "acodec": "opus",
+      "abr": 139.895,
+      "tbr": 139.895,
+      "format_note": "medium",
+      "url": "https://rr1.example/videoplayback?itag=251",
+      "http_headers": {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
+      }
+    }
+  ]
+}
