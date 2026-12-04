@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import youtube as yt
 from . import ytdlp_api
-from .reasons import is_permanent
+from .reasons import describe_error, is_permanent
 from .youtube import ResolveCache, Store, Track, YtError
 
 _store: Store | None = None
@@ -135,10 +135,11 @@ def toggle_favorite(track_json: str) -> str:
 
 def report_error(track_id: str, reason: str) -> str:
     """Kotlin tells us a track failed. Permanent reasons (private, removed, region...) mark it dead."""
+    reason = describe_error([reason])      # raw text (yt-dlp, ExoPlayer) -> one of the known reasons
     dead = is_permanent(reason)
     if dead:
         _s().mark_dead(track_id, reason)
-    return _ok(dead=dead)
+    return _ok(dead=dead, reason=reason)
 
 
 def report_played(track_id: str) -> None:
