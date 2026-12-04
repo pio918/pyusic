@@ -1,7 +1,7 @@
 # Piano allineato — core condiviso e app Android
 
 Branch: `feature/core-android-prep` (da `main` @ `d93825c`). Data: 2026-12-04.
-Stato: Fase 1 (prova di fattibilità) **conclusa, cancello superato** (vedi sotto). Nessun codice di produzione scritto.
+Stato: Fase 1 **conclusa, cancello superato**. Fase 2 **in gran parte fatta** (vedi "Esito Fase 2"). Scelte di Fase 0 prese dall'utente: Kotlin nativo, `android/` nella stessa repo, JSON dietro `Store`, **nessuna distribuzione: solo uso personale e test**.
 
 Questo documento unisce l'analisi fatta sul codice reale con il report di un altro modello (brainstorming senza accesso
 alla repo). Dove i due divergono vale il codice.
@@ -99,6 +99,22 @@ Passi, uno per commit, test verdi a ogni passo:
 7. Divisione in package: `pyusic_core`, `pyusic_linux`, `pyusic_tui`.
 
 Punto di partenza già esistente: `remote_command` e `publish_status` sono un abbozzo di interfaccia comandi/stato.
+
+### Esito Fase 2 (2026-12-04, branch `feature/core-android-prep`)
+
+| Passo | Stato |
+|---|---|
+| 1 Percorsi iniettati | fatto: `Store(config_dir, cache_dir)`; restano le costanti XDG come valori di default |
+| 2 Copertine fuori dal core | fatto: PIL solo in `covers.py`; `youtube.thumb_bytes` restituisce byte |
+| 3 `Session` | **fatto per motore di riproduzione, trasporto, sleep, preferiti, coda** (`session.py`). Restano nella TUI: apertura e filtro delle liste, ricerca, radio, aggiunta/rimozione playlist, ripresa, download |
+| 4 TUI come vista sottile | parziale: `Pyusic(Session, App)` implementa gli hook `ui_*`, `say`, `spawn` |
+| 5 Test del core con Player finto | avviato: `tests/test_session.py` (7 test senza UI) |
+| 6 `library.json` versionato | fatto: `schema_version`, `device_id`, `modified`; chiavi sconosciute preservate |
+| 7 Divisione in package | **rimandata**: il core è già isolabile senza spostare file (`tests/test_core_isolation.py` garantisce che si importi senza numpy/PIL/rich/textual). Per Android basta includere i moduli del core; la divisione fisica in cartelle è solo ordine e si fa quando serve |
+
+Moduli del core: `session`, `youtube`, `playqueue`, `sleep`, `history`, `reasons`. Solo Linux/TUI: `app`, `player` (mpv), `viz`,
+`control`, `covers`, `helptext`.
+Test: 139 verdi a ogni commit.
 
 ## Fase 3 — MVP Android (dopo il cancello della Fase 1)
 
