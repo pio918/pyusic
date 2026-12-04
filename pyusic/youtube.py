@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import io
 import json
 import os
 import re
@@ -13,7 +12,6 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from PIL import Image, ImageChops
 
 CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "pyusic"
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "pyusic"
@@ -352,20 +350,6 @@ def folder_changed(folder: str, since: float) -> bool:
         return False
 
 
-def _embedded_cover(path: str) -> Image.Image | None:
-    import subprocess
-    r = subprocess.run(
-        ["ffmpeg", "-v", "quiet", "-i", path, "-an", "-frames:v", "1", "-c:v", "mjpeg", "-f", "image2pipe", "-"],
-        capture_output=True, timeout=15,
-    )
-    if not r.stdout:
-        return None
-    img = Image.open(io.BytesIO(r.stdout)).convert("RGB")
-    side = min(img.size)
-    left, top = (img.width - side) // 2, (img.height - side) // 2
-    return img.crop((left, top, left + side, top + side))
-
-
 class Downloader:
     """Download tracks as tagged m4a files (cover + metadata embedded), a few at a time."""
 
@@ -532,8 +516,9 @@ class Store:
 # --------------------------------------------------------------------------- thumbnails
 
 
-def _download(video_id: str, quality: str) -> bytes | None:
-    path = CACHE_DIR / "thumbs" / f"{video_id}.{quality}.jpg"
+def thumb_bytes(video_id: str, quality: str, cache_dir: Path | None = None) -> bytes | None:
+    """Raw JPEG of a YouTube thumbnail (cached on disk), or None. No image library needed."""
+    path = (Path(cache_dir) if cache_dir else CACHE_DIR) / "thumbs" / f"{video_id}.{quality}.jpg"
     if path.exists():
         return path.read_bytes()
     try:
@@ -548,32 +533,3 @@ def _download(video_id: str, quality: str) -> bytes | None:
         return None
     path.write_bytes(data)
     return data
-
-
-def _fetch_thumb(video_id: str) -> Image.Image:
-    """Best available cover as a centred square (up to 720px)."""
-    data = _download(video_id, "maxresdefault")
-    letterboxed = data is None
-    if data is None:
-        data = _download(video_id, "hqdefault")
-    if data is None:
-        raise OSError("no thumbnail")
-    img = Image.open(io.BytesIO(data)).convert("RGB")
-    if letterboxed:  # hqdefault is 4:3 with black bars; strip them
-        bbox = ImageChops.difference(img, Image.new("RGB", img.size, (0, 0, 0))).point(
-            lambda v: 255 if v > 12 else 0
-        ).getbbox()
-        if bbox:
-            img = img.crop(bbox)
-    side = min(img.size)
-    left, top = (img.width - side) // 2, (img.height - side) // 2
-    return img.crop((left, top, left + side, top + side))
-
-
-async def get_thumbnail(video_id: str) -> Image.Image | None:
-    try:
-        if video_id.startswith("local:"):
-            return await asyncio.to_thread(_embedded_cover, video_id[6:])
-        return await asyncio.to_thread(_fetch_thumb, video_id)
-    except Exception:
-        return None

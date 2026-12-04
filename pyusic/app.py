@@ -47,7 +47,8 @@ from .control import Control, send as ctl_send
 from .player import Player, PlayerError, is_permanent
 from .playqueue import PlayQueue
 from .sleep import SleepTimer
-from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, get_thumbnail, search, radio, ytdlp_update, ResolveCache, resolve, choose, Stream)
+from .covers import get_thumbnail
+from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, search, radio, ytdlp_update, ResolveCache, resolve, choose, Stream)
 
 # --------------------------------------------------------------------------- theme
 
