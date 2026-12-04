@@ -298,6 +298,10 @@ class Choice(ModalScreen[str | None]):
         self.dismiss(what or None)
 
 
+STREAM_MODES = ["auto", "opus", "hls"]
+STREAM_LABELS = {"auto": "auto (Opus, HLS if refused)", "opus": "Opus only (~143k, best)", "hls": "HLS only (AAC ~133k, most compatible)"}
+HLS_FORMAT = "ba[protocol^=m3u8]/bestaudio/best"
+
 HELP = """\
 [b]Playback[/b]
   space        play / pause
@@ -306,6 +310,7 @@ HELP = """\
   + -          volume      m  mute
   s  r         shuffle / repeat (off → all → one)
   v  c         visualizer: next style / next colors     [ ]  sensitivity
+  Q            stream: auto (Opus, falls back to HLS on errors) → Opus only → HLS only
   w            visualizer full width / in the player panel     b  beat effect on/off
 
 [b]Library[/b]
@@ -407,6 +412,7 @@ class Pyusic(App):
         Binding("m", "mute", show=False),
         Binding("s", "shuffle", "Shuffle"),
         Binding("r", "repeat", "Repeat"),
+        Binding("Q", "quality", "Stream quality", show=False),
         Binding("v", "viz_mode", "Visualizer"),
         Binding("c", "viz_color", show=False),
         Binding("w", "viz_place", "Wide viz", show=False),
@@ -491,6 +497,8 @@ class Pyusic(App):
         self.repeat = self.store.settings["repeat"]
         self._shown_sec = -1
         self.art_src = None
+        self.stream = self.store.settings.get("stream") if self.store.settings.get("stream") in STREAM_MODES else "auto"
+        self._hls_for: str | None = None   # track id currently playing via the HLS fallback
         self.analyzer: viz.Analyzer | None = None
         st = self.store.settings
         self.viz_mode = st.get("viz_mode") if st.get("viz_mode") in viz.MODES else "bars"
@@ -576,7 +584,7 @@ class Pyusic(App):
         self.query_one("#playlists").focus()
 
     async def on_unmount(self) -> None:
-        self.store.settings.update(volume=int(self.volume), shuffle=self.shuffle, repeat=self.repeat)
+        self.store.settings.update(volume=int(self.volume), shuffle=self.shuffle, repeat=self.repeat, stream=self.stream)
         self.store.save()
         if self.analyzer:
             await self.analyzer.close()
@@ -976,7 +984,14 @@ class Pyusic(App):
         if self.analyzer:
             self.analyzer.kick()
         local = self.offline.get(track.id)
-        await self.player.play(str(local) if local and local.exists() else track.url)
+        self._hls_for = None
+        if local and local.exists():
+            await self.player.play(str(local))
+        elif self.stream == "hls":
+            self._hls_for = track.id
+            await self.player.play(track.url, HLS_FORMAT)
+        else:
+            await self.player.play(track.url)
 
     async def load_art(self, track: Track) -> None:
         img = await get_thumbnail(track.id)
@@ -1039,6 +1054,11 @@ class Pyusic(App):
         elif kind == "end" and self.current is not None:
             if name == "eof":
                 self.run_worker(self.advance(1, auto=True), exclusive=False)
+            elif name == "error" and self.stream == "auto" and self._hls_for != self.current.id \
+                    and not self.current.is_local_file:
+                # direct streams are sometimes refused (HTTP 403) by YouTube: retry once through HLS
+                self._hls_for = self.current.id
+                self.run_worker(self.player.play(self.current.url, HLS_FORMAT), exclusive=False)
             elif name == "error":
                 self.errors_in_a_row += 1
                 why = f" ({val})" if val else ""
@@ -1085,6 +1105,12 @@ class Pyusic(App):
             cur = self.order[self.pos]
             self.build_order(cur)
         self.update_now_ui()
+
+    def action_quality(self) -> None:
+        self.stream = STREAM_MODES[(STREAM_MODES.index(self.stream) + 1) % len(STREAM_MODES)]
+        self.store.settings["stream"] = self.stream
+        self.store.save()
+        self.notify(f"stream: {STREAM_LABELS[self.stream]} (applies from the next track)", timeout=3)
 
     def action_repeat(self) -> None:
         self.repeat = {"off": "all", "all": "one", "one": "off"}[self.repeat]

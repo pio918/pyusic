@@ -35,6 +35,7 @@ pyusic
 | `←` `→` | seek 5 s (shift: 30 s) |
 | `+` `-` `m` | volume / mute |
 | `s` `r` | shuffle / repeat (off → all → one) |
+| `Q` | stream: auto (Opus, HLS fallback on 403) → Opus only → HLS only |
 | `v` `c` | visualizer: next style / next colour scheme |
 | `w` | visualizer: full width ↔ inside the player panel |
 | `b` | beat effect on/off |

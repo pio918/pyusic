@@ -77,8 +77,11 @@ class Player:
             self._writer.write(json.dumps({"command": list(args)}).encode() + b"\n")
             await self._writer.drain()
 
-    async def play(self, url: str) -> None:
-        await self.cmd("loadfile", url, "replace")
+    async def play(self, url: str, ytdl_format: str | None = None) -> None:
+        if ytdl_format:  # per-file override (mpv >= 0.38: loadfile <url> <flags> <index> <options>)
+            await self.cmd("loadfile", url, "replace", -1, f"ytdl-format={ytdl_format}")
+        else:
+            await self.cmd("loadfile", url, "replace")
         await self.cmd("set_property", "pause", False)
 
     async def stop(self) -> None:
