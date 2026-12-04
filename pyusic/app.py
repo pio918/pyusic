@@ -316,6 +316,7 @@ HELP = """\
   f            add / remove the highlighted (or playing) track from ★ Favorites
   e  E         queue the highlighted track (E: play it next)     o  show/edit the queue
   (on start)   the cursor returns to the last track; space resumes it where you stopped
+  l            loudness normalisation on/off (evens out loud and quiet videos)
   z            sleep timer: off → 15 → 30 → 60 min  (pyusic ctl sleep N); fades out, then pauses
   Q            stream: auto (Opus, falls back to HLS on errors) → Opus only → HLS only
   w            visualizer full width / in the player panel     b  beat effect on/off
@@ -468,6 +469,7 @@ class Pyusic(App):
         Binding("s", "shuffle", "Shuffle"),
         Binding("r", "repeat", "Repeat"),
         Binding("f", "favorite", "Favorite"),
+        Binding("l", "normalize", "Loudness", show=False),
         Binding("z", "sleep_cycle", "Sleep timer", show=False),
         Binding("e", "enqueue", "Queue", show=False),
         Binding("E", "enqueue(True)", show=False),
@@ -557,6 +559,7 @@ class Pyusic(App):
         self._shown_sec = -1
         self.art_src = None
         self.stream = self.store.settings.get("stream") if self.store.settings.get("stream") in STREAM_MODES else "auto"
+        self.normalize = bool(self.store.settings.get("normalize", False))
         self.sleep = SleepTimer()
         self._sleep_base: float | None = None   # volume before the fade-out started
         self._sleep_shown = -1
@@ -640,6 +643,8 @@ class Pyusic(App):
         self.update_now_ui()
         try:
             await self.player.start()
+            if self.normalize:
+                await self.player.set_normalize(True)
         except PlayerError as e:
             self.notify(str(e), severity="error", timeout=10)
         if self.start_url:
@@ -1280,6 +1285,13 @@ class Pyusic(App):
         if mins != self._sleep_shown:
             self._sleep_shown = mins
             self.update_now_ui()
+
+    async def action_normalize(self) -> None:
+        self.normalize = not self.normalize
+        self.store.settings["normalize"] = self.normalize
+        self.store.save()
+        await self.player.set_normalize(self.normalize)
+        self.notify(f"loudness normalisation: {'on' if self.normalize else 'off'}", timeout=2)
 
     def action_favorite(self) -> None:
         ol = self.query_one("#tracks", OptionList)

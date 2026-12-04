@@ -35,6 +35,7 @@ pyusic
 | `←` `→` | seek 5 s (shift: 30 s) |
 | `+` `-` `m` | volume / mute |
 | `s` `r` | shuffle / repeat (off → all → one) |
+| `l` | loudness normalisation on/off |
 | `z` | sleep timer: off → 15 → 30 → 60 min (`pyusic ctl sleep N`); fades out, then pauses |
 | `U` | yt-dlp version and how to update it |
 | `f` | add / remove the highlighted (or playing) track from ★ Favorites |

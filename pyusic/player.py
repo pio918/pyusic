@@ -13,6 +13,7 @@ from typing import Callable
 from .viz import MPV_CLIENT, die_with_parent
 
 MPRIS = "/usr/lib/mpv-mpris/mpris.so"
+NORMALIZE_AF = "lavfi=[loudnorm=I=-16:TP=-1.5:LRA=11]"
 PROPS = ["time-pos", "duration", "pause", "volume", "mute"]
 
 
@@ -107,6 +108,10 @@ class Player:
         if self._writer and not self._writer.is_closing():
             self._writer.write(json.dumps({"command": list(args)}).encode() + b"\n")
             await self._writer.drain()
+
+    async def set_normalize(self, on: bool) -> None:
+        """EBU R128 loudness normalisation: YouTube uploads differ a lot in level."""
+        await self.cmd("set_property", "af", NORMALIZE_AF if on else "")
 
     def why(self, file_error: object = None) -> str:
         return describe_error(list(self.errors), file_error)

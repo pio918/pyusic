@@ -5,6 +5,24 @@ Appena fatto: modalità stream `auto/opus/hls` con ripiego HLS su 403 (tasto `Q`
 
 Ordine = priorità. Ogni fase è indipendente e rilasciabile da sola. Stime: S ≈ 1 ora, M ≈ mezza giornata, L ≈ 1+ giornata.
 
+
+## Stato (2026-12-04, branch `dev/reliability-and-queue`)
+
+| Voce | Stato |
+|---|---|
+| 0 Test + `PlayQueue` | fatto (tests/, `playqueue.py`) |
+| 1.1 Motivo errori + `[HLS]` | fatto |
+| 1.2 yt-dlp (`U`) | fatto: mostra il comando se gestito da pacman, non esegue mai sudo |
+| 1.3 Pre-risoluzione | fatto, con cache di URL diretti (non `--prefetch-playlist`: misurato, con ytdl non aiuta) |
+| 2.1 Coda (`e` `E` `o`) | fatto, finestra con `o` |
+| 2.2 Ripresa | fatto, riparte in pausa (`space`) |
+| 2.3 Sleep timer (`z`, `ctl sleep N`) | fatto |
+| 2.4 Normalizzazione (`l`) | fatto, spenta di default |
+| 3.1 Preferiti (`f`) | fatto |
+| 3.2 Riordino ricerca | fatto (solo riordino, parole della query escluse) |
+| 3.3 Testi, 4 Omarchy/scrobbling | **non fatti**: servizi esterni, in attesa di OK |
+| 5 Divisione `app.py`, 6 Pacchetto | non fatti (da fare a codice stabile) |
+
 ---
 
 ## Fase 0 — Fondamenta (S)
