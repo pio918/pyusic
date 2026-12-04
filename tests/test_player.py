@@ -39,3 +39,23 @@ def test_quote_counts_bytes_not_characters():
     assert quote("abc") == "%3%abc"
     assert quote("a·b") == "%4%a·b"      # '·' is 2 bytes in UTF-8
     assert quote("") == "%0%"
+
+
+def test_permanent_reasons_are_the_dead_track_ones():
+    from pyusic.player import PERMANENT, is_permanent
+    assert PERMANENT == ("private, or needs a login", "video unavailable",
+                         "blocked in your region", "age-restricted")
+    for line in ["ERROR: [youtube] x: Private video", "ERROR: [youtube] x: Video unavailable",
+                 "ERROR: [youtube] x: The uploader has not made this video available in your country",
+                 "ERROR: [youtube] x: Sign in to confirm your age"]:
+        assert is_permanent(describe_error([line])), line
+
+
+def test_transient_reasons_are_not_permanent():
+    from pyusic.player import is_permanent
+    for lines in [["[ffmpeg] https: HTTP error 403 Forbidden"],
+                  ["Could not resolve host: rr1.googlevideo.com"],
+                  ["Failed to recognize file format.", "Requested format is not available."],
+                  ["ERROR: [youtube] abc: something odd"]]:
+        assert not is_permanent(describe_error(lines)), lines
+    assert not is_permanent("")

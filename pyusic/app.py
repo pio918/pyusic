@@ -44,7 +44,7 @@ from . import viz
 from .helptext import render_help
 from .history import History, push
 from .control import Control, send as ctl_send
-from .player import Player, PlayerError
+from .player import Player, PlayerError, is_permanent
 from .playqueue import PlayQueue
 from .sleep import SleepTimer
 from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, get_thumbnail, search, radio, ytdlp_update, ResolveCache, resolve, choose, Stream)
@@ -821,6 +821,10 @@ class Pyusic(App):
             acc = f"bold {P['accent']}"
             g.add_row(Text(">" if not self.paused else "=", style=acc), Text(t.title, style=acc),
                       Text(t.channel, style=P["accent"]), Text(fmt_time(t.duration), style=P["accent"]))
+        elif self.store.is_dead(t.id):
+            dim = P["dark_foreground"]     # unavailable: greyed out, struck through, skipped by playback
+            g.add_row(Text("✗", style=dim), Text(t.title, style=f"strike {dim}"),
+                      Text(t.channel, style=dim), Text(fmt_time(t.duration), style=dim))
         else:
             dim = P["dark_foreground"]
             g.add_row(Text("★" if self.store.is_fav(t.id) else str(i + 1), style=P["accent"] if self.store.is_fav(t.id) else dim), Text(t.title), Text(t.channel, style=dim),
@@ -1168,15 +1172,22 @@ class Pyusic(App):
             self.set_art(img)
 
     async def advance(self, step: int, auto: bool = False) -> None:
-        if auto and self.repeat == "one" and self.current:
+        dead_now = self.current is not None and self.store.is_dead(self.current.id)
+        if auto and self.repeat == "one" and self.current and not dead_now:
             await self.play_track(self.current)    # also right for a track that came from up-next
             return
+        skip = lambda t: self.store.is_dead(t.id)
         if step > 0 and self.queue.up_next:
-            await self.play_track(self.queue.pop_next())
-            return
+            t = self.queue.pop_next(skip=skip)
+            if t is not None:
+                await self.play_track(t)
+                return
+            # every up-next track was unavailable: carry on with the playlist
         if not self.queue:
             return
-        nxt = self.queue.step(step, self.repeat, self.shuffle, auto)
+        # a dead track under "repeat one" must not be replayed forever: move on as a manual next would
+        nxt = self.queue.step(step, self.repeat, self.shuffle, auto and not (dead_now and self.repeat == "one"),
+                              skip=skip)
         if nxt is None:
             await self.stop_playback()
         else:
@@ -1206,6 +1217,9 @@ class Pyusic(App):
                 self.errors_in_a_row = 0
                 if self.loading:
                     self.loading = False
+                    if self.current is not None and self.store.is_dead(self.current.id):
+                        self.store.revive(self.current.id)     # it plays after all
+                        self.apply_filter_keep()
                     self.update_now_ui()
                 if int(self.position) != self._shown_sec:
                     self._shown_sec = int(self.position)
@@ -1241,15 +1255,23 @@ class Pyusic(App):
                 fmt = HLS_FORMAT if self.stream == "hls" else None
                 self.run_worker(self.player.play(self.current.url, fmt, title=self.current.media_title), exclusive=False)
             elif name == "error" and self.stream == "auto" and self._hls_for != self.current.id \
-                    and not self.current.is_local_file:
+                    and not self.current.is_local_file and not is_permanent(self.player.why(val)):
                 # direct streams are sometimes refused (HTTP 403) by YouTube: retry once through HLS
                 self._hls_for = self.current.id
                 self.notify(f"{self.player.why(val) or 'stream failed'} — retrying via HLS", timeout=3)
                 self.update_now_ui()
                 self.run_worker(self.player.play(self.current.url, HLS_FORMAT, title=self.current.media_title), exclusive=False)
             elif name == "error":
+                reason = self.player.why(val)
+                if is_permanent(reason):
+                    # gone for good: remember it and skip it, without counting it as a failure in a row
+                    self.store.mark_dead(self.current.id, reason)
+                    self.apply_filter_keep()
+                    self.notify(f"“{self.current.title}” is unavailable ({reason}) — skipping", severity="warning")
+                    self.run_worker(self.advance(1, auto=True), exclusive=False)
+                    return
                 self.errors_in_a_row += 1
-                why = f" ({self.player.why(val)})" if (self.player.why(val) or val) else ""
+                why = f" ({reason})" if (reason or val) else ""
                 if self.errors_in_a_row >= 3:
                     self.notify(f"Playback keeps failing{why}. Stopped. Press U to check yt-dlp.", severity="error", timeout=10)
                     self.errors_in_a_row = 0

@@ -105,3 +105,103 @@ def test_up_next_remove_and_move():
     q.remove(9)                        # out of range: ignored
     assert len(q.up_next) == 2
     assert PlayQueue().pop_next() is None
+
+
+# ---- skip: passing over dead tracks
+
+def dead(*ids):
+    return lambda t: t.id in ids
+
+
+def test_skip_in_the_middle_forward_and_backward():
+    q = make(5, start=0)
+    assert q.step(1, "off", False, auto=False, skip=dead("id1")) == 2
+    assert q.step(1, "off", False, auto=True, skip=dead("id1", "id2")) == 3
+    q = make(5, start=3)
+    assert q.step(-1, "off", False, auto=False, skip=dead("id2")) == 1
+
+
+def test_skip_none_is_the_same_as_no_skip():
+    q = make(4, start=1)
+    assert q.step(1, "off", False, auto=True, skip=None) == q.step(1, "off", False, auto=True) == 2
+
+
+def test_skip_zero_step_counts_as_forward():
+    q = make(3, start=0)
+    assert q.step(0, "off", False, auto=False, skip=dead("id0")) == 1
+
+
+def test_skip_at_end_with_repeat_off_stops_when_auto():
+    q = make(4, start=2)
+    assert q.step(1, "off", False, auto=True, skip=dead("id3")) is None
+
+
+def test_skip_at_end_with_repeat_off_manual_next_wraps_to_first_alive():
+    q = make(4, start=2)
+    assert q.step(1, "off", False, auto=False, skip=dead("id3", "id0")) == 1
+
+
+def test_skip_at_end_with_repeat_all_wraps_and_skips_from_zero():
+    q = make(4, start=2)
+    assert q.step(1, "all", False, auto=True, skip=dead("id3", "id0")) == 1
+
+
+def test_skip_wrap_with_shuffle_keeps_order_a_permutation():
+    for _ in range(20):
+        q = make(5, start=4, shuffle=True)
+        pos = q.step(1, "all", True, auto=True, skip=dead("id0"))
+        assert pos is not None and q.current.id != "id0"
+        assert sorted(q.order) == list(range(5))
+
+
+def test_everything_skipped_stops_and_never_loops():
+    q = make(3, start=1)
+    everything = lambda t: True
+    assert q.step(1, "all", False, auto=True, skip=everything) is None
+    assert q.step(1, "off", False, auto=False, skip=everything) is None
+    assert q.step(-1, "all", False, auto=True, skip=everything) is None
+    q = make(3, start=1, shuffle=True)
+    assert q.step(1, "all", True, auto=True, skip=everything) is None
+
+
+def test_backward_clamps_to_zero_then_goes_forward_when_zero_is_skipped():
+    q = make(3, start=1)
+    assert q.step(-1, "off", False, auto=False, skip=dead("id0")) == 1
+    assert q.step(-1, "off", False, auto=False, skip=dead("id0", "id1")) == 2
+
+
+def test_backward_with_nothing_alive_after_start_is_none():
+    q = make(3, start=2)
+    assert q.step(-1, "off", False, auto=False, skip=dead("id0", "id1", "id2")) is None
+    assert q.step(-1, "off", False, auto=False, skip=dead("id1", "id0")) == 2
+
+
+def test_backward_clamp_without_skips_is_unchanged():
+    q = make(3, start=1)
+    assert q.step(-1, "off", False, auto=False, skip=dead()) == 0
+
+
+def test_pop_next_skips_and_drops_dead_up_next():
+    q = make(2)
+    a, b, c = tracks(3)
+    for t in (a, b, c):
+        q.enqueue(t)
+    assert q.pop_next(skip=dead("id0", "id1")).id == "id2"
+    assert q.up_next == []               # the skipped ones were discarded
+
+
+def test_pop_next_all_skipped_returns_none_and_empties():
+    q = make(2)
+    for t in tracks(2):
+        q.enqueue(t)
+    assert q.pop_next(skip=lambda t: True) is None
+    assert q.up_next == []
+
+
+def test_pop_next_keeps_remaining_up_next():
+    q = make(2)
+    for t in tracks(3):
+        q.enqueue(t)
+    assert q.pop_next(skip=dead("id0")).id == "id1"
+    assert [t.id for t in q.up_next] == ["id2"]
+    assert q.pop_next().id == "id2"

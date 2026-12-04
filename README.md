@@ -55,6 +55,8 @@ pyusic
 
 `pyusic <playlist-url>` adds and opens a playlist straight away.
 
+Tracks YouTube refuses for good (private, removed, region- or age-blocked) are greyed out with a `✗`, skipped automatically, and come back to normal if they play again later.
+
 `pyusic --no-resume` starts at the top of the list instead of the last track, and forgets the saved position.
 
 ## Visualizer

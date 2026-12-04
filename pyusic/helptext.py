@@ -40,6 +40,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("u  d", "refresh playlist / remove playlist or search"),
         ("tab", "switch between playlists and tracks"),
         ("enter", "open playlist / play track"),
+        ("✗", "greyed tracks are unavailable and are skipped"),
     ]),
 ]
 

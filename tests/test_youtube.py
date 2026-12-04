@@ -252,3 +252,45 @@ def test_radio_empty_raises(monkeypatch):
     monkeypatch.setattr(yt, "_ytdlp_json", fake)
     with pytest.raises(yt.YtError, match="No radio found"):
         asyncio.run(yt.radio("abc"))
+
+
+def test_dead_tracks_persist_and_revive(tmp_path, monkeypatch):
+    monkeypatch.setattr(yt, "CONFIG_DIR", tmp_path / "cfg")
+    monkeypatch.setattr(yt, "CACHE_DIR", tmp_path / "cache")
+    s = yt.Store()
+    assert not s.is_dead("a") and s.dead == {}
+    s.mark_dead("a", "video unavailable")
+    assert s.is_dead("a") and yt.Store().dead == {"a": "video unavailable"}   # saved
+    s.revive("zz")                                                             # absent: no-op
+    s.revive("a")
+    assert not s.is_dead("a") and yt.Store().dead == {}
+
+
+def test_dead_tracks_cap_drops_oldest(tmp_path, monkeypatch):
+    monkeypatch.setattr(yt, "CONFIG_DIR", tmp_path / "cfg")
+    monkeypatch.setattr(yt, "CACHE_DIR", tmp_path / "cache")
+    s = yt.Store()
+    for i in range(yt.Store.DEAD_MAX + 2):
+        s.mark_dead(f"id{i}", "video unavailable")
+    loaded = yt.Store().dead
+    assert len(loaded) == yt.Store.DEAD_MAX
+    assert "id0" not in loaded and "id1" not in loaded and f"id{yt.Store.DEAD_MAX + 1}" in loaded
+
+
+def test_dead_key_missing_or_malformed_is_tolerated(tmp_path, monkeypatch):
+    monkeypatch.setattr(yt, "CONFIG_DIR", tmp_path / "cfg")
+    monkeypatch.setattr(yt, "CACHE_DIR", tmp_path / "cache")
+    cfg = tmp_path / "cfg"
+    cfg.mkdir(parents=True)
+    (cfg / "library.json").write_text('{"playlists": []}')
+    assert yt.Store().dead == {}
+    (cfg / "library.json").write_text('{"dead": ["a", "b"]}')
+    assert yt.Store().dead == {}
+    (cfg / "library.json").write_text('{"dead": {"a": "video unavailable"}}')
+    assert yt.Store().is_dead("a")
+
+
+def test_pick_streams_survives_non_dict_output():
+    # yt-dlp prints `null` (or a list) for a removed/private video
+    for bad in (None, [], "x", 3):
+        assert yt.pick_streams(bad) is None

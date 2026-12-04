@@ -112,6 +112,8 @@ def _stream(f: dict) -> Stream:
 
 def pick_streams(data: dict) -> Resolution | None:
     """Best direct and HLS audio URLs from `yt-dlp -J` output (no -f), or None if neither exists."""
+    if not isinstance(data, dict):        # yt-dlp prints `null` for a video it cannot extract
+        return None
     direct: Stream | None = None
     hls: Stream | None = None
     for f in data.get("formats") or []:
@@ -431,12 +433,15 @@ class Store:
         self.file = CONFIG_DIR / "library.json"
         self.playlists: list[dict] = []
         self.favorites: list[Track] = []
+        self.dead: dict[str, str] = {}     # track id -> why it failed for good (see player.is_permanent)
         self.settings: dict = {"volume": 70, "shuffle": False, "repeat": "off",
                                "viz_mode": "bars", "viz_color": "theme", "viz_gain": 1.0}
         try:
             data = json.loads(self.file.read_text())
             self.playlists = data.get("playlists", [])
             self.favorites = [Track(**t) for t in data.get("favorites", [])]
+            dead = data.get("dead")
+            self.dead = {str(k): str(v) for k, v in dead.items()} if isinstance(dead, dict) else {}
             self.settings.update(data.get("settings", {}))
         except (OSError, ValueError, TypeError):
             pass
@@ -455,10 +460,29 @@ class Store:
         self.save()
         return added
 
+    DEAD_MAX = 500
+
+    def mark_dead(self, track_id: str, reason: str) -> None:
+        """Remember a track that failed for good, so it is skipped from now on."""
+        self.dead.pop(track_id, None)          # re-insert last: the newest entry
+        self.dead[track_id] = reason
+        while len(self.dead) > self.DEAD_MAX:
+            del self.dead[next(iter(self.dead))]
+        self.save()
+
+    def is_dead(self, track_id: str) -> bool:
+        return track_id in self.dead
+
+    def revive(self, track_id: str) -> None:
+        """The track played fine after all: forget that it was dead."""
+        if self.dead.pop(track_id, None) is not None:
+            self.save()
+
     def save(self) -> None:
         tmp = self.file.with_suffix(".tmp")
         tmp.write_text(json.dumps({"playlists": self.playlists, "settings": self.settings,
-                                   "favorites": [asdict(t) for t in self.favorites]}, indent=2))
+                                   "favorites": [asdict(t) for t in self.favorites],
+                                   "dead": self.dead}, indent=2))
         tmp.replace(self.file)
 
     def add(self, name: str, url: str) -> int:

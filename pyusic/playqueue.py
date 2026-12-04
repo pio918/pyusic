@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import random
+from typing import Callable
 
 from .youtube import Track
 
@@ -42,10 +43,12 @@ class PlayQueue:
         if self.tracks and self.current is not None:
             self.build(self.order[self.pos], shuffle)
 
-    def step(self, step: int, repeat: str, shuffle: bool, auto: bool) -> int | None:
+    def step(self, step: int, repeat: str, shuffle: bool, auto: bool,
+             skip: Callable[[Track], bool] | None = None) -> int | None:
         """Move by `step` and return the new position, or None when playback should stop.
 
         auto: the track ended by itself (as opposed to the user pressing next/prev).
+        skip: tracks for which it is true are passed over (in the direction of `step`).
         """
         if not self.tracks:
             return None
@@ -61,7 +64,33 @@ class PlayQueue:
                 return None
         elif nxt < 0:
             nxt = 0
-        return nxt
+        if skip is None:
+            return nxt
+        return self._unskipped(nxt, step >= 0, repeat, shuffle, auto, skip)
+
+    def _unskipped(self, nxt: int, forward: bool, repeat: str, shuffle: bool, auto: bool,
+                   skip: Callable[[Track], bool]) -> int | None:
+        """From the candidate `nxt`, move past skipped tracks. Forward: wrap at the end like step()
+        does, but only once, so a queue where everything is skipped ends. Backward: clamp at 0,
+        then search forward from there. Never loops forever."""
+        wrapped = False
+        for _ in range(2 * len(self.order) + 1):
+            if not skip(self.tracks[self.order[nxt]]):
+                return nxt
+            if forward:
+                nxt += 1
+                if nxt >= len(self.order):
+                    if wrapped or not (repeat == "all" or not auto):
+                        return None
+                    wrapped = True
+                    if shuffle:
+                        self.build(random.randrange(len(self.tracks)), shuffle)
+                    nxt = 0
+            else:
+                nxt -= 1
+                if nxt < 0:
+                    nxt, forward, wrapped = 0, True, True   # no wrap for this search
+        return None
 
     def select(self, pos: int) -> Track:
         self.pos = pos
@@ -77,8 +106,13 @@ class PlayQueue:
         self.up_next.append(track)
         return len(self.up_next)
 
-    def pop_next(self) -> Track | None:
-        return self.up_next.pop(0) if self.up_next else None
+    def pop_next(self, skip: Callable[[Track], bool] | None = None) -> Track | None:
+        """The next up-next track that is not skipped (skipped ones are dropped), or None."""
+        while self.up_next:
+            t = self.up_next.pop(0)
+            if skip is None or not skip(t):
+                return t
+        return None
 
     def remove(self, i: int) -> None:
         if 0 <= i < len(self.up_next):
