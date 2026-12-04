@@ -97,15 +97,15 @@ class PlaybackService : MediaSessionService() {
         // controllers send only an id + metadata: give each item its placeholder URI and the HLS type
         override fun onAddMediaItems(
             mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>,
-        ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(mediaItems.map(::placeholder).toMutableList())
+        ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(streamMode().let { m -> mediaItems.map { placeholder(it, m) }.toMutableList() })
     }
 
     private fun streamMode(): String =
         runCatching { JSONArray("[" + api.callAttr("setting", "stream", "auto").toString() + "]").getString(0) }.getOrDefault("auto")
 
     // "opus" asks for the direct file (progressive); anything else plays HLS
-    private fun placeholder(item: MediaItem): MediaItem {
-        val opus = streamMode() == "opus"
+    private fun placeholder(item: MediaItem, mode: String): MediaItem {
+        val opus = mode == "opus"
         return item.buildUpon()
             .setUri("$SCHEME://t/${item.mediaId}?m=${if (opus) "opus" else "hls"}")
             .setMimeType(if (opus) null else MimeTypes.APPLICATION_M3U8).build()

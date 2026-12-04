@@ -5,13 +5,16 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.material3.Text
+import androidx.activity.enableEdgeToEdge
+import com.pyusic.app.ui.PyusicRoot
+import com.pyusic.app.ui.theme.PyusicTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         DebugIntents.handle(this, intent)
-        setContent { Text("Pyusic") }   // replaced by the real UI (ui/ package)
+        setContent { PyusicTheme { PyusicRoot() } }
     }
 }

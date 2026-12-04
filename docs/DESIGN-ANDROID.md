@@ -312,3 +312,17 @@ Nota liste: lo stesso `Track.id` può comparire due volte (coda, radio). Come ch
 - Scheda "Cronologia" (ultimi brani riprodotti), oltre alla cronologia delle ricerche.
 - Impostazione tema (sistema/scuro/chiaro) e riduzione dati (solo Wi-Fi).
 - Widget o notifica media con copertina (Media3 la fornisce già: allineare i colori).
+
+## 12. Stato implementazione
+
+Fatto (package `com.pyusic.app.ui`): shell con bottom nav + mini player + Now Playing espandibile + snackbar (`PyusicRoot`, `AppViewModel`); Library (playlist, Preferiti, aggiungi URL con incolla/validazione, rimuovi con Annulla, impostazioni di riproduzione); Playlist/Preferiti (cache + refresh, filtro, banner offline, morti, stella, brano corrente, swipe, long-press, menu); Search (cronologia della sessione, errore/riprova); Now Playing (seek, controlli, shuffle/repeat, preferito, radio, timer, qualità stream); coda con rimuovi (swipe/menu + Annulla), sposta su/giù.
+
+Deviazioni:
+- Nessun drag & drop nella coda (era opzionale): riordino con "Sposta su/giù".
+- La coda è un pannello nella stessa finestra del player e non un `ModalBottomSheet`: una finestra dialog nasconde la snackbar "Annulla" e ne blocca i tocchi.
+- Transizione mini -> player: slide verticale 300 ms (crossfade con "Rimuovi animazioni"), non un vero container transform.
+- Timer: solo 15/30/45/60 e Annulla ("Fine brano" richiederebbe un'estensione di `PlayerController`).
+- Aggiunta di un video singolo: parte la riproduzione con titolo provvisorio (l'id), perché il repository non espone i metadati di un video.
+- Cronologia ricerche solo in memoria (non persiste tra i riavvii).
+- Copertine "Topic": solo crop, senza zoom 4/3.
+- `PlaybackService.onAddMediaItems`: la modalità stream viene letta una volta per batch invece che una volta per brano (chiamata Python sul main thread: bloccava la UI con code da 200 brani).
