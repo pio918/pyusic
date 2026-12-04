@@ -1,0 +1,35 @@
+from pyusic.player import describe_error
+
+
+def test_403():
+    assert "403" in describe_error(["[ffmpeg] https: HTTP error 403 Forbidden"])
+
+
+def test_private_and_region_and_unavailable():
+    assert "private" in describe_error(["ERROR: [youtube] x: Private video. Sign in if you've been granted access"])
+    assert "region" in describe_error(["ERROR: [youtube] x: The uploader has not made this video available in your country"])
+    assert "unavailable" in describe_error(["ERROR: [youtube] x: Video unavailable"])
+
+
+def test_network():
+    assert "network" in describe_error(["Could not resolve host: rr1.googlevideo.com"])
+
+
+def test_unknown_falls_back_to_last_line_stripped():
+    assert describe_error(["noise", "ERROR: [youtube] abc: something odd"]) == "abc: something odd"
+
+
+def test_empty_uses_file_error_or_blank():
+    assert describe_error([], "loading failed") == "loading failed"
+    assert describe_error([]) == ""
+
+
+def test_googlevideo_open_failure_is_the_403_case():
+    assert "refused" in describe_error([
+        "Failed to open https://rr2---sn-x.googlevideo.com/videoplayback?expire=1",
+        "No video or audio streams selected."])
+
+
+def test_this_video_is_unavailable_and_prefers_ytdlp_error_line():
+    assert "unavailable" in describe_error(["ERROR: [youtube] a: This video is unavailable", "Failed to recognize file format."])
+    assert describe_error(["ERROR: [youtube] a: weird", "Failed to recognize file format."]) == "a: weird"

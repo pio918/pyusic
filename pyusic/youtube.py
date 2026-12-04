@@ -112,6 +112,36 @@ async def search(query: str, n: int = 30) -> list[Track]:
     return tracks
 
 
+def update_hint(path: str) -> str | None:
+    """How to update a yt-dlp at `path` without being root: None if it can update itself (`yt-dlp -U`)."""
+    if path.startswith(("/usr/", "/bin/", "/opt/")):
+        return "sudo pacman -Syu yt-dlp"   # owned by the package manager: never run sudo ourselves
+    return None
+
+
+async def ytdlp_update() -> tuple[str, str]:
+    """Check/update yt-dlp. Returns (version, message for the user)."""
+    import shutil
+    exe = shutil.which("yt-dlp")
+    if not exe:
+        raise YtError("yt-dlp is not installed")
+    exe = os.path.realpath(exe)
+
+    async def run(*args: str) -> str:
+        proc = await asyncio.create_subprocess_exec(
+            exe, *args, stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+        out, _ = await proc.communicate()
+        return out.decode(errors="replace").strip()
+
+    version = await run("--version")
+    cmd = update_hint(exe)
+    if cmd:
+        return version, f"yt-dlp {version} is managed by pacman. To update, run in a terminal:  {cmd}"
+    out = await run("-U")
+    return await run("--version"), (out.splitlines() or ["updated"])[-1]
+
+
 # --------------------------------------------------------------------------- local files
 
 AUDIO_EXT = {".m4a", ".mp3", ".opus", ".ogg", ".oga", ".flac", ".wav", ".aac", ".wma", ".mka", ".webm"}

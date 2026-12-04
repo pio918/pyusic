@@ -44,7 +44,7 @@ from . import viz
 from .control import Control, send as ctl_send
 from .player import Player, PlayerError
 from .playqueue import PlayQueue
-from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, get_thumbnail, search)
+from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, get_thumbnail, search, ytdlp_update)
 
 # --------------------------------------------------------------------------- theme
 
@@ -310,6 +310,7 @@ HELP = """\
   + -          volume      m  mute
   s  r         shuffle / repeat (off → all → one)
   v  c         visualizer: next style / next colors     [ ]  sensitivity
+  U            yt-dlp version / how to update it (fixes many "can't play" errors)
   Q            stream: auto (Opus, falls back to HLS on errors) → Opus only → HLS only
   w            visualizer full width / in the player panel     b  beat effect on/off
 
@@ -413,6 +414,7 @@ class Pyusic(App):
         Binding("s", "shuffle", "Shuffle"),
         Binding("r", "repeat", "Repeat"),
         Binding("Q", "quality", "Stream quality", show=False),
+        Binding("U", "update_ytdlp", "Update yt-dlp", show=False),
         Binding("v", "viz_mode", "Visualizer"),
         Binding("c", "viz_color", show=False),
         Binding("w", "viz_place", "Wide viz", show=False),
@@ -1034,12 +1036,14 @@ class Pyusic(App):
                     and not self.current.is_local_file:
                 # direct streams are sometimes refused (HTTP 403) by YouTube: retry once through HLS
                 self._hls_for = self.current.id
+                self.notify(f"{self.player.why(val) or 'stream failed'} — retrying via HLS", timeout=3)
+                self.update_now_ui()
                 self.run_worker(self.player.play(self.current.url, HLS_FORMAT), exclusive=False)
             elif name == "error":
                 self.errors_in_a_row += 1
-                why = f" ({val})" if val else ""
+                why = f" ({self.player.why(val)})" if (self.player.why(val) or val) else ""
                 if self.errors_in_a_row >= 3:
-                    self.notify(f"Playback keeps failing{why}. Stopped.", severity="error", timeout=10)
+                    self.notify(f"Playback keeps failing{why}. Stopped. Press U to check yt-dlp.", severity="error", timeout=10)
                     self.errors_in_a_row = 0
                     self.run_worker(self.stop_playback(), exclusive=False)
                 else:
@@ -1079,6 +1083,17 @@ class Pyusic(App):
         self.shuffle = not self.shuffle
         self.queue.reshuffle(self.shuffle)
         self.update_now_ui()
+
+    def action_update_ytdlp(self) -> None:
+        async def go() -> None:
+            self.notify("Checking yt-dlp…", timeout=2)
+            try:
+                _, msg = await ytdlp_update()
+            except YtError as e:
+                self.notify(str(e), title="yt-dlp", severity="error")
+                return
+            self.notify(msg, title="yt-dlp", timeout=12)
+        self.run_worker(go(), exclusive=False)
 
     def action_quality(self) -> None:
         self.stream = STREAM_MODES[(STREAM_MODES.index(self.stream) + 1) % len(STREAM_MODES)]
@@ -1251,6 +1266,8 @@ class Pyusic(App):
         self.query_one("#np-title", Static).update(Text(t.title, overflow="ellipsis", no_wrap=False) if t
                                                    else "Nothing playing")
         sub = ("loading…" if self.loading else t.channel) if t else "pick a track and press enter"
+        if t and self._hls_for == t.id:
+            sub += "  · HLS"
         self.query_one("#np-artist", Static).update(Text(sub, overflow="ellipsis", no_wrap=True))
         self.query_one("#play", Ctl).update("pause" if (t and not self.paused) else "play")
         self.query_one("#shuffle", Ctl).set_class(self.shuffle, "-on")

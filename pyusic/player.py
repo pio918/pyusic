@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import os
 import shutil
+from collections import deque
 from pathlib import Path
 from typing import Callable
 
@@ -18,6 +20,31 @@ class PlayerError(Exception):
     pass
 
 
+# (pattern, short explanation) - first match wins; matched against mpv's error log
+_REASONS = [
+    # mpv logs the ffmpeg 403 below 'error' level; the failed open of a googlevideo URL is what we see
+    (r"\b403\b|forbidden|failed to open https?://[^\s]*googlevideo", "YouTube refused the stream (403)"),
+    (r"private video|sign in|login required|members-only", "private, or needs a login"),
+    (r"available in your country|in your country|geo.?restrict|region", "blocked in your region"),
+    (r"age.?restrict|confirm your age", "age-restricted"),
+    (r"video (is )?unavailable|has been removed|no longer available|does not exist|\b404\b", "video unavailable"),
+    (r"could not resolve|network is unreachable|timed out|connection (refused|reset)|temporary failure", "network problem"),
+    (r"requested format is not available|no video or audio streams", "no playable audio format"),
+]
+
+
+def describe_error(lines: list[str], file_error: object = None) -> str:
+    """Turn mpv's error log into a short human reason ('' if there is nothing to say)."""
+    text = "\n".join(lines)
+    for pattern, reason in _REASONS:
+        if re.search(pattern, text, re.I):
+            return reason
+    last = next((l for l in lines if l.startswith("ERROR:")), "") \
+        or next((l for l in reversed(lines) if l.strip()), "")
+    last = re.sub(r"^(ERROR:\s*)?(\[[^\]]+\]\s*)*", "", last.strip())
+    return (last or str(file_error or ""))[:90]
+
+
 class Player:
     """on_event(kind, name, value): kind is 'prop' or 'end' (name = reason)."""
 
@@ -27,6 +54,7 @@ class Player:
         self.proc: asyncio.subprocess.Process | None = None
         self._writer: asyncio.StreamWriter | None = None
         self._task: asyncio.Task | None = None
+        self.errors: deque[str] = deque(maxlen=12)   # mpv's recent error-level log lines
         runtime = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
         self.sock = Path(runtime) / f"pyusic-{os.getpid()}.sock"
 
@@ -59,6 +87,7 @@ class Player:
         self._task = asyncio.create_task(self._read(reader))
         for i, prop in enumerate(PROPS, 1):
             await self.cmd("observe_property", i, prop)
+        await self.cmd("request_log_messages", "error")
 
     async def _read(self, reader: asyncio.StreamReader) -> None:
         while line := await reader.readline():
@@ -69,6 +98,8 @@ class Player:
             kind = ev.get("event")
             if kind == "property-change":
                 self.on_event("prop", ev["name"], ev.get("data"))
+            elif kind == "log-message":
+                self.errors.append(ev.get("text", "").strip())
             elif kind == "end-file":
                 self.on_event("end", ev.get("reason", ""), ev.get("file_error"))
 
@@ -77,7 +108,11 @@ class Player:
             self._writer.write(json.dumps({"command": list(args)}).encode() + b"\n")
             await self._writer.drain()
 
+    def why(self, file_error: object = None) -> str:
+        return describe_error(list(self.errors), file_error)
+
     async def play(self, url: str, ytdl_format: str | None = None) -> None:
+        self.errors.clear()
         if ytdl_format:  # per-file override (mpv >= 0.38: loadfile <url> <flags> <index> <options>)
             await self.cmd("loadfile", url, "replace", -1, f"ytdl-format={ytdl_format}")
         else:

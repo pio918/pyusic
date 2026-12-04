@@ -55,3 +55,8 @@ def test_store_roundtrip(tmp_path, monkeypatch):
     assert yt.Store().load_cached("https://x/list")[0][0].title == "A"
     s.remove(i)
     assert yt.Store().playlists == []
+
+
+def test_update_hint():
+    assert yt.update_hint("/usr/bin/yt-dlp") == "sudo pacman -Syu yt-dlp"
+    assert yt.update_hint("/home/u/.local/bin/yt-dlp") is None
