@@ -64,10 +64,29 @@ class Track:
 # --------------------------------------------------------------------------- yt-dlp
 
 
-async def _ytdlp_json(*args: str) -> dict:
+# Port: a blocking `extractor(url, flat, playlist_end) -> dict | None` replaces the yt-dlp binary
+# (Android has no executable; it runs yt_dlp as a library, see ytdlp_api.py).
+_extractor = None
+
+
+def set_extractor(fn) -> None:
+    global _extractor
+    _extractor = fn
+
+
+async def _ytdlp_json(url: str, playlist_end: int | None = None) -> dict:
+    if _extractor is not None:
+        try:
+            data = await asyncio.to_thread(_extractor, url, True, playlist_end)
+        except Exception as e:  # noqa: BLE001 - whatever the library raises becomes a user message
+            raise YtError(str(e).removeprefix("ERROR: ").splitlines()[-1][:200] or "yt-dlp failed") from None
+        if not isinstance(data, dict):
+            raise YtError("yt-dlp returned nothing")
+        return data
+    extra = ["--playlist-end", str(playlist_end)] if playlist_end else []
     try:
         proc = await asyncio.create_subprocess_exec(
-            "yt-dlp", "--no-warnings", "--ignore-errors", "-J", "--flat-playlist", *args,
+            "yt-dlp", "--no-warnings", "--ignore-errors", "-J", "--flat-playlist", *extra, url,
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
@@ -143,6 +162,11 @@ def choose(res: Resolution, mode: str) -> tuple[Stream, str] | None:
 
 
 async def resolve(track: Track) -> Resolution | None:
+    if _extractor is not None:
+        try:
+            return pick_streams(await asyncio.to_thread(_extractor, track.url, False, None))
+        except Exception:  # noqa: BLE001
+            return None
     try:
         proc = await asyncio.create_subprocess_exec(
             "yt-dlp", "--no-warnings", "--no-playlist", "-J", track.url,
@@ -243,8 +267,8 @@ async def search(query: str, n: int = 30) -> list[Track]:
 
 async def radio(track_id: str, n: int = 50) -> list[Track]:
     """YouTube's auto "Mix" for a video (the seed comes first). --playlist-end keeps yt-dlp fast."""
-    _, tracks = _parse(await _ytdlp_json("--playlist-end", str(n),
-                                         f"https://www.youtube.com/watch?v={track_id}&list=RD{track_id}"))
+    _, tracks = _parse(await _ytdlp_json(f"https://www.youtube.com/watch?v={track_id}&list=RD{track_id}",
+                                         playlist_end=n))
     if not tracks:
         raise YtError("No radio found for this track")
     return tracks
