@@ -1,0 +1,116 @@
+# Piano allineato — core condiviso e app Android
+
+Branch: `feature/core-android-prep` (da `main` @ `d93825c`). Data: 2026-12-04.
+Stato: **solo piano, nessun codice scritto**. Si parte quando l'utente dà il via.
+
+Questo documento unisce l'analisi fatta sul codice reale con il report di un altro modello (brainstorming senza accesso
+alla repo). Dove i due divergono vale il codice.
+
+## Regole di ingaggio
+
+1. **Linux non si tocca nel comportamento.** Cancello di regressione: i 128 test attuali restano verdi a ogni commit,
+   più una prova a mano della TUI prima di ogni merge.
+2. **Estrarre, non riscrivere.** La logica che funziona si sposta in moduli indipendenti dalla UI, un passo per commit.
+3. **Il core non conosce UI né sistema operativo.** Tutto ciò che è di piattaforma sta dietro un'interfaccia (porta).
+4. **Nessun servizio proprietario obbligatorio**, tutto locale sul dispositivo.
+5. **Si misura prima di decidere.** Le ipotesi su Android (yt-dlp, JavaScript, ExoPlayer, 403) si verificano con una prova
+   a tempo, non si assumono.
+
+## Fatti verificati sul codice (base del piano)
+
+| Parte | Righe | Stato |
+|---|---|---|
+| `playqueue.py`, `sleep.py`, `history.py` (cronologia delle **ricerche**) | 221 | indipendenti, testati |
+| `youtube.py` | 577 | quasi indipendente: dipende dal binario `yt-dlp`, dai percorsi XDG fissi (costanti di modulo) e da PIL per le copertine |
+| `player.py` (mpv via socket Unix), `viz.py` (PipeWire, solo visualizzatore), `control.py` (socket Unix) | 799 | legati a Linux |
+| `app.py`, classe `Pyusic` | ~1000 | 85 metodi, 51 (~680 righe) mescolano logica e chiamate Textual: è il "cervello" |
+| `library.json` | — | **senza versione di schema, senza timestamp, senza id dispositivo** |
+
+Dipendenze davvero necessarie al core: libreria standard e yt-dlp. Numpy serve solo a `viz.py`, Pillow solo alle copertine
+(il core può restituire URL), Textual/Rich solo alla TUI.
+
+FFmpeg serve soltanto a: download (m4a, tag, copertina), copertina incorporata dei file locali, `ffprobe` per i tag dei file
+locali. La riproduzione non lo richiede.
+
+## Fase 0 — Decisioni aperte (all'utente)
+
+| Decisione | Mia raccomandazione |
+|---|---|
+| UI Android: Kotlin nativo o Flutter | Kotlin: con Flutter il percorso è Dart → canale piattaforma → Kotlin → Python, due ponti per posizione e stato che cambiano ogni secondo, e Media3 vive comunque in Kotlin. Flutter resta possibile (il core è indipendente dalla UI); se lo si sceglie, la prova di fattibilità deve misurare quel costo. |
+| Dove sta il codice Android | stesso repository, cartella `android/`, core come package Python consumato da Chaquopy |
+| Persistenza Android | JSON dietro un'interfaccia `Store`, non un database: i volumi sono piccoli. Si rivaluta solo se serve davvero. |
+| Distribuzione | da verificare prima di investire: le norme di Google Play sui contenuti YouTube e sul download sono restrittive; possibile distribuzione fuori dallo store |
+
+## Fase 1 — Prova di fattibilità su Android (tempo massimo: mezza giornata, codice usa-e-getta fuori da `pyusic/`)
+
+Obiettivo: sapere se l'idea regge **prima** di rifattorizzare. Serve Android SDK/ADB e il telefono collegato.
+
+- **S1 — yt-dlp sotto Chaquopy.** Estrarre `avsrEtGEZ5g` (URL con `spc`) e `UwwNcjxzXi0` (senza). Verificare quale runtime
+  JavaScript è disponibile: nel log di yt-dlp i provider sono bun, deno, node (usato qui), quickjs; il pacchetto Python con gli
+  script del solver c'è, manca l'esecutore. **Esito che cambia il piano:** se nessun runtime funziona, l'estrazione passa a
+  un altro adattatore (es. NewPipeExtractor in Kotlin) dietro la stessa interfaccia `Catalog`.
+- **S2 — ExoPlayer con URL e user-agent risolti.** Provare Opus diretto e HLS, con e senza `spc`. Non sappiamo se il 403 si
+  presenta anche su ExoPlayer: su Linux è deterministico per mpv (7 su 7 con `spc`) ma la causa non è spiegata (nemmeno curl con
+  gli header di yt-dlp passava). Misurare anche la ripresa dopo interruzione e la riproduzione in background.
+- **S3 — Chiamata Python → Kotlin minima** e dimensione dell'APK con yt-dlp dentro.
+- **Cancello:** se S1 o S2 falliscono senza rimedio, si ferma e si ridecide prima di toccare la TUI.
+
+## Fase 2 — Core senza UI (si può fare in parallelo alla Fase 1, benefica anche per Linux)
+
+Interfacce (porte) da definire:
+
+| Porta | Cosa nasconde | Linux | Android |
+|---|---|---|---|
+| `Player` | riproduzione: `play(stream, user_agent, start, title)`, pausa, seek, volume; eventi di posizione, durata, fine, errore | mpv | Media3/ExoPlayer |
+| `Catalog` | ricerca, radio, risoluzione Opus/HLS, `Track` | yt-dlp | yt-dlp (o altro estrattore, vedi S1) |
+| `Paths` | config, cache, runtime | XDG | cartelle dell'app |
+| `Store` | playlist, impostazioni, preferiti, brani morti, ripresa | JSON | JSON |
+| Eventi del core | brano cambiato, posizione, notifica, coda cambiata, libreria cambiata | TUI | UI Android |
+
+Passi, uno per commit, test verdi a ogni passo:
+
+1. Percorsi iniettati: via le costanti di modulo `CONFIG_DIR`/`CACHE_DIR`/`MUSIC_ROOT`.
+2. Copertine fuori dal core: il core restituisce URL, PIL resta nella TUI.
+3. Classe `Session` (stato + comandi + eventi), migrata a fette: coda e avanzamento, scelta e fallback dello stream,
+   prefetch, sleep, ripresa, preferiti e brani morti, ricerca e radio.
+4. La TUI si iscrive agli eventi e diventa una vista sottile.
+5. I test di logica passano da `test_ui.py` a test del core con un `Player` finto; restano pochi test della TUI.
+6. `library.json` con `schema_version`, id dispositivo e timestamp di modifica, retrocompatibile (prerequisito del sync).
+7. Divisione in package: `pyusic_core`, `pyusic_linux`, `pyusic_tui`.
+
+Punto di partenza già esistente: `remote_command` e `publish_status` sono un abbozzo di interfaccia comandi/stato.
+
+## Fase 3 — MVP Android (dopo il cancello della Fase 1)
+
+Riproduzione in background con servizio in primo piano, MediaSession e controlli dalla schermata di blocco, audio focus,
+ricerca, coda, preferiti, ripresa. Download semplificato: m4a nativo (formato 140) senza post-elaborazione, finché FFmpeg
+non è valutato (dimensioni, licenze).
+
+## Fase 4 — Sincronizzazione (progetto separato, dopo l'MVP)
+
+Principi accolti dal report: mai sincronizzare un database aperto da più dispositivi; id stabili dei brani YouTube,
+id dispositivo, timestamp di modifica, schema versionato, risoluzione dei conflitti, import/export, nessun server obbligatorio
+(LAN o scambio di file). Si progetta sopra il formato già versionato al passo 6 della Fase 2.
+
+## Cosa del report esterno è stato assorbito e cosa no
+
+| Assorbito | Cambiato o scartato |
+|---|---|
+| Vincoli 1-10 | "PipeWire per l'audio": è solo il visualizzatore (TUI) |
+| Ordine: verificare la fattibilità prima di costruire | "Cronologia": è quella delle ricerche, non di ascolto |
+| Principi di sync e di schema | "Database locale su Android": JSON dietro `Store`, per ora |
+| Inventario di FFmpeg | Flutter + Python + Kotlin: tenuto come opzione, non come premessa |
+| Stato del progetto (con riserva) | Stato git superato: il lavoro è già in `main` |
+
+## Fuori ambito per ora
+
+Visualizzatore su Android, equalizzatore, crossfade, testi sincronizzati, scrobbling, widget e notifiche Linux (servizi esterni
+o non necessari alla prima versione).
+
+## Rischi
+
+- **JavaScript su Android** (S1): potrebbe imporre un altro estrattore.
+- **403 su ExoPlayer** (S2): causa non spiegata, comportamento non prevedibile da qui.
+- **Norme di distribuzione** e condizioni di YouTube.
+- **Dimensioni dell'APK** con runtime Python e yt-dlp.
+- **Refactoring**: la parte più delicata è `app.py`; mitigata da test verdi a ogni passo e da un passo per commit.
