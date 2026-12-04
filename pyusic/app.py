@@ -15,7 +15,7 @@ from rich.text import Text
 from textual import events, on
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.containers import Horizontal, Vertical
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.message import Message
 from textual.screen import ModalScreen
 from textual.theme import Theme
@@ -41,6 +41,7 @@ except Exception:  # library layout changed: fall back to its default quality
     pass
 
 from . import viz
+from .helptext import render_help
 from .control import Control, send as ctl_send
 from .player import Player, PlayerError
 from .playqueue import PlayQueue
@@ -303,37 +304,6 @@ STREAM_MODES = ["auto", "opus", "hls"]
 STREAM_LABELS = {"auto": "auto (Opus, HLS if refused)", "opus": "Opus only (~143k, best)", "hls": "HLS only (AAC ~133k, most compatible)"}
 HLS_FORMAT = "ba[protocol^=m3u8]/bestaudio/best"
 
-HELP = """\
-[b]Playback[/b]
-  space        play / pause
-  n  p         next / previous track
-  ← →          seek 5s   (shift: 30s)
-  + -          volume      m  mute
-  s  r         shuffle / repeat (off → all → one)
-  v  c         visualizer: next style / next colors     [ ]  sensitivity
-  U            yt-dlp version / how to update it (fixes many "can't play" errors)
-  f            add / remove the highlighted (or playing) track from ★ Favorites
-  e  E         queue the highlighted track (E: play it next)     o  show/edit the queue
-  (on start)   the cursor returns to the last track; space resumes it where you stopped
-  l            loudness normalisation on/off (evens out loud and quiet videos)
-  z            sleep timer: off → 15 → 30 → 60 min  (pyusic ctl sleep N); fades out, then pauses
-  Q            stream: auto (Opus, falls back to HLS on errors) → Opus only → HLS only
-  w            visualizer full width / in the player panel     b  beat effect on/off
-
-[b]Library[/b]
-  a            add a YouTube playlist URL, or a local music folder
-  g            search YouTube
-  /            filter the track list
-  D            download this list (folder or zip)    x  cancel download
-  u            refresh playlist
-  d            remove the highlighted playlist or search
-  tab          switch between playlists and tracks
-  enter        open playlist / play track
-
-You can also click the progress bar, volume bar and buttons.
-Start with a URL:  [b]pyusic <playlist-url>[/b]
-"""
-
 
 class UpNext(ModalScreen[None]):
     """The up-next queue: reorder / remove. Edits the PlayQueue directly."""
@@ -387,10 +357,14 @@ class Help(ModalScreen[None]):
     BINDINGS = [Binding("escape,q,question_mark,enter", "dismiss_none", show=False)]
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="dialog"):
+        with Vertical(id="help-dialog"):
             yield Label("pyusic — keys", id="dlg-title")
-            yield Static(HELP)
-            yield Label("esc to close", id="dlg-hint")
+            with VerticalScroll(id="help-body"):
+                yield Static(render_help())
+            yield Label("↑↓ scroll   esc close", id="dlg-hint")
+
+    def on_mount(self) -> None:
+        self.query_one("#help-body", VerticalScroll).focus()
 
     def action_dismiss_none(self) -> None:
         self.dismiss(None)
@@ -442,6 +416,8 @@ Footer .footer-key--key { color: $yp-accent; background: $yp-bg; }
 Footer .footer-key--description { color: $yp-dim; background: $yp-bg; }
 #dialog { width: 64; height: auto; background: $yp-panel; border: round $yp-accent; padding: 1 2;
            align-horizontal: center; }
+#help-dialog { width: 76; max-width: 95%; height: 90%; background: $yp-panel; border: round $yp-accent; padding: 1 2; }
+#help-body { height: 1fr; }
 Prompt, Confirm, Help { align: center middle; background: $yp-bg 70%; }
 #dlg-title { text-style: bold; color: $yp-accent; margin-bottom: 1; width: 100%; }
 #dlg-hint { color: $yp-dim; margin-top: 1; width: 100%; }
