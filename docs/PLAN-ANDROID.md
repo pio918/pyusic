@@ -1,7 +1,7 @@
 # Piano allineato — core condiviso e app Android
 
 Branch: `feature/core-android-prep` (da `main` @ `d93825c`). Data: 2026-12-04.
-Stato: Fase 1 **conclusa, cancello superato**. Fase 2 **in gran parte fatta** (vedi "Esito Fase 2"). Scelte di Fase 0 prese dall'utente: Kotlin nativo, `android/` nella stessa repo, JSON dietro `Store`, **nessuna distribuzione: solo uso personale e test**.
+Stato: Fase 1 **conclusa, cancello superato**. Fase 2 **fatta** (vedi "Esito Fase 2"). Fase 3 **MVP fatto e provato su telefono** (vedi "Esito Fase 3"). Scelte di Fase 0 prese dall'utente: Kotlin nativo, `android/` nella stessa repo, JSON dietro `Store`, **nessuna distribuzione: solo uso personale e test**.
 
 Questo documento unisce l'analisi fatta sul codice reale con il report di un altro modello (brainstorming senza accesso
 alla repo). Dove i due divergono vale il codice.
@@ -110,7 +110,7 @@ Punto di partenza già esistente: `remote_command` e `publish_status` sono un ab
 | 4 TUI come vista sottile | parziale: `Pyusic(Session, App)` implementa gli hook `ui_*`, `say`, `spawn` |
 | 5 Test del core con Player finto | avviato: `tests/test_session.py` (7 test senza UI) |
 | 6 `library.json` versionato | fatto: `schema_version`, `device_id`, `modified`; chiavi sconosciute preservate |
-| 7 Divisione in package | **rimandata**: il core è già isolabile senza spostare file (`tests/test_core_isolation.py` garantisce che si importi senza numpy/PIL/rich/textual). Per Android basta includere i moduli del core; la divisione fisica in cartelle è solo ordine e si fa quando serve |
+| 7 Divisione in package | **fatta**: `pyusic/core` (logica, api.py, estrattore yt-dlp come libreria), `pyusic/linux` (mpv, PipeWire, socket), `pyusic/tui` (Textual). `tests/test_core_isolation.py` garantisce che il core si importi senza numpy/PIL/rich/textual |
 
 Moduli del core: `session`, `youtube`, `playqueue`, `sleep`, `history`, `reasons`. Solo Linux/TUI: `app`, `player` (mpv), `viz`,
 `control`, `covers`, `helptext`.
@@ -140,6 +140,19 @@ non è valutato (dimensioni, licenze).
 - **Test da riga di comando:** `adb shell "am start -n com.pyusic.app/.MainActivity --es search 'query' --ei play 0"` (solo build debug).
 - **Versioni:** AGP 8.13.2, Kotlin 2.2.21, Compose BOM 2025.10.01, Media3 1.11.1, Coil 3.3.0, compileSdk 36. Le versioni più
   recenti di Compose/Coil richiedono AGP 9 e SDK 37.
+
+### Esito Fase 3 (2026-12-04)
+
+App in `android/` (Kotlin, Compose, Media3, Chaquopy con il core Python). Design in `docs/DESIGN-ANDROID.md`, UI scritta da un
+agente dedicato e verificata a schermo su POCO F5 (Android 15).
+
+Provato sul telefono: ricerca, playlist da URL, riproduzione, mini player e Now Playing, coda (aggiungi, rimuovi, annulla, sposta),
+preferiti, radio, timer di spegnimento, scelta stream, ripresa dell'ultima coda dopo arresto forzato, riproduzione a schermo
+spento con tasti multimediali (successivo, pausa).
+
+Non fatto o non verificato: trascinamento per riordinare la coda (si usa il menu), coda come finestra modale, timer "fine brano",
+cronologia di ricerca persistente, animazione di transizione mini → Now Playing, TalkBack, titolo del singolo video aggiunto da
+URL (segnaposto), sincronizzazione (Fase 4), aggiornamento di yt-dlp senza nuova build, test automatici lato Kotlin.
 
 ## Fase 4 — Sincronizzazione (progetto separato, dopo l'MVP)
 

@@ -17,4 +17,9 @@ class MainActivity : ComponentActivity() {
         DebugIntents.handle(this, intent)
         setContent { PyusicTheme { PyusicRoot() } }
     }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        DebugIntents.handle(this, intent)
+    }
 }
