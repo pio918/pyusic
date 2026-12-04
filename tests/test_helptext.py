@@ -1,6 +1,6 @@
 from rich.text import Text
 
-from pyusic.helptext import MAX_DESC, MAX_KEYS, SECTIONS, render_help
+from pyusic.tui.helptext import MAX_DESC, MAX_KEYS, SECTIONS, render_help
 
 MAX_LINE_CELLS = 68
 

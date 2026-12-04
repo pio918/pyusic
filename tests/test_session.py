@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-import pyusic.session as sess
-import pyusic.youtube as yt
-from pyusic.session import Session
+import pyusic.core.session as sess
+import pyusic.core.youtube as yt
+from pyusic.core.session import Session
 
 FIX = Path(__file__).parent / "fixtures"
 

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from pyusic import youtube as yt
+from pyusic.core import youtube as yt
 
 
 def test_clean_strips_emoji_keeps_accents():

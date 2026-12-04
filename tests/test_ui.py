@@ -11,11 +11,11 @@ import time
 import pytest
 from textual.widgets import Input, OptionList
 
-import pyusic.app as appmod
-import pyusic.session as sessmod
-from pyusic.app import Confirm, Help, Prompt, UpNext
-from pyusic.history import History
-from pyusic.youtube import Resolution, Store, Stream, Track
+import pyusic.tui.app as appmod
+import pyusic.core.session as sessmod
+from pyusic.tui.app import Confirm, Help, Prompt, UpNext
+from pyusic.core.history import History
+from pyusic.core.youtube import Resolution, Store, Stream, Track
 
 UA = "pyusic-test-agent"
 SIZE = (120, 40)
@@ -277,7 +277,7 @@ def test_prefetch_resolves_next_track_once(app_factory, monkeypatch):
     calls = stub_resolve(monkeypatch, lambda t: resolution(t.id))
 
     class NoWait:
-        """pyusic.app's view of asyncio: the 3 s wait before a prefetch becomes instant. Only this module sees it."""
+        """pyusic.tui.app's view of asyncio: the 3 s wait before a prefetch becomes instant. Only this module sees it."""
         def __getattr__(self, name):
             return getattr(asyncio, name)
 

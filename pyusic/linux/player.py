@@ -10,8 +10,8 @@ from collections import deque
 from pathlib import Path
 from typing import Callable
 
-from .reasons import PERMANENT, describe_error, is_permanent  # noqa: F401  (re-exported)
-from .viz import MPV_CLIENT, die_with_parent
+from pyusic.core.reasons import PERMANENT, describe_error, is_permanent  # noqa: F401  (re-exported)
+from pyusic.linux.viz import MPV_CLIENT, die_with_parent
 
 MPRIS = "/usr/lib/mpv-mpris/mpris.so"
 NORMALIZE_AF = "lavfi=[loudnorm=I=-16:TP=-1.5:LRA=11]"

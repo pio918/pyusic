@@ -13,11 +13,11 @@ from dataclasses import dataclass, field
 
 import pytest
 
-import pyusic.app as appmod
-import pyusic.session as sessmod
-import pyusic.control as control
-import pyusic.youtube as yt
-from pyusic.player import Player
+import pyusic.tui.app as appmod
+import pyusic.core.session as sessmod
+import pyusic.linux.control as control
+import pyusic.core.youtube as yt
+from pyusic.linux.player import Player
 
 async def _no_network(*args, **kwargs):
     raise AssertionError(f"network call in a UI test: {args[:1]!r}")

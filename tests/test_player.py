@@ -1,4 +1,4 @@
-from pyusic.player import describe_error, quote
+from pyusic.linux.player import describe_error, quote
 
 
 def test_403():
@@ -42,7 +42,7 @@ def test_quote_counts_bytes_not_characters():
 
 
 def test_permanent_reasons_are_the_dead_track_ones():
-    from pyusic.player import PERMANENT, is_permanent
+    from pyusic.linux.player import PERMANENT, is_permanent
     assert PERMANENT == ("private, or needs a login", "video unavailable",
                          "blocked in your region", "age-restricted")
     for line in ["ERROR: [youtube] x: Private video", "ERROR: [youtube] x: Video unavailable",
@@ -52,7 +52,7 @@ def test_permanent_reasons_are_the_dead_track_ones():
 
 
 def test_transient_reasons_are_not_permanent():
-    from pyusic.player import is_permanent
+    from pyusic.linux.player import is_permanent
     for lines in [["[ffmpeg] https: HTTP error 403 Forbidden"],
                   ["Could not resolve host: rr1.googlevideo.com"],
                   ["Failed to recognize file format.", "Requested format is not available."],

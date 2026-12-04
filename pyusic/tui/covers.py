@@ -6,7 +6,7 @@ import io
 
 from PIL import Image, ImageChops
 
-from .youtube import thumb_bytes
+from pyusic.core.youtube import thumb_bytes
 
 
 def _embedded_cover(path: str) -> Image.Image | None:

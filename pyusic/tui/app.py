@@ -40,16 +40,16 @@ try:  # sixel only has 256 colours: dither them, otherwise gradients band badly
 except Exception:  # library layout changed: fall back to its default quality
     pass
 
-from . import viz
-from .helptext import render_help
-from .history import History, push
-from .control import Control, send as ctl_send
-from .player import Player, PlayerError, is_permanent
-from .playqueue import PlayQueue
-from .sleep import SleepTimer
-from .covers import get_thumbnail
-from .session import HLS_FORMAT, STREAM_LABELS, STREAM_MODES, Session
-from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, search, radio, ytdlp_update, ResolveCache, resolve, choose, Stream)
+from pyusic.linux import viz
+from pyusic.tui.helptext import render_help
+from pyusic.core.history import History, push
+from pyusic.linux.control import Control, send as ctl_send
+from pyusic.linux.player import Player, PlayerError, is_permanent
+from pyusic.core.playqueue import PlayQueue
+from pyusic.core.sleep import SleepTimer
+from pyusic.tui.covers import get_thumbnail
+from pyusic.core.session import HLS_FORMAT, STREAM_LABELS, STREAM_MODES, Session
+from pyusic.core.youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, search, radio, ytdlp_update, ResolveCache, resolve, choose, Stream)
 
 # --------------------------------------------------------------------------- theme
 

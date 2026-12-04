@@ -1,5 +1,5 @@
-from pyusic.playqueue import PlayQueue
-from pyusic.youtube import Track
+from pyusic.core.playqueue import PlayQueue
+from pyusic.core.youtube import Track
 
 
 def tracks(n):

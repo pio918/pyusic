@@ -8,10 +8,10 @@ import asyncio
 from pathlib import Path
 from typing import Callable
 
-from .reasons import is_permanent
-from .playqueue import PlayQueue
-from .sleep import SleepTimer
-from .youtube import ResolveCache, Store, Stream, Track, choose, resolve
+from pyusic.core.reasons import is_permanent
+from pyusic.core.playqueue import PlayQueue
+from pyusic.core.sleep import SleepTimer
+from pyusic.core.youtube import ResolveCache, Store, Stream, Track, choose, resolve
 
 STREAM_MODES = ["auto", "opus", "hls"]
 STREAM_LABELS = {"auto": "auto (Opus, HLS if refused)", "opus": "Opus only (~143k, best)", "hls": "HLS only (AAC ~133k, most compatible)"}

@@ -1,4 +1,4 @@
-from pyusic.sleep import FADE, SleepTimer
+from pyusic.core.sleep import FADE, SleepTimer
 
 
 class Clock:

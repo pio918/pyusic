@@ -1,4 +1,4 @@
-from pyusic.history import LIMIT, History, push
+from pyusic.core.history import LIMIT, History, push
 
 
 def test_push_puts_newest_first():
