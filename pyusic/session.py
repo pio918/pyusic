@@ -1,0 +1,226 @@
+"""Playback engine: queue, stream choice and fallback, prefetch, dead tracks, mpv events.
+
+No UI and no OS knowledge. A front-end (the Textual TUI, an Android bridge) overrides the `ui_*` hooks, `say` and
+`spawn`, and gives a `make_player(on_event, volume)` factory. The Player itself is a port (see player.py)."""
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+from typing import Callable
+
+from .player import is_permanent
+from .playqueue import PlayQueue
+from .youtube import ResolveCache, Store, Stream, Track, choose, resolve
+
+STREAM_MODES = ["auto", "opus", "hls"]
+# yt-dlp format used only on the old slow path (mpv's own ytdl hook)
+HLS_FORMAT = "ba[protocol^=m3u8]/bestaudio/best"
+
+
+class Session:
+    def __init__(self, store: Store, make_player: Callable) -> None:
+        self.store = store
+        self.player = make_player(self._player_event, store.settings["volume"])
+        self.queue = PlayQueue()
+        self.current: Track | None = None
+        self.position = 0.0
+        self.duration = 0.0
+        self.paused = True
+        self.loading = False
+        self.volume = float(store.settings["volume"])
+        self.muted = False
+        self.shuffle = bool(store.settings["shuffle"])
+        self.repeat = store.settings["repeat"]
+        self.stream = store.settings.get("stream") if store.settings.get("stream") in STREAM_MODES else "auto"
+        self.normalize = bool(store.settings.get("normalize", False))
+        self.resolved = ResolveCache()
+        self.offline: dict[str, Path] = {}
+        self.errors_in_a_row = 0
+        self._shown_sec = -1
+        self._direct_for: str | None = None   # track id currently playing from a pre-resolved URL
+        self._hls_for: str | None = None      # track id currently playing via the HLS fallback
+
+    # ---- hooks a front-end overrides (default: nothing) ----
+    def ui_now(self) -> None: ...
+    def ui_rows(self) -> None: ...
+    def ui_progress(self) -> None: ...
+    def ui_volume(self) -> None: ...
+    def ui_dead_changed(self) -> None: ...
+    def ui_art_clear(self) -> None: ...
+    def ui_track_started(self, track: Track) -> None: ...
+    def say(self, message: str, severity: str = "information", timeout: float | None = None) -> None: ...
+
+    def spawn(self, coro, **kw):
+        """Run a coroutine in the background. The TUI overrides this with Textual's worker."""
+        return asyncio.ensure_future(coro)
+
+    async def play_pos(self, pos: int) -> None:
+        await self.play_track(self.queue.select(pos))
+
+    async def play_track(self, track: Track, at: float = 0) -> None:
+        self.current = track
+        self.position, self.duration, self.loading, self.paused = 0.0, float(track.duration), True, False
+        self._shown_sec = -1
+        self.ui_now()
+        self.ui_rows()
+        self.ui_track_started(track)
+        local = self.offline.get(track.id)
+        self._hls_for = None
+        self._direct_for = None
+        if local and local.exists():
+            await self.player.play(str(local), start=at, title=track.media_title)
+        else:
+            res = self.resolved.get(track.id)
+            if res is None:
+                res = await resolve(track)
+                if res is not None:
+                    self.resolved.put(track.id, res)
+                if self.current is not track:    # the user changed track while resolving
+                    return
+            choice = choose(res, self.stream) if res is not None else None
+            if choice is not None:
+                stream, kind = choice
+                self._direct_for = track.id
+                self._hls_for = track.id if kind == "hls" else None
+                self.ui_now()
+                await self.player.play(stream.url, user_agent=stream.user_agent, start=at, title=track.media_title)
+            elif self.stream == "hls":
+                self._hls_for = track.id
+                await self.player.play(track.url, HLS_FORMAT, start=at, title=track.media_title)
+            else:
+                await self.player.play(track.url, start=at, title=track.media_title)
+        self.spawn(self.prefetch_next(), group="prefetch", exclusive=True)
+
+    def next_candidate(self) -> Track | None:
+        """The track that will play after this one, if we can know it without side effects."""
+        q = self.queue
+        if self.repeat == "one" and self.current:
+            return None
+        if q.up_next:
+            return q.up_next[0]
+        if q.pos + 1 < len(q.order):
+            return q.tracks[q.order[q.pos + 1]]
+        if self.repeat == "all" and not self.shuffle and q.order:
+            return q.tracks[q.order[0]]
+        return None
+
+    async def prefetch_next(self) -> None:
+        await asyncio.sleep(3)    # let the current track start first
+        t = self.next_candidate()
+        if not t or t.is_local_file:
+            return
+        local = self.offline.get(t.id)
+        if (local and local.exists()) or self.resolved.get(t.id):
+            return
+        r = await resolve(t)
+        if r:
+            self.resolved.put(t.id, r)
+
+    async def advance(self, step: int, auto: bool = False) -> None:
+        dead_now = self.current is not None and self.store.is_dead(self.current.id)
+        if auto and self.repeat == "one" and self.current and not dead_now:
+            await self.play_track(self.current)    # also right for a track that came from up-next
+            return
+        skip = lambda t: self.store.is_dead(t.id)
+        if step > 0 and self.queue.up_next:
+            t = self.queue.pop_next(skip=skip)
+            if t is not None:
+                await self.play_track(t)
+                return
+            # every up-next track was unavailable: carry on with the playlist
+        if not self.queue:
+            return
+        # a dead track under "repeat one" must not be replayed forever: move on as a manual next would
+        nxt = self.queue.step(step, self.repeat, self.shuffle, auto and not (dead_now and self.repeat == "one"),
+                              skip=skip)
+        if nxt is None:
+            await self.stop_playback()
+        else:
+            await self.play_pos(nxt)
+
+    async def stop_playback(self) -> None:
+        await self.player.stop()
+        self.current = None
+        self.paused, self.loading, self.position, self.duration = True, False, 0.0, 0.0
+        self.ui_art_clear()
+        self.ui_now()
+        self.ui_rows()
+
+    def _cached_hls(self) -> Stream | None:
+        """The HLS stream already resolved for the current track, if any."""
+        if self.current is None:
+            return None
+        res = self.resolved.get(self.current.id)
+        return res.hls if res is not None else None
+
+    # mpv → session (runs on the event loop)
+    def _player_event(self, kind: str, name: str, value: object) -> None:
+        val = value
+        if kind == "prop":
+            if name == "time-pos" and value is not None:
+                self.position = float(value)
+                self.errors_in_a_row = 0
+                if self.loading:
+                    self.loading = False
+                    if self.current is not None and self.store.is_dead(self.current.id):
+                        self.store.revive(self.current.id)     # it plays after all
+                        self.ui_dead_changed()
+                    self.ui_now()
+                if int(self.position) != self._shown_sec:
+                    self._shown_sec = int(self.position)
+                    self.ui_progress()
+            elif name == "duration" and value:
+                self.duration = float(value)
+                self.ui_progress()
+            elif name == "pause":
+                self.paused = bool(value)
+                self.ui_now()
+                self.ui_rows()
+            elif name == "volume" and value is not None:
+                self.volume = float(value)
+                self.ui_volume()
+            elif name == "mute":
+                self.muted = bool(value)
+                self.ui_volume()
+        elif kind == "end" and self.current is not None:
+            if name == "eof":
+                self.spawn(self.advance(1, auto=True))
+            elif name == "error" and self.stream == "auto" and self._direct_for == self.current.id \
+                    and self._hls_for != self.current.id and self._cached_hls() is not None:
+                # direct Opus refused: switch to the HLS already resolved, no new yt-dlp call
+                hls = self._cached_hls()
+                self._hls_for = self.current.id
+                self.say(f"{self.player.why(val) or 'stream failed'} — switching to HLS", timeout=3)
+                self.ui_now()
+                self.spawn(self.player.play(hls.url, user_agent=hls.user_agent, title=self.current.media_title))
+            elif name == "error" and self._direct_for == self.current.id and self.stream != "auto":
+                # a pre-resolved URL failed (expired?): go through the normal, slower path once
+                self.resolved.drop(self.current.id)
+                self._direct_for = None
+                fmt = HLS_FORMAT if self.stream == "hls" else None
+                self.spawn(self.player.play(self.current.url, fmt, title=self.current.media_title))
+            elif name == "error" and self.stream == "auto" and self._hls_for != self.current.id \
+                    and not self.current.is_local_file and not is_permanent(self.player.why(val)):
+                # direct streams are sometimes refused (HTTP 403) by YouTube: retry once through HLS
+                self._hls_for = self.current.id
+                self.say(f"{self.player.why(val) or 'stream failed'} — retrying via HLS", timeout=3)
+                self.ui_now()
+                self.spawn(self.player.play(self.current.url, HLS_FORMAT, title=self.current.media_title))
+            elif name == "error":
+                reason = self.player.why(val)
+                if is_permanent(reason):
+                    # gone for good: remember it and skip it, without counting it as a failure in a row
+                    self.store.mark_dead(self.current.id, reason)
+                    self.ui_dead_changed()
+                    self.say(f"“{self.current.title}” is unavailable ({reason}) — skipping", severity="warning")
+                    self.spawn(self.advance(1, auto=True))
+                    return
+                self.errors_in_a_row += 1
+                why = f" ({reason})" if (reason or val) else ""
+                if self.errors_in_a_row >= 3:
+                    self.say(f"Playback keeps failing{why}. Stopped. Press U to check yt-dlp.", severity="error", timeout=10)
+                    self.errors_in_a_row = 0
+                    self.spawn(self.stop_playback())
+                else:
+                    self.say(f"Can't play “{self.current.title}”{why} — skipping", severity="warning")
+                    self.spawn(self.advance(1, auto=True))

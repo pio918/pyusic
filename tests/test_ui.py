@@ -12,6 +12,7 @@ import pytest
 from textual.widgets import Input, OptionList
 
 import pyusic.app as appmod
+import pyusic.session as sessmod
 from pyusic.app import Confirm, Help, Prompt, UpNext
 from pyusic.history import History
 from pyusic.youtube import Resolution, Store, Stream, Track
@@ -49,7 +50,7 @@ def stub_resolve(monkeypatch, answer=lambda t: resolution(t.id)) -> list[str]:
         calls.append(track.id)
         return answer(track)
 
-    monkeypatch.setattr(appmod, "resolve", fake)
+    monkeypatch.setattr(sessmod, "resolve", fake)
     return calls
 
 
@@ -251,7 +252,7 @@ def test_changing_track_during_a_slow_resolve_plays_only_the_new_track(app_facto
                 await gate.wait()
             return resolution(track.id)
 
-        monkeypatch.setattr(appmod, "resolve", fake)
+        monkeypatch.setattr(sessmod, "resolve", fake)
         app = app_factory.make()
         async with app.run_test(size=SIZE) as pilot:
             await pilot.pause(0.05)
@@ -283,7 +284,7 @@ def test_prefetch_resolves_next_track_once(app_factory, monkeypatch):
         async def sleep(self, delay, *a, **kw):
             await asyncio.sleep(0)
 
-    monkeypatch.setattr(appmod, "asyncio", NoWait())
+    monkeypatch.setattr(sessmod, "asyncio", NoWait())
 
     async def main():
         app = app_factory.make()

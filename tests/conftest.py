@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 import pytest
 
 import pyusic.app as appmod
+import pyusic.session as sessmod
 import pyusic.control as control
 import pyusic.youtube as yt
 from pyusic.player import Player
@@ -99,7 +100,7 @@ def app_factory(tmp_path, monkeypatch) -> Sandbox:
     monkeypatch.setattr(appmod.Pyusic, "start_visualizer", _no_visualizer)
 
     # (5) network: fail loudly by default; a test that needs one replaces it on appmod
-    monkeypatch.setattr(appmod, "resolve", _no_network)
+    monkeypatch.setattr(sessmod, "resolve", _no_network)
     monkeypatch.setattr(appmod, "radio", _no_network)
     monkeypatch.setattr(appmod, "search", _no_network)
     monkeypatch.setattr(appmod, "ytdlp_update", _no_network)
