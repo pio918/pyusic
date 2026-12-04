@@ -2,7 +2,7 @@
 import subprocess
 import sys
 
-CORE = ["pyusic.core.session", "pyusic.core.youtube", "pyusic.core.playqueue", "pyusic.core.sleep", "pyusic.core.history", "pyusic.core.reasons"]
+CORE = ["pyusic.core.session", "pyusic.core.youtube", "pyusic.core.playqueue", "pyusic.core.sleep", "pyusic.core.history", "pyusic.core.reasons", "pyusic.core.api"]
 
 
 def test_core_modules_import_without_ui_libraries():
