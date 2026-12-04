@@ -240,6 +240,15 @@ async def search(query: str, n: int = 30) -> list[Track]:
     return rank_results(tracks, query)
 
 
+async def radio(track_id: str, n: int = 50) -> list[Track]:
+    """YouTube's auto "Mix" for a video (the seed comes first). --playlist-end keeps yt-dlp fast."""
+    _, tracks = _parse(await _ytdlp_json("--playlist-end", str(n),
+                                         f"https://www.youtube.com/watch?v={track_id}&list=RD{track_id}"))
+    if not tracks:
+        raise YtError("No radio found for this track")
+    return tracks
+
+
 def update_hint(path: str) -> str | None:
     """How to update a yt-dlp at `path` without being root: None if it can update itself (`yt-dlp -U`)."""
     if path.startswith(("/usr/", "/bin/", "/opt/")):

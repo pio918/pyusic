@@ -226,3 +226,29 @@ def test_media_title_folds_in_the_channel_only_when_it_adds_something():
     assert yt.Track("a", "TonyPitony - Donne Ricche", "TonyPitony").media_title == "TonyPitony - Donne Ricche"
     assert yt.Track("a", "Donne Ricche", "TonyPitony").media_title == "Donne Ricche · TonyPitony"
     assert yt.Track("a", "Donne Ricche").media_title == "Donne Ricche"
+
+
+def test_radio_passes_playlist_end_before_url(monkeypatch):
+    seen = {}
+
+    async def fake(*args):
+        seen["args"] = args
+        return {"entries": [{"id": "abc", "title": "Seed"}, {"id": "def", "title": "Next"}]}
+
+    monkeypatch.setattr(yt, "_ytdlp_json", fake)
+    import asyncio
+    tracks = asyncio.run(yt.radio("abc", 2))
+    assert [t.id for t in tracks] == ["abc", "def"]
+    assert seen["args"] == ("--playlist-end", "2",
+                            "https://www.youtube.com/watch?v=abc&list=RDabc")
+
+
+def test_radio_empty_raises(monkeypatch):
+    import asyncio
+
+    async def fake(*args):
+        return {"entries": []}
+
+    monkeypatch.setattr(yt, "_ytdlp_json", fake)
+    with pytest.raises(yt.YtError, match="No radio found"):
+        asyncio.run(yt.radio("abc"))

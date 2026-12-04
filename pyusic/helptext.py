@@ -35,6 +35,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
     ("Library", [
         ("a", "add a YouTube playlist URL or a local folder"),
         ("g  /", "search YouTube / filter the track list"),
+        ("R", "start a radio (YouTube Mix) from this track"),
         ("D  x", "download this list (folder or zip) / cancel"),
         ("u  d", "refresh playlist / remove playlist or search"),
         ("tab", "switch between playlists and tracks"),

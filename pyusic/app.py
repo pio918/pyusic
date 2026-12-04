@@ -42,11 +42,12 @@ except Exception:  # library layout changed: fall back to its default quality
 
 from . import viz
 from .helptext import render_help
+from .history import History, push
 from .control import Control, send as ctl_send
 from .player import Player, PlayerError
 from .playqueue import PlayQueue
 from .sleep import SleepTimer
-from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, get_thumbnail, search, ytdlp_update, ResolveCache, resolve, choose, Stream)
+from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, get_thumbnail, search, radio, ytdlp_update, ResolveCache, resolve, choose, Stream)
 
 # --------------------------------------------------------------------------- theme
 
@@ -243,11 +244,13 @@ class FilterInput(Input):
 
 
 class Prompt(ModalScreen[str | None]):
-    BINDINGS = [Binding("escape", "dismiss_none", show=False)]
+    BINDINGS = [Binding("escape", "dismiss_none", show=False),
+                Binding("up", "history_older", show=False), Binding("down", "history_newer", show=False)]
 
-    def __init__(self, title: str, placeholder: str, hint: str = "") -> None:
+    def __init__(self, title: str, placeholder: str, hint: str = "", history: list[str] | None = None) -> None:
         super().__init__()
         self.title_text, self.placeholder, self.hint = title, placeholder, hint
+        self.history = History(history or []) if history else None
 
     def compose(self) -> ComposeResult:
         with Vertical(id="dialog"):
@@ -260,6 +263,19 @@ class Prompt(ModalScreen[str | None]):
 
     def action_dismiss_none(self) -> None:
         self.dismiss(None)
+
+    def _show_history(self, text: str) -> None:
+        inp = self.query_one(Input)
+        inp.value = text
+        inp.cursor_position = len(text)
+
+    def action_history_older(self) -> None:
+        if self.history:
+            self._show_history(self.history.older(self.query_one(Input).value))
+
+    def action_history_newer(self) -> None:
+        if self.history and self.history.browsing:
+            self._show_history(self.history.newer())
 
 
 class Confirm(ModalScreen[bool]):
@@ -459,6 +475,7 @@ class Pyusic(App):
         Binding("right_square_bracket", "viz_gain(0.1)", show=False),
         Binding("a", "add", "Add playlist"),
         Binding("g", "search", "Search"),
+        Binding("R", "radio", "Radio", show=False),
         Binding("slash", "filter", "Filter"),
         Binding("u", "refresh", "Refresh", show=False),
         Binding("d", "remove", "Remove"),
@@ -509,10 +526,13 @@ class Pyusic(App):
         for sl in self.query(Slider):
             sl.refresh()
 
-    def __init__(self, start_url: str | None = None) -> None:
+    def __init__(self, start_url: str | None = None, resume: bool = True) -> None:
         super().__init__()
         self.start_url = start_url
         self.store = Store()
+        if not resume:                       # --no-resume: forget the saved position for good
+            self.store.settings.pop("resume", None)
+            self.store.save()
         self.player = Player(self._player_event, self.store.settings["volume"])
         # library view
         self.all_tracks: list[Track] = []   # tracks of the opened list (unfiltered)
@@ -539,7 +559,7 @@ class Pyusic(App):
         self._sleep_base: float | None = None   # volume before the fade-out started
         self._sleep_shown = -1
         self.resolved = ResolveCache()
-        self.resume: dict | None = self.store.settings.get("resume") if isinstance(self.store.settings.get("resume"), dict) else None
+        self.resume: dict | None = self.store.settings.get("resume") if resume and isinstance(self.store.settings.get("resume"), dict) else None
         self.queue_src: str | None = None    # url of the saved playlist the queue came from
         self._direct_for: str | None = None   # track id currently playing from a pre-resolved URL
         self._hls_for: str | None = None   # track id currently playing via the HLS fallback
@@ -1007,8 +1027,11 @@ class Pyusic(App):
     def action_search(self) -> None:
         def got(q: str | None) -> None:
             if q:
+                self.store.settings["search_history"] = push(self.store.settings.get("search_history", []), q)
+                self.store.save()
                 self.run_worker(self.do_search(q), exclusive=False)
-        self.ask(Prompt("Search YouTube", "artist, song, album…"), got)
+        self.ask(Prompt("Search YouTube", "artist, song, album…", "↑ ↓ history",
+                        history=self.store.settings.get("search_history", [])), got)
 
     async def do_search(self, q: str) -> None:
         self.notify(f"Searching “{q}”…", timeout=3)
@@ -1021,6 +1044,42 @@ class Pyusic(App):
         self.refresh_sidebar()
         self.open_entry("search")
         self.query_one("#tracks").focus()
+
+    def action_radio(self) -> None:
+        seed = self.current
+        if seed is None:
+            ol = self.query_one("#tracks", OptionList)
+            i = ol.highlighted
+            if i is not None and 0 <= i < len(self.view):
+                seed = self.view[i]
+        if seed is None:
+            self.notify("Play or highlight a track first", severity="warning")
+            return
+        if seed.is_local_file:
+            self.notify("Radio works for YouTube tracks only", severity="warning")
+            return
+        self.notify(f"Starting radio from “{seed.title}”…", timeout=3)
+        self.run_worker(self.do_radio(seed, seed is self.current), exclusive=False)
+
+    async def do_radio(self, seed: Track, was_playing: bool) -> None:
+        try:
+            tracks = await radio(seed.id)
+        except YtError as e:
+            self.notify(str(e), title="Radio failed", severity="error")
+            return
+        self.search_results = (f"radio: {seed.title}", tracks)
+        self.refresh_sidebar()
+        self.open_entry("search")
+        self.query_one("#tracks").focus()
+        if was_playing and self.current is not None and self.current.id == seed.id and tracks[0].id == seed.id:
+            # The Mix starts with the seed itself: let it finish, the radio carries on after it.
+            self.queue.load(tracks, 0, self.shuffle)
+            self.queue_src = None
+            self.resume = None
+            self.run_worker(self.prefetch_next(), group="prefetch", exclusive=True)
+            self.notify(f"Radio queued after this track ({len(tracks)} tracks)", timeout=3)
+            return
+        await self.play_queue(tracks, 0)
 
     def action_help(self) -> None:
         self.ask(Help(), lambda _: None)
@@ -1515,14 +1574,17 @@ class Pyusic(App):
 
 
 def main() -> None:
+    resume = "--no-resume" not in sys.argv
+    sys.argv[:] = [a for a in sys.argv if a != "--no-resume"]
     if sys.argv[1:2] == ["ctl"]:
         sys.exit(ctl_send(sys.argv[2:]))
     url = sys.argv[1] if len(sys.argv) > 1 else None
     if url in ("-h", "--help"):
-        print("usage: pyusic [playlist-url]\n       pyusic ctl <toggle|next|prev|seek N|volume N|shuffle|repeat|mute>\n\n"
-              "A YouTube playlist music player. Press ? inside for keys.")
+        print("usage: pyusic [--no-resume] [playlist-url]\n       pyusic ctl <toggle|next|prev|seek N|volume N|shuffle|repeat|mute>\n\n"
+              "A YouTube playlist music player. Press ? inside for keys.\n"
+              "--no-resume: start at the top instead of the last track, and forget the saved position.")
         return
-    Pyusic(url).run()
+    Pyusic(url, resume=resume).run()
 
 
 if __name__ == "__main__":

@@ -46,13 +46,16 @@ pyusic
 | `b` | beat effect on/off |
 | `[` `]` | visualizer sensitivity |
 | `a` | add a playlist URL or a local folder |
-| `g` | search YouTube |
+| `g` | search YouTube (↑ ↓ in the prompt: recent searches) |
+| `R` | start a radio (YouTube Mix) from the playing or highlighted track |
 | `/` | filter the track list |
 | `D` | download the list (folder or zip), `x` cancels |
 | `u` `d` | refresh / remove the highlighted playlist |
 | `?` | help |
 
 `pyusic <playlist-url>` adds and opens a playlist straight away.
+
+`pyusic --no-resume` starts at the top of the list instead of the last track, and forgets the saved position.
 
 ## Visualizer
 
