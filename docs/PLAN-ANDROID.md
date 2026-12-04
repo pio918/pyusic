@@ -1,7 +1,7 @@
 # Piano allineato — core condiviso e app Android
 
 Branch: `feature/core-android-prep` (da `main` @ `d93825c`). Data: 2026-12-04.
-Stato: **solo piano, nessun codice scritto**. Si parte quando l'utente dà il via.
+Stato: Fase 1 (prova di fattibilità) **conclusa, cancello superato** (vedi sotto). Nessun codice di produzione scritto.
 
 Questo documento unisce l'analisi fatta sul codice reale con il report di un altro modello (brainstorming senza accesso
 alla repo). Dove i due divergono vale il codice.
@@ -54,6 +54,26 @@ Obiettivo: sapere se l'idea regge **prima** di rifattorizzare. Serve Android SDK
   gli header di yt-dlp passava). Misurare anche la ripresa dopo interruzione e la riproduzione in background.
 - **S3 — Chiamata Python → Kotlin minima** e dimensione dell'APK con yt-dlp dentro.
 - **Cancello:** se S1 o S2 falliscono senza rimedio, si ferma e si ridecide prima di toccare la TUI.
+
+### Esito Fase 1 (2026-12-04, POCO F5, Android 15, arm64)
+
+Progetto usa-e-getta in `~/Work/pyusic-spike/` (fuori dalla repo): Chaquopy 17.2.0 con **Python 3.14**, AGP 8.13.2, Gradle 8.13,
+Kotlin 2.2.21, Media3 1.11.1 (richiede `compileSdk` 36).
+
+| Prova | Esito |
+|---|---|
+| S1 yt-dlp 2026.11.23 sotto Chaquopy | **Funziona**, 1,7-2,5 s per estrazione, senza nessun runtime JavaScript. Restituisce HLS (233/234) e diretti (139/140/249/250/251). Avviso di yt-dlp: l'estrazione senza JS è "deprecata". |
+| S2 ExoPlayer, 9 video | **9 su 9** suonano, sia HLS sia Opus diretto **anche con `spc`** (in mpv su Linux davano 403). Pronto in 0,5-1,7 s. Il 403 quindi è specifico di mpv/ffmpeg, non di YouTube in sé. |
+| S2 background | Servizio in primo piano `mediaPlayback`, notifica `transport` con 3 azioni, MediaSession con titolo e stato, tasti multimediali (pausa/play/successivo) a schermo spento, **passaggio automatico al brano successivo a schermo spento**, estrazioni Python in background durante la riproduzione. |
+| S3 Python → Kotlin | Chiamata `getModule().callAttr()` con risultato JSON: banale. APK debug solo arm64: **30 MB**. |
+
+Vincoli scoperti (da progettare nell'app vera):
+- **Android 15 nega il focus audio a un'app non in primo piano** (`HardeningEnforcer: Focus request DENIED`): la prima riproduzione deve partire con l'app visibile; le riprese dopo interruzioni vanno gestite con cura.
+- Un servizio avviato con `startForegroundService` che non riesce a diventare foreground viene ucciso dopo ~30 s (`ForegroundServiceDidNotStartInTimeException`): chiamare sempre `startForeground` o usare Media3 con una sessione già legata.
+- Su Linux, senza runtime JS yt-dlp dà comunque HLS suonabile: il JS è un di più, non un blocco. Resta il rischio che yt-dlp tolga quel percorso: va tenuto aggiornabile (yt-dlp è un pacchetto pip dentro l'APK).
+- Python di build e Python Android devono avere la stessa versione (qui 3.14, come sul PC).
+
+**Cancello: superato.** Le scelte aperte della Fase 0 restano all'utente. La Fase 2 non è iniziata.
 
 ## Fase 2 — Core senza UI (si può fare in parallelo alla Fase 1, benefica anche per Linux)
 
