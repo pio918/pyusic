@@ -379,18 +379,35 @@ class Store:
         (CACHE_DIR / "thumbs").mkdir(parents=True, exist_ok=True)
         self.file = CONFIG_DIR / "library.json"
         self.playlists: list[dict] = []
+        self.favorites: list[Track] = []
         self.settings: dict = {"volume": 70, "shuffle": False, "repeat": "off",
                                "viz_mode": "bars", "viz_color": "theme", "viz_gain": 1.0}
         try:
             data = json.loads(self.file.read_text())
             self.playlists = data.get("playlists", [])
+            self.favorites = [Track(**t) for t in data.get("favorites", [])]
             self.settings.update(data.get("settings", {}))
-        except (OSError, ValueError):
+        except (OSError, ValueError, TypeError):
             pass
+
+    def is_fav(self, track_id: str) -> bool:
+        return any(t.id == track_id for t in self.favorites)
+
+    def toggle_fav(self, track: Track) -> bool:
+        """Add or remove; returns True when it is now a favorite."""
+        if self.is_fav(track.id):
+            self.favorites = [t for t in self.favorites if t.id != track.id]
+            added = False
+        else:
+            self.favorites.append(track)
+            added = True
+        self.save()
+        return added
 
     def save(self) -> None:
         tmp = self.file.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"playlists": self.playlists, "settings": self.settings}, indent=2))
+        tmp.write_text(json.dumps({"playlists": self.playlists, "settings": self.settings,
+                                   "favorites": [asdict(t) for t in self.favorites]}, indent=2))
         tmp.replace(self.file)
 
     def add(self, name: str, url: str) -> int:

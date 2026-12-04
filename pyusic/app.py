@@ -313,6 +313,7 @@ HELP = """\
   s  r         shuffle / repeat (off → all → one)
   v  c         visualizer: next style / next colors     [ ]  sensitivity
   U            yt-dlp version / how to update it (fixes many "can't play" errors)
+  f            add / remove the highlighted (or playing) track from ★ Favorites
   e  E         queue the highlighted track (E: play it next)     o  show/edit the queue
   (on start)   the cursor returns to the last track; space resumes it where you stopped
   z            sleep timer: off → 15 → 30 → 60 min  (pyusic ctl sleep N); fades out, then pauses
@@ -466,6 +467,7 @@ class Pyusic(App):
         Binding("m", "mute", show=False),
         Binding("s", "shuffle", "Shuffle"),
         Binding("r", "repeat", "Repeat"),
+        Binding("f", "favorite", "Favorite"),
         Binding("z", "sleep_cycle", "Sleep timer", show=False),
         Binding("e", "enqueue", "Queue", show=False),
         Binding("E", "enqueue(True)", show=False),
@@ -642,6 +644,8 @@ class Pyusic(App):
             self.notify(str(e), severity="error", timeout=10)
         if self.start_url:
             self.run_worker(self.add_playlist(self.start_url), exclusive=False)
+        elif not self.store.playlists and self.store.favorites:
+            self.open_entry("fav")
         elif self.store.playlists:
             urls = [p["url"] for p in self.store.playlists]
             self.open_entry(f"pl:{urls.index(self.resume['url'])}" if self.resume and self.resume.get("url") in urls else "pl:0")
@@ -706,6 +710,9 @@ class Pyusic(App):
         ol = self.query_one("#playlists", OptionList)
         ol.clear_options()
         self.sidebar_ids = []
+        if self.store.favorites:
+            ol.add_option(Option(Text(f"★ Favorites ({len(self.store.favorites)})"), id="fav"))
+            self.sidebar_ids.append("fav")
         for i, p in enumerate(self.store.playlists):
             ol.add_option(Option(Text(clean(p["name"])), id=f"pl:{i}"))
             self.sidebar_ids.append(f"pl:{i}")
@@ -741,6 +748,9 @@ class Pyusic(App):
         self.query_one("#filter", FilterInput).value = ""
         if entry_id == "search" and self.search_results:
             self.set_tracks(self.search_results[0], self.search_results[1])
+            return
+        if entry_id == "fav":
+            self.set_tracks("★ Favorites", list(self.store.favorites))
             return
         idx = int(entry_id.split(":")[1])
         pl = self.store.playlists[idx]
@@ -813,7 +823,7 @@ class Pyusic(App):
                       Text(t.channel, style=P["accent"]), Text(fmt_time(t.duration), style=P["accent"]))
         else:
             dim = P["dark_foreground"]
-            g.add_row(Text(str(i + 1), style=dim), Text(t.title), Text(t.channel, style=dim),
+            g.add_row(Text("★" if self.store.is_fav(t.id) else str(i + 1), style=P["accent"] if self.store.is_fav(t.id) else dim), Text(t.title), Text(t.channel, style=dim),
                       Text(fmt_time(t.duration), style=dim))
         return g
 
@@ -928,6 +938,9 @@ class Pyusic(App):
         if entry == "search":
             self.search_results = None
             reopen()
+            return
+        if entry == "fav":
+            self.notify("Press f on a track to remove it from the favorites.", timeout=4)
             return
         idx = int(entry[3:])
         name = clean(self.store.playlists[idx]["name"])
@@ -1267,6 +1280,29 @@ class Pyusic(App):
         if mins != self._sleep_shown:
             self._sleep_shown = mins
             self.update_now_ui()
+
+    def action_favorite(self) -> None:
+        ol = self.query_one("#tracks", OptionList)
+        if self.focused is ol and ol.highlighted is not None and 0 <= ol.highlighted < len(self.view):
+            t = self.view[ol.highlighted]
+        else:
+            t = self.current
+        if t is None or t.is_local_file:
+            return
+        added = self.store.toggle_fav(t)
+        self.notify(f"{'★ added to' if added else 'removed from'} favorites: {t.title}", timeout=2)
+        hl = ol.highlighted
+        self.refresh_sidebar()
+        if self.opened == "fav":
+            self.open_entry("fav")
+            if hl is not None and self.view:
+                ol.highlighted = min(hl, len(self.view) - 1)
+            elif not self.view:
+                self.show_empty("No favorites yet. Press f on a track.")
+        else:
+            self.apply_filter()
+            if hl is not None and self.view:
+                ol.highlighted = min(hl, len(self.view) - 1)
 
     def action_enqueue(self, front: bool = False) -> None:
         ol = self.query_one("#tracks", OptionList)

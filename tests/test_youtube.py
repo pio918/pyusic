@@ -114,3 +114,13 @@ def test_track_topic_flag_and_old_cache_still_loads():
     assert yt._track({"id": "a", "title": "S", "channel": "Art - Topic"}).topic is True
     assert yt._track({"id": "a", "title": "S", "channel": "Art"}).topic is False
     assert yt.Track(**{"id": "a", "title": "S", "channel": "c", "duration": 1}).topic is False
+
+
+def test_favorites_toggle_and_persist(tmp_path, monkeypatch):
+    monkeypatch.setattr(yt, "CONFIG_DIR", tmp_path / "cfg")
+    monkeypatch.setattr(yt, "CACHE_DIR", tmp_path / "cache")
+    s = yt.Store()
+    tr = yt.Track("a", "A", "ch", 10)
+    assert s.toggle_fav(tr) is True and s.is_fav("a")
+    assert [t.id for t in yt.Store().favorites] == ["a"]       # saved
+    assert s.toggle_fav(tr) is False and not yt.Store().favorites

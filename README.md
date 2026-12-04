@@ -37,6 +37,7 @@ pyusic
 | `s` `r` | shuffle / repeat (off → all → one) |
 | `z` | sleep timer: off → 15 → 30 → 60 min (`pyusic ctl sleep N`); fades out, then pauses |
 | `U` | yt-dlp version and how to update it |
+| `f` | add / remove the highlighted (or playing) track from ★ Favorites |
 | `e` `E` `o` | queue the highlighted track / play it next / show the queue (d remove, K J move, c clear) |
 | `Q` | stream: auto (Opus, HLS fallback on 403) → Opus only → HLS only |
 | `v` `c` | visualizer: next style / next colour scheme |
