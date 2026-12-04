@@ -311,6 +311,7 @@ HELP = """\
   s  r         shuffle / repeat (off → all → one)
   v  c         visualizer: next style / next colors     [ ]  sensitivity
   U            yt-dlp version / how to update it (fixes many "can't play" errors)
+  e  E         queue the highlighted track (E: play it next)     o  show/edit the queue
   Q            stream: auto (Opus, falls back to HLS on errors) → Opus only → HLS only
   w            visualizer full width / in the player panel     b  beat effect on/off
 
@@ -327,6 +328,54 @@ HELP = """\
 You can also click the progress bar, volume bar and buttons.
 Start with a URL:  [b]pyusic <playlist-url>[/b]
 """
+
+
+class UpNext(ModalScreen[None]):
+    """The up-next queue: reorder / remove. Edits the PlayQueue directly."""
+    BINDINGS = [Binding("escape,o,q", "close", show=False), Binding("d", "remove", show=False),
+                Binding("K", "move(-1)", show=False), Binding("J", "move(1)", show=False),
+                Binding("c", "clear", show=False)]
+
+    def __init__(self, queue: PlayQueue) -> None:
+        super().__init__()
+        self.pq = queue
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="dialog"):
+            yield Label("Up next", id="dlg-title")
+            yield OptionList(id="upnext")
+            yield Label("d remove   K J move   c clear   esc close", id="dlg-hint")
+
+    def on_mount(self) -> None:
+        self.fill(0)
+
+    def fill(self, hl: int) -> None:
+        ol = self.query_one("#upnext", OptionList)
+        ol.clear_options()
+        if not self.pq.up_next:
+            ol.add_option(Option("(empty — press e on a track to queue it)", disabled=True))
+            return
+        for i, t in enumerate(self.pq.up_next, 1):
+            ol.add_option(Option(Text(f"{i:>2}  {t.title}", overflow="ellipsis", no_wrap=True)))
+        ol.highlighted = max(0, min(hl, len(self.pq.up_next) - 1))
+
+    def _cur(self) -> int:
+        return self.query_one("#upnext", OptionList).highlighted or 0
+
+    def action_remove(self) -> None:
+        i = self._cur()
+        self.pq.remove(i)
+        self.fill(i)
+
+    def action_move(self, delta: int) -> None:
+        self.fill(self.pq.move(self._cur(), delta))
+
+    def action_clear(self) -> None:
+        self.pq.up_next.clear()
+        self.fill(0)
+
+    def action_close(self) -> None:
+        self.dismiss(None)
 
 
 class Help(ModalScreen[None]):
@@ -413,6 +462,9 @@ class Pyusic(App):
         Binding("m", "mute", show=False),
         Binding("s", "shuffle", "Shuffle"),
         Binding("r", "repeat", "Repeat"),
+        Binding("e", "enqueue", "Queue", show=False),
+        Binding("E", "enqueue(True)", show=False),
+        Binding("o", "show_queue", "Up next", show=False),
         Binding("Q", "quality", "Stream quality", show=False),
         Binding("U", "update_ytdlp", "Update yt-dlp", show=False),
         Binding("v", "viz_mode", "Visualizer"),
@@ -961,7 +1013,9 @@ class Pyusic(App):
         await self.play_pos(self.queue.pos)
 
     async def play_pos(self, pos: int) -> None:
-        track = self.queue.select(pos)
+        await self.play_track(self.queue.select(pos))
+
+    async def play_track(self, track: Track) -> None:
         self.current = track
         self.position, self.duration, self.loading, self.paused = 0.0, float(track.duration), True, False
         self._shown_sec = -1
@@ -987,6 +1041,12 @@ class Pyusic(App):
             self.set_art(img)
 
     async def advance(self, step: int, auto: bool = False) -> None:
+        if auto and self.repeat == "one" and self.current:
+            await self.play_track(self.current)    # also right for a track that came from up-next
+            return
+        if step > 0 and self.queue.up_next:
+            await self.play_track(self.queue.pop_next())
+            return
         if not self.queue:
             return
         nxt = self.queue.step(step, self.repeat, self.shuffle, auto)
@@ -1094,6 +1154,18 @@ class Pyusic(App):
                 return
             self.notify(msg, title="yt-dlp", timeout=12)
         self.run_worker(go(), exclusive=False)
+
+    def action_enqueue(self, front: bool = False) -> None:
+        ol = self.query_one("#tracks", OptionList)
+        i = ol.highlighted
+        if i is None or not (0 <= i < len(self.view)):
+            return
+        t = self.view[i]
+        place = self.queue.enqueue(t, front)
+        self.notify(f"Up next #{place}: {t.title}", timeout=2)
+
+    def action_show_queue(self) -> None:
+        self.ask(UpNext(self.queue), lambda _: None)
 
     def action_quality(self) -> None:
         self.stream = STREAM_MODES[(STREAM_MODES.index(self.stream) + 1) % len(STREAM_MODES)]

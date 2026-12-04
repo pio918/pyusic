@@ -11,6 +11,7 @@ class PlayQueue:
         self.tracks: list[Track] = []
         self.order: list[int] = []   # indices into tracks, in play order
         self.pos = -1                # index into order
+        self.up_next: list[Track] = []   # played before continuing with `order`, then forgotten
 
     def __bool__(self) -> bool:
         return bool(self.tracks)
@@ -65,3 +66,28 @@ class PlayQueue:
     def select(self, pos: int) -> Track:
         self.pos = pos
         return self.tracks[self.order[pos]]
+
+    # ---- "up next": a short-lived queue on top of the playlist
+
+    def enqueue(self, track: Track, front: bool = False) -> int:
+        """Add to up-next (at the end, or as the very next track). Returns its 1-based place."""
+        if front:
+            self.up_next.insert(0, track)
+            return 1
+        self.up_next.append(track)
+        return len(self.up_next)
+
+    def pop_next(self) -> Track | None:
+        return self.up_next.pop(0) if self.up_next else None
+
+    def remove(self, i: int) -> None:
+        if 0 <= i < len(self.up_next):
+            del self.up_next[i]
+
+    def move(self, i: int, delta: int) -> int:
+        """Move item i by delta places; returns its new index."""
+        j = i + delta
+        if not (0 <= i < len(self.up_next) and 0 <= j < len(self.up_next)):
+            return i
+        self.up_next[i], self.up_next[j] = self.up_next[j], self.up_next[i]
+        return j

@@ -36,6 +36,7 @@ pyusic
 | `+` `-` `m` | volume / mute |
 | `s` `r` | shuffle / repeat (off → all → one) |
 | `U` | yt-dlp version and how to update it |
+| `e` `E` `o` | queue the highlighted track / play it next / show the queue (d remove, K J move, c clear) |
 | `Q` | stream: auto (Opus, HLS fallback on 403) → Opus only → HLS only |
 | `v` `c` | visualizer: next style / next colour scheme |
 | `w` | visualizer: full width ↔ inside the player panel |

@@ -76,3 +76,32 @@ def test_empty_queue():
     assert not q and q.current is None
     assert q.step(1, "all", False, auto=True) is None
     q.reshuffle(True)  # must not raise
+
+
+def test_up_next_order_and_front():
+    q = make(3)
+    a, b, c = tracks(3)
+    assert q.enqueue(a) == 1 and q.enqueue(b) == 2
+    assert q.enqueue(c, front=True) == 1
+    assert [t.id for t in q.up_next] == ["id2", "id0", "id1"]
+    assert q.pop_next().id == "id2" and len(q.up_next) == 2
+
+
+def test_up_next_does_not_move_the_main_position():
+    q = make(3, start=1)
+    q.enqueue(tracks(1)[0])
+    q.pop_next()
+    assert q.pos == 1 and q.step(1, "off", False, auto=True) == 2
+
+
+def test_up_next_remove_and_move():
+    q = make(1)
+    for t in tracks(3):
+        q.enqueue(t)
+    assert q.move(0, 1) == 1 and [t.id for t in q.up_next] == ["id1", "id0", "id2"]
+    assert q.move(0, -1) == 0          # out of range: unchanged
+    q.remove(1)
+    assert [t.id for t in q.up_next] == ["id1", "id2"]
+    q.remove(9)                        # out of range: ignored
+    assert len(q.up_next) == 2
+    assert PlayQueue().pop_next() is None
