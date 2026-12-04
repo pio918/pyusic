@@ -301,5 +301,5 @@ def test_store_uses_injected_directories(tmp_path):
     cfg, cache = tmp_path / "a" / "cfg", tmp_path / "a" / "cache"
     store = yt.Store(config_dir=cfg, cache_dir=cache)
     assert store.file == cfg / "library.json"
-    store.save_cached("https://example/list", [yt.Track(id="x", title="t", url="u")]) if hasattr(store, "save_cached") else None
+    assert store._list_file("https://example/list").parent == cache / "lists"
     assert (cache / "lists").is_dir() and (cache / "thumbs").is_dir()
