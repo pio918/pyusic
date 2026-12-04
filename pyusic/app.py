@@ -313,6 +313,7 @@ HELP = """\
   v  c         visualizer: next style / next colors     [ ]  sensitivity
   U            yt-dlp version / how to update it (fixes many "can't play" errors)
   e  E         queue the highlighted track (E: play it next)     o  show/edit the queue
+  (on start)   the cursor returns to the last track; space resumes it where you stopped
   Q            stream: auto (Opus, falls back to HLS on errors) → Opus only → HLS only
   w            visualizer full width / in the player panel     b  beat effect on/off
 
@@ -552,6 +553,8 @@ class Pyusic(App):
         self.art_src = None
         self.stream = self.store.settings.get("stream") if self.store.settings.get("stream") in STREAM_MODES else "auto"
         self.resolved = ResolveCache()
+        self.resume: dict | None = self.store.settings.get("resume") if isinstance(self.store.settings.get("resume"), dict) else None
+        self.queue_src: str | None = None    # url of the saved playlist the queue came from
         self._direct_for: str | None = None   # track id currently playing from a pre-resolved URL
         self._hls_for: str | None = None   # track id currently playing via the HLS fallback
         self.analyzer: viz.Analyzer | None = None
@@ -633,13 +636,18 @@ class Pyusic(App):
         if self.start_url:
             self.run_worker(self.add_playlist(self.start_url), exclusive=False)
         elif self.store.playlists:
-            self.open_entry("pl:0")
+            urls = [p["url"] for p in self.store.playlists]
+            self.open_entry(f"pl:{urls.index(self.resume['url'])}" if self.resume and self.resume.get("url") in urls else "pl:0")
         else:
             self.show_empty()
         self.query_one("#playlists").focus()
 
     async def on_unmount(self) -> None:
         self.store.settings.update(volume=int(self.volume), shuffle=self.shuffle, repeat=self.repeat, stream=self.stream)
+        if self.current and self.queue_src and self.position > 5 and not self.current.is_local_file:
+            self.store.settings["resume"] = {"url": self.queue_src, "track": self.current.id, "pos": int(self.position)}
+        elif self.resume is None and not self.current:
+            self.store.settings.pop("resume", None)
         self.store.save()
         if self.analyzer:
             await self.analyzer.close()
@@ -744,6 +752,18 @@ class Pyusic(App):
         self.lib_title = clean(title)
         self.refresh_lib_title()
         self.apply_filter()
+        self.highlight_resume()
+
+    def highlight_resume(self) -> None:
+        """At startup, put the cursor on the track we were playing last time."""
+        r = self.resume
+        if not r or self.current is not None:
+            return
+        for i, t in enumerate(self.view):
+            if t.id == r.get("track"):
+                self.query_one("#tracks", OptionList).highlighted = i
+                self.notify(f"space resumes “{t.title}” at {fmt_time(r.get('pos', 0))}", timeout=5)
+                return
 
     def refresh_lib_title(self) -> None:
         extra = f"   downloading {self.dl_status}" if self.dl_status else ""
@@ -1011,14 +1031,17 @@ class Pyusic(App):
     async def _track_selected(self, e: OptionList.OptionSelected) -> None:
         await self.play_queue(self.view, e.option_index)
 
-    async def play_queue(self, tracks: list[Track], start: int) -> None:
+    async def play_queue(self, tracks: list[Track], start: int, at: float = 0) -> None:
         self.queue.load(tracks, start, self.shuffle)
-        await self.play_pos(self.queue.pos)
+        src = self.opened
+        self.queue_src = self.store.playlists[int(src.split(":")[1])]["url"] if (src or "").startswith("pl:") else None
+        self.resume = None
+        await self.play_track(self.queue.select(self.queue.pos), at)
 
     async def play_pos(self, pos: int) -> None:
         await self.play_track(self.queue.select(pos))
 
-    async def play_track(self, track: Track) -> None:
+    async def play_track(self, track: Track, at: float = 0) -> None:
         self.current = track
         self.position, self.duration, self.loading, self.paused = 0.0, float(track.duration), True, False
         self._shown_sec = -1
@@ -1034,16 +1057,16 @@ class Pyusic(App):
         fmt = HLS_FORMAT if self.stream == "hls" else DEFAULT_FORMAT
         pre = None if (local and local.exists()) else self.resolved.get(track.id, fmt)
         if local and local.exists():
-            await self.player.play(str(local))
+            await self.player.play(str(local), start=at)
         elif pre:
             self._direct_for = track.id
             self._hls_for = track.id if self.stream == "hls" else None
-            await self.player.play(pre.url, user_agent=pre.user_agent)
+            await self.player.play(pre.url, user_agent=pre.user_agent, start=at)
         elif self.stream == "hls":
             self._hls_for = track.id
-            await self.player.play(track.url, HLS_FORMAT)
+            await self.player.play(track.url, HLS_FORMAT, start=at)
         else:
-            await self.player.play(track.url)
+            await self.player.play(track.url, start=at)
         self.run_worker(self.prefetch_next(), group="prefetch", exclusive=True)
 
     def next_candidate(self) -> Track | None:
@@ -1159,7 +1182,10 @@ class Pyusic(App):
         if self.current is None:
             ol = self.query_one("#tracks", OptionList)
             if self.view:
-                await self.play_queue(self.view, ol.highlighted or 0)
+                i = ol.highlighted or 0
+                r = self.resume
+                at = float(r.get("pos", 0)) if r and 0 <= i < len(self.view) and self.view[i].id == r.get("track") else 0
+                await self.play_queue(self.view, i, at)
             return
         await self.player.cmd("cycle", "pause")
 

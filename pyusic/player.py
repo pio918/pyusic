@@ -111,12 +111,20 @@ class Player:
     def why(self, file_error: object = None) -> str:
         return describe_error(list(self.errors), file_error)
 
-    async def play(self, url: str, ytdl_format: str | None = None, user_agent: str | None = None) -> None:
+    async def play(self, url: str, ytdl_format: str | None = None, user_agent: str | None = None,
+                   start: float = 0) -> None:
+        """Load `url` replacing the current file. Per-file options use mpv's loadfile syntax
+        (>= 0.38); values containing commas are length-prefixed (%n%value)."""
         self.errors.clear()
-        if user_agent:   # an already-resolved direct URL: skip the (slow) ytdl hook. %n% = length-prefixed value
-            await self.cmd("loadfile", url, "replace", -1, f"ytdl=no,user-agent=%{len(user_agent)}%{user_agent}")
-        elif ytdl_format:  # per-file override (mpv >= 0.38: loadfile <url> <flags> <index> <options>)
-            await self.cmd("loadfile", url, "replace", -1, f"ytdl-format={ytdl_format}")
+        opts: list[str] = []
+        if user_agent:   # an already-resolved direct URL: skip the (slow) ytdl hook
+            opts += ["ytdl=no", f"user-agent=%{len(user_agent)}%{user_agent}"]
+        elif ytdl_format:
+            opts.append(f"ytdl-format=%{len(ytdl_format)}%{ytdl_format}")
+        if start > 1:
+            opts.append(f"start={start:.1f}")
+        if opts:
+            await self.cmd("loadfile", url, "replace", -1, ",".join(opts))
         else:
             await self.cmd("loadfile", url, "replace")
         await self.cmd("set_property", "pause", False)
