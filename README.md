@@ -35,6 +35,7 @@ pyusic
 | `←` `→` | seek 5 s (shift: 30 s) |
 | `+` `-` `m` | volume / mute |
 | `s` `r` | shuffle / repeat (off → all → one) |
+| `z` | sleep timer: off → 15 → 30 → 60 min (`pyusic ctl sleep N`); fades out, then pauses |
 | `U` | yt-dlp version and how to update it |
 | `e` `E` `o` | queue the highlighted track / play it next / show the queue (d remove, K J move, c clear) |
 | `Q` | stream: auto (Opus, HLS fallback on 403) → Opus only → HLS only |
@@ -78,7 +79,7 @@ The capture stream is only open while the visualizer is on and music is playing,
 While running, pyusic serves a control socket and a status file under `$XDG_RUNTIME_DIR/pyusic/`.
 
 ```sh
-pyusic ctl toggle | next | prev | prevtrack | seek 10 | seekto 90 | volume -5 | volumeto 40 | shuffle | repeat | mute
+pyusic ctl toggle | next | prev | prevtrack | seek 10 | seekto 90 | volume -5 | volumeto 40 | shuffle | repeat | mute | sleep 30
 ```
 
 Handy for keybindings and bar widgets. `status.json` holds title, artist, position, volume, etc.

@@ -44,6 +44,7 @@ from . import viz
 from .control import Control, send as ctl_send
 from .player import Player, PlayerError
 from .playqueue import PlayQueue
+from .sleep import SleepTimer
 from .youtube import (MUSIC_ROOT, Downloader, clean, is_local_path, make_zip, offline_index, safe_name, Store, Track, YtError, fetch_playlist, get_thumbnail, search, ytdlp_update, ResolveCache, resolve)
 
 # --------------------------------------------------------------------------- theme
@@ -314,6 +315,7 @@ HELP = """\
   U            yt-dlp version / how to update it (fixes many "can't play" errors)
   e  E         queue the highlighted track (E: play it next)     o  show/edit the queue
   (on start)   the cursor returns to the last track; space resumes it where you stopped
+  z            sleep timer: off → 15 → 30 → 60 min  (pyusic ctl sleep N); fades out, then pauses
   Q            stream: auto (Opus, falls back to HLS on errors) → Opus only → HLS only
   w            visualizer full width / in the player panel     b  beat effect on/off
 
@@ -464,6 +466,7 @@ class Pyusic(App):
         Binding("m", "mute", show=False),
         Binding("s", "shuffle", "Shuffle"),
         Binding("r", "repeat", "Repeat"),
+        Binding("z", "sleep_cycle", "Sleep timer", show=False),
         Binding("e", "enqueue", "Queue", show=False),
         Binding("E", "enqueue(True)", show=False),
         Binding("o", "show_queue", "Up next", show=False),
@@ -552,6 +555,9 @@ class Pyusic(App):
         self._shown_sec = -1
         self.art_src = None
         self.stream = self.store.settings.get("stream") if self.store.settings.get("stream") in STREAM_MODES else "auto"
+        self.sleep = SleepTimer()
+        self._sleep_base: float | None = None   # volume before the fade-out started
+        self._sleep_shown = -1
         self.resolved = ResolveCache()
         self.resume: dict | None = self.store.settings.get("resume") if isinstance(self.store.settings.get("resume"), dict) else None
         self.queue_src: str | None = None    # url of the saved playlist the queue came from
@@ -615,6 +621,7 @@ class Pyusic(App):
         self.register_theme(self.make_theme("omarchy"))
         self.theme = "omarchy"
         self.set_interval(1.5, self.check_theme)
+        self.set_interval(1, self.sleep_tick)
         self.query_one("#sidebar").border_title = "playlists"
         self.query_one("#now").border_title = "now playing"
         self.query_one("#art").styles.visibility = "visible"
@@ -643,7 +650,7 @@ class Pyusic(App):
         self.query_one("#playlists").focus()
 
     async def on_unmount(self) -> None:
-        self.store.settings.update(volume=int(self.volume), shuffle=self.shuffle, repeat=self.repeat, stream=self.stream)
+        self.store.settings.update(volume=int(self._sleep_base or self.volume), shuffle=self.shuffle, repeat=self.repeat, stream=self.stream)
         if self.current and self.queue_src and self.position > 5 and not self.current.is_local_file:
             self.store.settings["resume"] = {"url": self.queue_src, "track": self.current.id, "pos": int(self.position)}
         elif self.resume is None and not self.current:
@@ -1224,6 +1231,43 @@ class Pyusic(App):
             self.notify(msg, title="yt-dlp", timeout=12)
         self.run_worker(go(), exclusive=False)
 
+    def action_sleep_cycle(self) -> None:
+        self.set_sleep(self.sleep.cycle())
+
+    def set_sleep(self, minutes: float) -> None:
+        if minutes != self.sleep.minutes_left() or not self.sleep.active:
+            self.sleep.start(minutes)
+        asyncio.create_task(self._restore_volume())
+        self.notify(f"sleep timer: {int(minutes)} min" if minutes else "sleep timer: off", timeout=2)
+        self._sleep_shown = -1
+        self.update_now_ui()
+
+    async def _restore_volume(self) -> None:
+        if self._sleep_base is not None:
+            await self.player.cmd("set_property", "volume", self._sleep_base)
+            self._sleep_base = None
+
+    async def sleep_tick(self) -> None:
+        if not self.sleep.active:
+            return
+        if self.sleep.expired():
+            self.sleep.cancel()
+            if self.current is not None and not self.paused:
+                await self.player.cmd("set_property", "pause", True)
+            await self._restore_volume()
+            self.notify("sleep timer: paused", timeout=5)
+            self.update_now_ui()
+            return
+        f = self.sleep.volume_factor()
+        if f < 1.0:
+            if self._sleep_base is None:
+                self._sleep_base = self.volume
+            await self.player.cmd("set_property", "volume", self._sleep_base * f)
+        mins = self.sleep.minutes_left()
+        if mins != self._sleep_shown:
+            self._sleep_shown = mins
+            self.update_now_ui()
+
     def action_enqueue(self, front: bool = False) -> None:
         ol = self.query_one("#tracks", OptionList)
         i = ol.highlighted
@@ -1350,6 +1394,7 @@ class Pyusic(App):
             "position": int(self.position), "duration": int(self.duration),
             "volume": int(self.volume), "muted": self.muted,
             "shuffle": self.shuffle, "repeat": self.repeat, "cover": self.cover_rev,
+            "sleep": self.sleep.minutes_left() if self.sleep.active else 0,
         })
 
     async def remote_command(self, parts: list[str]) -> None:
@@ -1386,6 +1431,8 @@ class Pyusic(App):
                 self.action_shuffle()
             case "repeat":
                 self.action_repeat()
+            case "sleep":      # sleep <minutes>; 0 or no number = off
+                self.set_sleep(max(0, num))
             case _:
                 raise ValueError(f"unknown command: {cmd}")
 
@@ -1409,6 +1456,8 @@ class Pyusic(App):
         sub = ("loading…" if self.loading else t.channel) if t else "pick a track and press enter"
         if t and self._hls_for == t.id:
             sub += "  · HLS"
+        if self.sleep.active:
+            sub += f"  · sleep {self.sleep.minutes_left()}m"
         self.query_one("#np-artist", Static).update(Text(sub, overflow="ellipsis", no_wrap=True))
         self.query_one("#play", Ctl).update("pause" if (t and not self.paused) else "play")
         self.query_one("#shuffle", Ctl).set_class(self.shuffle, "-on")
