@@ -17,6 +17,7 @@ data class PlayerState(
     val shuffle: Boolean = false,
     val repeat: RepeatMode = RepeatMode.OFF,
     val message: String? = null,         // last notice worth a snackbar ("skipped: video unavailable")
+    val sleepLeftMin: Int = 0,           // minutes until the sleep timer pauses playback, 0 = off
 )
 
 /** The UI's handle on the playback service (a MediaController underneath). */
@@ -33,5 +34,7 @@ interface PlayerController {
     fun moveInQueue(from: Int, to: Int)
     fun toggleShuffle()
     fun cycleRepeat()
+    /** Pause after [minutes] (volume fades out over the last 10 s). 0 cancels. */
+    fun setSleepTimer(minutes: Int)
     fun clearMessage()
 }

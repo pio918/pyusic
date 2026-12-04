@@ -34,6 +34,13 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
         return if (r.optBoolean("ok")) Result.success(r.getJSONArray("tracks").tracks()) else r.failure()
     }
 
+    override suspend fun resume(): ResumeData? = withContext(io) {
+        val raw = JSONArray("[" + api.callAttr("setting", "resume", "null").toString() + "]").opt(0)
+        val j = raw as? JSONObject ?: return@withContext null
+        val tracks = j.optJSONArray("tracks")?.tracks().orEmpty()
+        if (tracks.isEmpty()) null else ResumeData(tracks, j.optInt("index"), j.optLong("pos"))
+    }
+
     override suspend fun search(query: String) = tracksOf("search", query)
     override suspend fun radio(trackId: String) = tracksOf("radio", trackId)
 
@@ -60,5 +67,13 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
         val j = JSONObject().put("id", track.id).put("title", track.title).put("channel", track.channel)
             .put("duration", track.durationSec).put("topic", track.topic)
         return call("toggle_favorite", j.toString()).optBoolean("fav")
+    }
+
+    override suspend fun streamMode(): String = withContext(io) {
+        JSONArray("[" + api.callAttr("setting", "stream", "auto").toString() + "]").getString(0)
+    }
+
+    override suspend fun setStreamMode(mode: String) {
+        withContext(io) { api.callAttr("set_setting", "stream", JSONObject.quote(mode)) }
     }
 }

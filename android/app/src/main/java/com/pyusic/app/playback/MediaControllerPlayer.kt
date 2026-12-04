@@ -13,6 +13,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.pyusic.app.AppGraph
 import com.pyusic.app.data.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +40,8 @@ class MediaControllerPlayer(context: Context) : PlayerController {
             .setListener(object : MediaController.Listener {
                 override fun onExtrasChanged(c: MediaController, extras: Bundle) {
                     val seq = extras.getInt("seq")
-                    if (seq != lastNotice) { lastNotice = seq; _state.update { it.copy(message = extras.getString("message")) } }
+                    val msg = if (seq != lastNotice) { lastNotice = seq; extras.getString("message") } else _state.value.message
+                    _state.update { it.copy(message = msg, sleepLeftMin = extras.getInt("sleep")) }
                 }
             }).buildAsync()
         future.addListener({
@@ -50,6 +52,7 @@ class MediaControllerPlayer(context: Context) : PlayerController {
             })
             while (waiting.isNotEmpty()) waiting.removeFirst()(c)
             refresh()
+            restoreLast(c)
         }, ContextCompat.getMainExecutor(context))
         scope.launch {                       // position ticker: only while something plays
             while (true) {
@@ -86,7 +89,12 @@ class MediaControllerPlayer(context: Context) : PlayerController {
         c.prepare(); c.play()
     }
 
-    override fun toggle() = withController { if (it.isPlaying) it.pause() else it.play() }
+    override fun toggle() = withController {
+        if (it.isPlaying) it.pause() else {
+            if (it.playbackState == Player.STATE_IDLE) it.prepare()   // restored queue is not prepared until needed
+            it.play()
+        }
+    }
     override fun next() = withController { it.seekToNextMediaItem() }
     override fun previous() = withController { it.seekToPreviousMediaItem() }
     override fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs) }
@@ -108,6 +116,22 @@ class MediaControllerPlayer(context: Context) : PlayerController {
             else -> Player.REPEAT_MODE_OFF
         }
     }
+    override fun setSleepTimer(minutes: Int) = withController {
+        it.sendCustomCommand(SessionCommand(PlaybackService.CMD_SLEEP, Bundle.EMPTY), Bundle().apply { putInt("minutes", minutes) })
+        Unit
+    }
+
+    /** First connection with an empty queue: bring back the last queue and position, paused and not yet loaded. */
+    private fun restoreLast(c: MediaController) {
+        if (c.mediaItemCount > 0) return
+        scope.launch {
+            val r = AppGraph.repository.resume() ?: return@launch
+            if (c.mediaItemCount > 0 || r.tracks.isEmpty()) return@launch
+            c.setMediaItems(r.tracks.map { it.toMediaItem() }, r.index.coerceIn(0, r.tracks.size - 1), r.positionMs)
+            c.pause()
+        }
+    }
+
     override fun clearMessage() = _state.update { it.copy(message = null) }.let { }
 
     private fun Track.toMediaItem(): MediaItem = MediaItem.Builder()

@@ -122,6 +122,25 @@ Riproduzione in background con servizio in primo piano, MediaSession e controlli
 ricerca, coda, preferiti, ripresa. Download semplificato: m4a nativo (formato 140) senza post-elaborazione, finché FFmpeg
 non è valutato (dimensioni, licenze).
 
+### Architettura della Fase 3 (decisa durante l'implementazione)
+
+- **Chi suona:** Kotlin. ExoPlayer vive in un `MediaSessionService` (`playback/PlaybackService.kt`) e possiede la coda,
+  lo shuffle e il repeat. Il `Session` Python (pensato per mpv) non è usato su Android: sarebbe un secondo motore di
+  riproduzione dietro il ponte. Il core Python serve **catalogo e libreria** tramite `pyusic/core/api.py`.
+- **Risoluzione pigra:** la coda contiene URI segnaposto `pyusic://t/<id>?m=hls|opus`. Un `ResolvingDataSource` chiama
+  `api.resolve()` solo quando ExoPlayer apre il brano; il successivo viene risolto in anticipo. Così una coda di 300
+  brani non fa 300 chiamate a yt-dlp.
+- **HLS di default:** su ExoPlayer anche Opus diretto con `spc` suona (provato), ma l'HLS (AAC ~133 kbps) ha qualità
+  praticamente uguale e non dipende dall'euristica `spc`. La modalità `opus` resta scelta dall'utente. Se un video non ha
+  il tipo richiesto, il servizio lo riproduce nell'altro (`WrongKind`).
+- **Errori:** un tentativo di nuova risoluzione, poi `api.report_error`: i motivi permanenti marcano il brano come morto
+  (stessa logica della TUI), gli altri saltano; tre di fila fermano la riproduzione.
+- **Ripresa:** il servizio salva coda e posizione in `settings["resume"]`; il controller li ripristina in pausa al primo avvio.
+- **Timer di spegnimento:** nel servizio (comando di sessione `pyusic.sleep`), dissolvenza di 10 s.
+- **Test da riga di comando:** `adb shell "am start -n com.pyusic.app/.MainActivity --es search 'query' --ei play 0"` (solo build debug).
+- **Versioni:** AGP 8.13.2, Kotlin 2.2.21, Compose BOM 2025.10.01, Media3 1.11.1, Coil 3.3.0, compileSdk 36. Le versioni più
+  recenti di Compose/Coil richiedono AGP 9 e SDK 37.
+
 ## Fase 4 — Sincronizzazione (progetto separato, dopo l'MVP)
 
 Principi accolti dal report: mai sincronizzare un database aperto da più dispositivi; id stabili dei brani YouTube,

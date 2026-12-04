@@ -17,15 +17,18 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import com.chaquo.python.Python
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.Executors
 
-/** The stream could not be had as HLS (no HLS format): the item must be replayed as a plain file. */
-class HlsMissing : IOException("no HLS stream")
+/** The resolved stream is not of the kind the item was declared with (HLS vs plain file): replay it as [kind]. */
+class WrongKind(val kind: String) : IOException("stream is $kind")
 
 /**
  * Background playback. The queue holds placeholder URIs (pyusic://t/<id>); the Python core resolves the real
@@ -49,9 +52,11 @@ class PlaybackService : MediaSessionService() {
         val resolving = ResolvingDataSource.Factory(http, ResolvingDataSource.Resolver { spec: DataSpec ->
             if (spec.uri.scheme != SCHEME) return@Resolver spec
             val id = spec.uri.lastPathSegment ?: throw IOException("bad track")
-            val r = resolveJson(id, "hls")
+            val want = spec.uri.getQueryParameter("m") ?: "hls"
+            val r = resolveJson(id, want)
             if (!r.optBoolean("ok")) throw IOException(r.optString("error", "unavailable"))
-            if (r.optString("kind") != "hls") throw HlsMissing()
+            val kind = r.getString("kind")
+            if ((kind == "hls") != (want == "hls")) throw WrongKind(kind)
             spec.withUri(Uri.parse(r.getString("url")))
         })
         player = ExoPlayer.Builder(this)
@@ -67,6 +72,8 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(info: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onDestroy() {
+        saveResume()
+        main.removeCallbacks(sleepTick)
         session?.run { player.release(); release() }
         session = null
         worker.shutdown()
@@ -74,18 +81,83 @@ class PlaybackService : MediaSessionService() {
     }
 
     private val callback = object : MediaSession.Callback {
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                .add(SessionCommand(CMD_SLEEP, Bundle.EMPTY)).build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands).build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction == CMD_SLEEP) setSleep(args.getInt("minutes"))
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
         // controllers send only an id + metadata: give each item its placeholder URI and the HLS type
         override fun onAddMediaItems(
             mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(mediaItems.map(::placeholder).toMutableList())
     }
 
-    private fun placeholder(item: MediaItem): MediaItem =
-        item.buildUpon().setUri("$SCHEME://t/${item.mediaId}").setMimeType(MimeTypes.APPLICATION_M3U8).build()
+    private fun streamMode(): String =
+        runCatching { JSONArray("[" + api.callAttr("setting", "stream", "auto").toString() + "]").getString(0) }.getOrDefault("auto")
 
-    private fun notice(text: String) {
-        val extras = Bundle().apply { putString("message", text); putInt("seq", ++noticeSeq) }
-        session?.setSessionExtras(extras)
+    // "opus" asks for the direct file (progressive); anything else plays HLS
+    private fun placeholder(item: MediaItem): MediaItem {
+        val opus = streamMode() == "opus"
+        return item.buildUpon()
+            .setUri("$SCHEME://t/${item.mediaId}?m=${if (opus) "opus" else "hls"}")
+            .setMimeType(if (opus) null else MimeTypes.APPLICATION_M3U8).build()
+    }
+
+    private var message: String? = null
+    private var sleepLeft = 0
+
+    private fun publish() {
+        session?.setSessionExtras(Bundle().apply {
+            putString("message", message); putInt("seq", noticeSeq); putInt("sleep", sleepLeft)
+        })
+    }
+
+    private fun notice(text: String) { message = text; noticeSeq++; publish() }
+
+    // ---- sleep timer: pause after N minutes, fading the volume over the last 10 s ----
+    private var sleepEnd = 0L
+    private val sleepTick = object : Runnable {
+        override fun run() {
+            val left = sleepEnd - System.currentTimeMillis()
+            if (left <= 0) { player.volume = 1f; player.pause(); sleepLeft = 0; publish(); return }
+            player.volume = if (left < 10_000) left / 10_000f else 1f
+            val mins = ((left + 59_999) / 60_000).toInt()
+            if (mins != sleepLeft) { sleepLeft = mins; publish() }
+            main.postDelayed(this, if (left < 10_000) 250 else 1_000)
+        }
+    }
+
+    private fun setSleep(minutes: Int) {
+        main.removeCallbacks(sleepTick)
+        player.volume = 1f
+        if (minutes <= 0) { sleepLeft = 0; publish(); return }
+        sleepEnd = System.currentTimeMillis() + minutes * 60_000L
+        sleepLeft = minutes; publish()
+        main.post(sleepTick)
+    }
+
+    // ---- resume: remember the queue and position so the app comes back where it was ----
+    private fun saveResume() {
+        val n = player.mediaItemCount
+        if (n == 0) return
+        val tracks = JSONArray()
+        for (i in 0 until n) {
+            val m = player.getMediaItemAt(i); val x = m.mediaMetadata.extras
+            tracks.put(JSONObject().put("id", m.mediaId).put("title", m.mediaMetadata.title?.toString().orEmpty())
+                .put("channel", x?.getString("channel").orEmpty()).put("duration", x?.getInt("duration") ?: 0)
+                .put("topic", x?.getBoolean("topic") ?: false))
+        }
+        val json = JSONObject().put("tracks", tracks).put("index", player.currentMediaItemIndex)
+            .put("pos", player.currentPosition).toString()
+        worker.execute { runCatching { api.callAttr("set_setting", "resume", json) } }
     }
 
     private fun skip() {
@@ -100,10 +172,10 @@ class PlaybackService : MediaSessionService() {
     }
 
     private val listener = object : Player.Listener {
-        override fun onMediaItemTransition(item: MediaItem?, reason: Int) { prefetchNext() }
+        override fun onMediaItemTransition(item: MediaItem?, reason: Int) { prefetchNext(); saveResume() }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (!isPlaying) return
+            if (!isPlaying) { saveResume(); return }
             errorsInARow = 0
             val id = player.currentMediaItem?.mediaId ?: return
             worker.execute { runCatching { api.callAttr("report_played", id) } }   // a "dead" track that plays is alive
@@ -113,7 +185,7 @@ class PlaybackService : MediaSessionService() {
             val item = player.currentMediaItem ?: return
             val id = item.mediaId
             val chain = generateSequence<Throwable>(e) { it.cause }.toList()
-            if (chain.any { it is HlsMissing }) { replayAsFile(item); return }
+            chain.firstOrNull { it is WrongKind }?.let { replayAs(item, (it as WrongKind).kind); return }
             val detail = chain.firstOrNull { it is IOException }?.message ?: e.errorCodeName
             if (retried.add(id)) {          // stale URL or a one-off refusal: resolve again and retry once
                 worker.execute { runCatching { api.callAttr("forget_stream", id) } }
@@ -137,14 +209,15 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    /** No HLS for this video: play its best direct audio file instead. */
-    private fun replayAsFile(item: MediaItem) {
+    /** The video has no stream of the requested kind: play the other one (declared with the right type). */
+    private fun replayAs(item: MediaItem, kind: String) {
         worker.execute {
-            val r = resolveJson(item.mediaId, "opus")
+            val r = resolveJson(item.mediaId, kind)
             main.post {
                 if (!r.optBoolean("ok")) { notice("Skipped “${item.mediaMetadata.title}”"); skip(); return@post }
                 val i = player.currentMediaItemIndex
-                val file = item.buildUpon().setUri(r.getString("url")).setMimeType(null).build()
+                val file = item.buildUpon().setUri(r.getString("url"))
+                    .setMimeType(if (kind == "hls") MimeTypes.APPLICATION_M3U8 else null).build()
                 player.replaceMediaItem(i, file)
                 player.prepare(); player.play()
             }
@@ -153,6 +226,7 @@ class PlaybackService : MediaSessionService() {
 
     companion object {
         const val SCHEME = "pyusic"
+        const val CMD_SLEEP = "pyusic.sleep"
         private const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36"
     }
