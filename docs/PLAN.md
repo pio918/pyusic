@@ -23,50 +23,26 @@ Ordine = priorità. Ogni fase è indipendente e rilasciabile da sola. Stime: S �
 | 3.3 Testi, 4 Omarchy/scrobbling | **non fatti**: servizi esterni, in attesa di OK |
 | 5 Divisione `app.py`, 6 Pacchetto | non fatti (da fare a codice stabile) |
 
-## Lista della spesa (idee approvate a parole, non ancora iniziate)
+## Lista della spesa — stato (2026-12-04)
 
-Si parte solo quando l'utente dà il via.
+Fatto sul branch `dev/reliability-and-queue`:
+- Fallback 403 veloce (`docs/PLAN-403.md`).
+- Titolo vero in MPRIS (media keys, notifiche); corretto anche il prefisso `%n%` di mpv, che conta byte e non caratteri.
+- Schermata di aiuto `?` rifatta (`helptext.py`, finestra 76 colonne con scorrimento).
+- Radio dal brano (`R`), cronologia di ricerca (frecce nel prompt di `g`), `--no-resume`.
+- Brani morti: segnati con ✗, grigi, saltati; si "resuscitano" se tornano a suonare.
+- Test automatici della UI (`tests/test_ui.py`, `tests/conftest.py`, `tests/test_meta.py`), isolati: niente mpv, rete, audio né dati utente.
 
-- **Schermata di aiuto `?` da sistemare** (screenshot 2026-12-04): le righe lunghe vanno a capo senza rientro
-  e finiscono sotto la colonna dei tasti, la finestra è stretta (64 colonne) e alta, e le righe nuove (`U`, `f`,
-  `e E o`, `l`, `z`, `Q`) sono troppo lunghe. Da fare: descrizioni più corte, tabella a due colonne con rientro
-  fisso, finestra più larga con scorrimento se non ci sta, righe aggiunte in `HELP` verificate a larghezze diverse.
-- **Fallback 403 più veloce** (**fatto**, piano ed esito in `docs/PLAN-403.md`): una sola risoluzione yt-dlp, scelta del formato
-  prevista dal parametro `spc` dell'URL, HLS già pronto dalla stessa risposta se serve ripiegare.
-
-Piccole (S)
-- Titolo, artista e copertina veri in MPRIS (oggi `--force-media-title=pyusic`: `playerctl`, notifiche e barra mostrano "pyusic").
-- Radio dal brano (`R`): coda YouTube Mix (`watch?v=ID&list=RDID`).
-- Brani morti: segnare in grigio e saltare in automatico i brani con errore permanente (privato, rimosso).
-- Cronologia di ricerca richiamabile con frecce su/giù nel prompt di `g`.
-- `--no-resume` e modo di dimenticare la ripresa salvata.
-
-Medie (M)
-- Playlist locali modificabili: rinominare, riordinare, spostare brani tra playlist e Preferiti.
-- Prefetch a due brani e pre-risoluzione del brano su cui sta il cursore (così `enter` parte subito).
-- Download di un singolo brano (`D` oggi scarica tutta la lista), anche per i Preferiti.
-- Equalizzatore semplice con profili (basi su `l`, filtri audio di mpv).
-- Crossfade o gapless tra brani (richiede un secondo flusso in mpv).
-
-Grandi (L)
-- Test automatici della UI: trasformare gli script `run_test` usati nelle prove in `tests/`.
-- Scelta del formato per brano, se YouTube cambia ancora i 403.
-
-Già nel piano, non fatte: testi sincronizzati (LRCLIB), scrobbling ListenBrainz, widget Omarchy e notifiche
-(servizi esterni: serve OK), divisione di `app.py`, pacchetto installabile.
-
-### Fallback 403: misure
-
-| | |
-|---|---|
-| Risoluzione yt-dlp (`-J`) | 3,5-4,1 s per brano |
-| Apertura in mpv dell'URL diretto che dà 403 | 0,2-0,4 s (il rifiuto è immediato) |
-| Avvio dell'HLS già risolto | ~1,4 s |
-| Percorso attuale con 403 | ~3,7 s (1ª risoluzione) + 0,3 s + ~3,5 s (2ª risoluzione per l'HLS) + 1,4 s ≈ **9 s** |
-| URL Opus con `spc` | 6 video su 6 danno 403 in mpv |
-| URL Opus senza `spc` | 2 video su 2 funzionano |
-
-Il tempo perso è la **seconda risoluzione**, non l'attesa del 403.
+Ancora da fare:
+- Playlist locali modificabili (rinomina, riordino, sposta brani).
+- Prefetch a due brani e pre-risoluzione del brano sotto il cursore.
+- Download di un singolo brano (`D` scarica l'intera lista).
+- Equalizzatore con profili.
+- Crossfade o gapless.
+- Scelta del formato per brano (solo se YouTube cambia ancora i 403).
+- Quando un video è rimosso, `resolve` fallisce e mpv rifà la stessa estrazione (~3,5 s sprecati): riconoscere il motivo già dall'errore di yt-dlp.
+- Testi sincronizzati, scrobbling, widget Omarchy e notifiche (servizi esterni, serve OK).
+- Divisione di `app.py` e pacchetto installabile (a codice stabile).
 
 ---
 
