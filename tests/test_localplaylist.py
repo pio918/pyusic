@@ -125,3 +125,51 @@ def test_store_add_remove_tolerate_local_playlists(tmp_path):
     assert s.add("remote2", "https://youtu.be/x") == j      # no KeyError on the local one
     s.remove(i)                                              # no KeyError, nothing to unlink
     assert [p["name"] for p in s.playlists] == ["remote2"]
+
+
+# ---- covers ----
+
+def _pl(tmp_path, n):
+    from pyusic.core.youtube import Store, Track
+    s = Store(tmp_path / "cfg", tmp_path / "cache")
+    i = lp.create(s, "Mix")
+    lp.add_tracks(s, i, [Track(id=f"t{k}", title=f"T{k}", channel="c", duration=10) for k in range(n)])
+    return s, i
+
+
+def test_cover_default_is_a_stable_collage(tmp_path):
+    s, i = _pl(tmp_path, 8)
+    c = lp.cover_of(s.playlists[i])
+    assert c["kind"] == "tracks" and len(c["tracks"]) == 4 and len({t["id"] for t in c["tracks"]}) == 4
+    assert lp.cover_of(s.playlists[i]) == c                       # stable between calls
+
+
+def test_cover_few_tracks_empty_and_none(tmp_path):
+    s, i = _pl(tmp_path, 3)
+    assert [t["id"] for t in lp.cover_of(s.playlists[i])["tracks"]] == ["t0"]
+    s2, j = _pl(tmp_path / "e", 0)
+    assert lp.cover_of(s2.playlists[j])["kind"] == "none"
+    lp.set_cover(s, i, "none")
+    assert lp.cover_of(s.playlists[i])["kind"] == "none"
+
+
+def test_cover_choices_and_validation(tmp_path):
+    s, i = _pl(tmp_path, 8)
+    lp.set_cover(s, i, "track", "t5")
+    assert lp.cover_of(s.playlists[i])["tracks"] == [{"id": "t5", "topic": False}]
+    lp.set_cover(s, i, "file", "abc.jpg")
+    c = lp.cover_of(s.playlists[i])
+    assert c["kind"] == "file" and c["file"] == "abc.jpg" and len(c["tracks"]) == 4          # tracks: fallback if the file is gone
+    seeds = {lp.set_cover(s, i, "collage")["seed"] for _ in range(5)}
+    assert len(seeds) > 1                                          # "shuffle" gives a new pick
+    for bad in (("track", "nope"), ("file", "../x"), ("file", ""), ("zzz", "")):
+        with pytest.raises(ValueError):
+            lp.set_cover(s, i, *bad)
+    with pytest.raises(ValueError):
+        lp.set_cover(s, 5, "none")
+    assert "cover" in Store_reload(s).playlists[i]
+
+
+def Store_reload(s):
+    from pyusic.core.youtube import Store
+    return Store(s.config_dir, s.cache_dir)

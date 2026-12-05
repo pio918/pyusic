@@ -18,7 +18,10 @@ data class Track(
 }
 
 /** A library playlist: remote (YouTube [url]) or local (made in the app: [kind] "local", [url] empty, [count] tracks). */
-data class PlaylistRef(val name: String, val url: String, val kind: String = "remote", val index: Int = -1, val count: Int? = null) {
+/** What to draw for a local playlist: [kind] "none", "file" (image [file] in the app's covers folder) or "tracks" (1 cover or a 2x2 grid of [tracks]; also the fallback for "file"). */
+data class PlaylistCover(val kind: String, val file: String, val tracks: List<Track>)
+
+data class PlaylistRef(val name: String, val url: String, val kind: String = "remote", val index: Int = -1, val count: Int? = null, val cover: PlaylistCover? = null) {
     val isLocal: Boolean get() = kind == "local"
 }
 

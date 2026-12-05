@@ -37,6 +37,7 @@ sealed interface LibrarySheet {
     data object NewPlaylist : LibrarySheet
     data object AddLink : LibrarySheet
     data class Rename(val index: Int, val name: String) : LibrarySheet
+    data class Cover(val index: Int, val name: String) : LibrarySheet
 }
 
 sealed interface AddResult {
@@ -113,6 +114,24 @@ class LibraryViewModel : ViewModel() {
             onDone(r.isSuccess)
         }
     }
+
+    /** Sets the cover of local playlist [index] (see PyusicRepository.setPlaylistCover) and refreshes the list. */
+    fun setCover(index: Int, kind: String, ref: String = "", onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val r = repo.setPlaylistCover(index, kind, ref)
+            if (r.isSuccess) {
+                refresh()
+                _sheet.value = LibrarySheet.None
+                runCatching {       // forget gallery images that no playlist uses any more
+                    com.pyusic.app.data.CoverFiles.prune(AppGraph.appContext, repo.playlists().mapNotNull { it.cover?.file?.takeIf { f -> f.isNotEmpty() } }.toSet())
+                }
+            }
+            onDone(r.isSuccess)
+        }
+    }
+
+    /** Songs of local playlist [index], to pick a cover from. */
+    suspend fun songsOf(index: Int): List<Track> = repo.localPlaylist(index).getOrDefault(emptyList())
 
     /** Playlist URL -> saved (name proposed from the title when blank); a single video -> returned to play. */
     fun add(url: String, name: String, onDone: (AddResult) -> Unit) {

@@ -19,6 +19,8 @@ interface PyusicRepository {
 
     // ---- local playlists (made in the app) ----
     suspend fun createPlaylist(name: String): Result<Int>
+    /** [kind] collage (re-rolls the random pick) | track ([ref] = track id) | file ([ref] = saved file name) | none. */
+    suspend fun setPlaylistCover(index: Int, kind: String, ref: String = ""): Result<Unit>
     suspend fun renamePlaylist(index: Int, name: String): Result<Unit>
     suspend fun addToPlaylist(index: Int, tracks: List<Track>): Result<Int>     // returns how many were new
     suspend fun removeFromPlaylist(index: Int, position: Int): Result<Unit>

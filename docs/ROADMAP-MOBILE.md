@@ -64,7 +64,7 @@ Nelle Impostazioni: origine del progetto, scopo non commerciale, link al reposit
 test; se altri la usano non è responsabilità dell'autore", versione e build, licenze di terze parti (yt-dlp, Media3, Coil, Chaquopy,
 JetBrains Mono OFL: `android/THIRD_PARTY.md`). Piccola, indipendente; testo EN+IT. Da definire: URL del repo, il testo esatto del disclaimer.
 
-### 2.4 Copertine delle playlist (C) — [U] richiesta
+### 2.4 Copertine delle playlist (C) — [U] richiesta — **FATTO 2026-12-05 per le playlist locali** (collage 2×2 automatico e stabile, "collage casuale" che cambia l'estrazione, copertina di un brano, immagine dalla galleria con Photo Picker ritagliata 512 px in `files/covers`, nessuna copertina; menu "Cambia copertina"; campo `cover` nel formato, passa nel backup, le immagini da galleria no: in quel caso si ripiega sul collage). Le playlist YouTube non hanno brani salvati: restano con il riquadro con glifo
 
 - Immagine da galleria (Photo Picker di sistema, nessun permesso; si copia nello spazio dell'app, ridimensionata) oppure da un brano
   della playlist, oppure **collage automatico** fino a 4 copertine in griglia 2×2 scelte a caso tra i brani (stabile: seme salvato).

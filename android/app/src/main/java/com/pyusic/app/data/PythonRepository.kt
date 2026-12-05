@@ -61,7 +61,11 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
         return List(a.length()) {
             val p = a.getJSONObject(it)
             PlaylistRef(p.getString("name"), p.optString("url"), p.optString("kind", "remote"), p.optInt("index", it),
-                if (p.isNull("count")) null else p.optInt("count"))
+                if (p.isNull("count")) null else p.optInt("count"),
+                if (p.isNull("cover")) null else p.getJSONObject("cover").let { c ->
+                    PlaylistCover(c.optString("kind", "none"), c.optString("file"), c.getJSONArray("tracks").let { ts ->
+                        List(ts.length()) { k -> ts.getJSONObject(k).let { t -> Track(id = t.getString("id"), title = "", topic = t.optBoolean("topic")) } } })
+                })
         }
     }
 
@@ -79,6 +83,7 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
     private fun <T> JSONObject.toResult(read: JSONObject.() -> T): Result<T> = if (optBoolean("ok")) Result.success(read()) else failure()
 
     override suspend fun createPlaylist(name: String) = call("create_playlist", name).toResult { getInt("result") }
+    override suspend fun setPlaylistCover(index: Int, kind: String, ref: String) = call("playlist_cover_set", index, kind, ref).toResult { }
     override suspend fun renamePlaylist(index: Int, name: String) = call("rename_playlist", index, name).toResult { }
     override suspend fun addToPlaylist(index: Int, tracks: List<Track>) =
         call("add_to_playlist", index, tracksJson(tracks)).toResult { getInt("result") }

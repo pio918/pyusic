@@ -131,3 +131,48 @@ def get_tracks(store, index: int) -> list:
     p = _check(store, index, local=True)
     fields = set(Track.__dataclass_fields__)
     return [Track(**{k: v for k, v in t.items() if k in fields}) for t in p["tracks"]]
+
+
+# ---- covers ----
+# `cover` on a local playlist: {"kind": "collage"|"track"|"file"|"none", "ref": str, "seed": int}. No key = automatic collage.
+# "track": ref is a track id of the playlist. "file": ref is a file name the front-end saved (the core never touches files).
+COVER_KINDS = ("collage", "track", "file", "none")
+
+
+def set_cover(store, index: int, kind: str, ref: str = "") -> dict | None:
+    """Sets the cover of local playlist [index]. 'collage' with no ref re-rolls the random pick (new seed). Returns the cover."""
+    import random
+    p = _check(store, index, local=True)
+    if kind not in COVER_KINDS:
+        raise ValueError(f"invalid cover kind: {kind!r}")
+    if kind == "track" and not any(t.get("id") == ref for t in p.get("tracks", [])):
+        raise ValueError("track not in the playlist")
+    if kind == "file" and not (isinstance(ref, str) and ref and "/" not in ref and ".." not in ref):
+        raise ValueError("invalid file name")
+    cover = {"kind": kind, "ref": ref if kind in ("track", "file") else "", "seed": random.randrange(1 << 30)}
+    p["cover"] = cover
+    _touch(p)
+    store.save()
+    return cover
+
+
+def cover_of(p: dict) -> dict:
+    """What to draw for a local playlist: {"kind": "none"|"file"|"tracks", "file": str, "tracks": [{id, topic}]}.
+    For kind "file", 'tracks' is what to draw if the file is gone (a backup restores the playlist, not the image).
+    'tracks' holds 1 track (single cover) or 4 (2x2 grid); with fewer than 4 distinct tracks a collage is just the first one."""
+    import random
+    c = p.get("cover") if isinstance(p.get("cover"), dict) else {}
+    kind = c.get("kind", "collage")
+    tracks = [t for t in p.get("tracks", []) if isinstance(t, dict) and t.get("id")]
+    pick = lambda t: {"id": t["id"], "topic": bool(t.get("topic"))}
+    if kind == "none" or not tracks:
+        return {"kind": "none", "file": "", "tracks": []}
+    if kind == "track":
+        t = next((t for t in tracks if t["id"] == c.get("ref")), tracks[0])
+        return {"kind": "tracks", "file": "", "tracks": [pick(t)]}
+    seed = c.get("seed", sum(map(ord, str(p.get("name", "")))))
+    uniq = list({t["id"]: t for t in tracks}.values())
+    pics = [pick(uniq[0])] if len(uniq) < 4 else [pick(t) for t in random.Random(seed).sample(uniq, 4)]
+    if kind == "file" and c.get("ref"):               # 'tracks' is the fallback when the file is missing (e.g. after a restore)
+        return {"kind": "file", "file": c["ref"], "tracks": pics}
+    return {"kind": "tracks", "file": "", "tracks": pics}

@@ -20,6 +20,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pyusic.app.AppGraph
 import com.pyusic.app.R
 import com.pyusic.app.data.PlaylistRef
+import com.pyusic.app.ui.components.PlaylistCoverView
 import com.pyusic.app.ui.AppViewModel
 import com.pyusic.app.ui.Detail
 import com.pyusic.app.ui.components.Banner
@@ -164,6 +165,8 @@ private fun PlaylistRow(ref: PlaylistRef, onClick: () -> Unit, vm: LibraryViewMo
     val sub = if (ref.count != null) kind + " " + Glyphs.SEPARATOR + " " + pluralStringResource(R.plurals.lib_track_count, ref.count, ref.count) else kind
     val cdMore = stringResource(R.string.lib_more_actions, ref.name)
     Row(Modifier.fillMaxWidth().heightIn(min = Dimens.PlaylistRowHeight), verticalAlignment = Alignment.CenterVertically) {
+        PlaylistCoverView(ref.cover, Dimens.MinTouch)
+        Spacer(Modifier.width(Dimens.Space12))
         Column(
             Modifier.weight(1f)
                 .clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null, onClick = onClick)
@@ -184,6 +187,7 @@ private fun PlaylistRow(ref: PlaylistRef, onClick: () -> Unit, vm: LibraryViewMo
                     add(MenuItem(ctx.getString(R.string.lib_menu_download), {
                         vm.tracksOf(ref) { t -> if (t.isNullOrEmpty()) app.notify(ctx.getString(R.string.lib_playlist_failed)) else app.downloadPlaylist(t) }
                     }, glyph = Glyphs.DOWNLOADING))
+                    if (ref.isLocal) add(MenuItem(ctx.getString(R.string.lib_menu_cover), { vm.showSheet(LibrarySheet.Cover(ref.index, ref.name)) }))
                     if (ref.isLocal) add(MenuItem(ctx.getString(R.string.lib_menu_rename), { vm.showSheet(LibrarySheet.Rename(ref.index, ref.name)) }))
                     add(MenuItem(ctx.getString(if (ref.isLocal) R.string.lib_menu_delete else R.string.lib_menu_remove), {
                         vm.remove(ref) { restore ->

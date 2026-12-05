@@ -3,7 +3,13 @@ package com.pyusic.app.ui.library
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,6 +28,7 @@ import com.pyusic.app.R
 import com.pyusic.app.ui.AppViewModel
 import com.pyusic.app.ui.components.PyusicSheet
 import com.pyusic.app.ui.theme.Dimens
+import com.pyusic.app.ui.theme.pyusicText
 import com.pyusic.app.ui.tui.TuiButton
 import com.pyusic.app.ui.tui.TuiTextField
 
@@ -38,6 +45,7 @@ fun LibrarySheets(app: AppViewModel, vm: LibraryViewModel = viewModel()) {
         LibrarySheet.NewPlaylist -> stringResource(R.string.lib_sheet_new_title)
         LibrarySheet.AddLink -> stringResource(R.string.lib_sheet_link_title)
         is LibrarySheet.Rename -> stringResource(R.string.lib_sheet_rename_title)
+        is LibrarySheet.Cover -> stringResource(R.string.lib_sheet_cover_title, (sheet as LibrarySheet.Cover).name)
     }
     PyusicSheet(visible = sheet != LibrarySheet.None, onDismiss = vm::closeSheet, title = title) {
         when (val s = sheet) {
@@ -52,6 +60,7 @@ fun LibrarySheets(app: AppViewModel, vm: LibraryViewModel = viewModel()) {
             is LibrarySheet.Rename -> NameForm(s.name, stringResource(R.string.lib_rename), busy) { name, fail ->
                 vm.rename(s.index, name) { ok -> if (ok) app.notify(str(R.string.lib_playlist_renamed)) else fail() }
             }
+            is LibrarySheet.Cover -> CoverForm(s, vm, app)
             LibrarySheet.AddLink -> LinkForm(busy) { url, name, setError ->
                 vm.add(url, name) { r ->
                     when (r) {
@@ -60,6 +69,44 @@ fun LibrarySheets(app: AppViewModel, vm: LibraryViewModel = viewModel()) {
                         is AddResult.Failed -> setError(r.message)
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverForm(s: LibrarySheet.Cover, vm: LibraryViewModel, app: AppViewModel) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var songs by remember { mutableStateOf<List<com.pyusic.app.data.Track>?>(null) }
+    val failed = stringResource(R.string.lib_cover_failed)
+    val gallery = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            val name = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.pyusic.app.data.CoverFiles.import(ctx, uri) }
+            if (name == null) app.notify(failed) else vm.setCover(s.index, "file", name)
+        }
+    }
+    val list = songs
+    if (list == null) Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+        TuiButton(stringResource(R.string.lib_cover_shuffle), { vm.setCover(s.index, "collage") }, Modifier.fillMaxWidth())
+        TuiButton(stringResource(R.string.lib_cover_song), { scope.launch { songs = vm.songsOf(s.index) } }, Modifier.fillMaxWidth())
+        TuiButton(stringResource(R.string.lib_cover_gallery), {
+            gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }, Modifier.fillMaxWidth())
+        TuiButton(stringResource(R.string.lib_cover_none), { vm.setCover(s.index, "none") }, Modifier.fillMaxWidth())
+    } else Column {
+        if (list.isEmpty()) androidx.compose.material3.Text(stringResource(R.string.lib_playlist_empty), style = androidx.compose.material3.MaterialTheme.pyusicText.rowTitle)
+        list.take(100).forEach { t ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = Dimens.MinTouch)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { vm.setCover(s.index, "track", t.id) }
+                    .padding(horizontal = Dimens.Space16, vertical = Dimens.Space4),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                com.pyusic.app.ui.components.CoverImage(t, Dimens.MinTouch)
+                Spacer(Modifier.width(Dimens.Space12))
+                androidx.compose.material3.Text(t.title, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    style = androidx.compose.material3.MaterialTheme.pyusicText.rowTitle)
             }
         }
     }

@@ -39,6 +39,13 @@
     <string name="lib_more_actions">Altre azioni per %1$s</string>
     <string name="lib_menu_play">Riproduci</string>
     <string name="lib_menu_download">Scarica tutto</string>
+    <string name="lib_menu_cover">Cambia copertina</string>
+    <string name="lib_sheet_cover_title">Copertina di %1$s</string>
+    <string name="lib_cover_shuffle">Collage casuale</string>
+    <string name="lib_cover_song">Usa un brano</string>
+    <string name="lib_cover_gallery">Scegli dalla galleria</string>
+    <string name="lib_cover_none">Nessuna copertina</string>
+    <string name="lib_cover_failed">Impossibile usare quell\'immagine.</string>
     <string name="lib_menu_rename">Rinomina</string>
     <string name="lib_menu_delete">Elimina</string>
     <string name="lib_menu_remove">Rimuovi</string>

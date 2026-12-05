@@ -39,6 +39,13 @@
     <string name="lib_more_actions">More actions for %1$s</string>
     <string name="lib_menu_play">Play</string>
     <string name="lib_menu_download">Download all</string>
+    <string name="lib_menu_cover">Change cover</string>
+    <string name="lib_sheet_cover_title">Cover of %1$s</string>
+    <string name="lib_cover_shuffle">Random collage</string>
+    <string name="lib_cover_song">Use a song</string>
+    <string name="lib_cover_gallery">Choose from gallery</string>
+    <string name="lib_cover_none">No cover</string>
+    <string name="lib_cover_failed">Could not use that image.</string>
     <string name="lib_menu_rename">Rename</string>
     <string name="lib_menu_delete">Delete</string>
     <string name="lib_menu_remove">Remove</string>

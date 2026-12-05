@@ -147,7 +147,8 @@ def playlists() -> str:
     for i, p in enumerate(_s().playlists):
         local = lp.is_local(p)
         out.append({"index": i, "name": p["name"], "url": p.get("url", ""), "kind": "local" if local else "remote",
-                    "count": len(p.get("tracks", [])) if local else None})
+                    "count": len(p.get("tracks", [])) if local else None,
+                    "cover": lp.cover_of(p) if local else None})
     return _ok(playlists=out)
 
 
@@ -190,6 +191,15 @@ def move_in_playlist(index: int, src: int, dst: int) -> str:
 def local_playlist(index: int) -> str:
     try:
         return _ok(tracks=_tracks(lp.get_tracks(_s(), index)))
+    except ValueError as e:
+        return _err(e)
+
+
+def playlist_cover_set(index: int, kind: str, ref: str = "") -> str:
+    """Cover of a local playlist: kind collage (re-roll) | track (ref = track id) | file (ref = file name) | none."""
+    try:
+        lp.set_cover(_s(), index, kind, ref)
+        return _ok()
     except ValueError as e:
         return _err(e)
 

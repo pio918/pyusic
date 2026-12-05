@@ -29,7 +29,11 @@ def test_local_playlist_lifecycle_through_the_facade():
     assert [t["id"] for t in json.loads(api.local_playlist(i))["tracks"]] == ["v2", "v1"]
     assert json.loads(api.rename_playlist(i, "Renamed"))["ok"]
     pl = json.loads(api.playlists())["playlists"]
-    assert pl == [{"index": 0, "name": "Renamed", "url": "", "kind": "local", "count": 2}]
+    cover = {"kind": "tracks", "file": "", "tracks": [{"id": "v2", "topic": False}]}      # fewer than 4 songs: a single cover
+    assert pl == [{"index": 0, "name": "Renamed", "url": "", "kind": "local", "count": 2, "cover": cover}]
+    assert json.loads(api.playlist_cover_set(i, "file", "x.jpg"))["ok"]
+    assert json.loads(api.playlists())["playlists"][0]["cover"]["file"] == "x.jpg"
+    assert json.loads(api.playlist_cover_set(i, "file", "../x"))["ok"] is False
     assert json.loads(api.remove_from_playlist(i, 0))["ok"]
     assert json.loads(api.remove_playlist(i))["ok"] and json.loads(api.playlists())["playlists"] == []
 
