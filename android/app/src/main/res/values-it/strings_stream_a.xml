@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Navigation (prefix nav_) -->
+    <string name="nav_home">Home</string>
+    <string name="home_title">Home</string>
+    <string name="home_top">I più ascoltati</string>
+    <string name="home_recommended">Da provare</string>
+    <string name="home_artist">Altro come %1$s</string>
+    <string name="home_playlists">Le tue playlist</string>
+    <string name="home_show_rows">Mostra come elenco</string>
+    <string name="home_show_carousel">Mostra come carosello</string>
+    <string name="home_empty">Ascolta un po\' di musica e qui compariranno i brani più ascoltati.</string>
     <string name="nav_downloads">Download</string>
     <string name="nav_settings">Opzioni</string>
     <string name="nav_downloads_badge">Download, %1$d in corso</string>

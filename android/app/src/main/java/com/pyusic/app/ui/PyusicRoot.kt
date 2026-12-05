@@ -77,7 +77,7 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
 
     BackHandler(open) { app.nowPlayingOpen.value = false }
     BackHandler(!open && tab == Tab.Library && detail != null) { app.detail.value = null }
-    BackHandler(!open && tab != Tab.Library) { app.tab.value = Tab.Library }
+    BackHandler(!open && tab != Tab.Home && !(tab == Tab.Library && detail != null)) { app.tab.value = Tab.Home }
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
@@ -93,6 +93,7 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
         ) { pad ->
             Box(Modifier.padding(pad).consumeWindowInsets(pad)) {
                 when (tab) {
+                    Tab.Home -> com.pyusic.app.ui.home.HomeScreen(app, onOpen = { app.detail.value = it; app.tab.value = Tab.Library })
                     Tab.Library -> {
                         val d = detail
                         if (d == null) LibraryScreen(app, onOpen = { app.detail.value = it })
@@ -119,6 +120,7 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
 }
 
 private fun navLabelRes(t: Tab) = when (t) {
+    Tab.Home -> R.string.nav_home
     Tab.Library -> R.string.nav_library
     Tab.Search -> R.string.nav_search
     Tab.Downloads -> R.string.nav_downloads

@@ -2,6 +2,7 @@ package com.pyusic.app.ui.playlist
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -155,7 +156,7 @@ fun PlaylistScreen(
             // ---- header
             val sel = selection
             Row(
-                Modifier.fillMaxWidth().heightIn(min = Dimens.HeaderHeight).padding(horizontal = Dimens.Space4),
+                Modifier.statusBarsPadding().fillMaxWidth().heightIn(min = Dimens.HeaderHeight).padding(horizontal = Dimens.Space4),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (sel != null) {

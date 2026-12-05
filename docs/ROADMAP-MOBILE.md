@@ -71,7 +71,7 @@ JetBrains Mono OFL: `android/THIRD_PARTY.md`). Piccola, indipendente; testo EN+I
 - Dati: campo `cover` nella playlist (`{type: none|track|file|collage, ref, seed}`), retrocompatibile. Il collage si disegna a runtime
   (Compose), senza generare file. Test Python sul formato; la TUI ignora il campo.
 
-### 2.5 Home con caroselli (H) — [U] richiesta, dipende da S, C e Discover
+### 2.5 Home con caroselli (H) — [U] richiesta, dipende da S, C e Discover — **FATTO 2026-12-05**: la Home è una **quinta voce, la prima** della barra (la Libreria resta com'è; in italiano la voce Impostazioni è già "Opzioni" e le 5 voci ci stanno). Caroselli: più ascoltati (dalle statistiche), "Da provare" (Discover), "Altro come <artista più ascoltato>" (ricerca per artista senza i brani già sentiti), playlist; ogni carosello ha il pulsante carosello ⇄ elenco (ricordato). Il tocco su un brano avvia la lista; dal carosello non c'è il menu del brano (c'è nella vista a elenco). Trovato e corretto durante la prova: la testata della schermata Playlist finiva sotto la barra di stato
 
 Caroselli: brani più ascoltati; consigliati in base ai dati raccolti; playlist (con interruttore **carosello ⇄ righe**, le righe sono la
 vista attuale, vale anche per i brani); brani dei tuoi artisti preferiti (scoperta a partire dagli artisti top: `radio`/ricerca per artista,

@@ -13,7 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-enum class Tab { Library, Search, Downloads, Settings }
+enum class Tab { Home, Library, Search, Downloads, Settings }
 
 /**
  * A library detail page. [kind] is "remote" (YouTube playlist, [url] set), "local" (made in the app: open it with
@@ -28,7 +28,7 @@ class AppViewModel : ViewModel(), TrackActions {
     private val repo = AppGraph.repository
     private val player = AppGraph.player
 
-    val tab = MutableStateFlow(Tab.Library)
+    val tab = MutableStateFlow(Tab.Home)
     val detail = MutableStateFlow<Detail?>(null)
     val nowPlayingOpen = MutableStateFlow(false)
 
