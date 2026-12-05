@@ -5,12 +5,17 @@ import android.text.format.Formatter
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pyusic.app.AppGraph
+import android.net.Uri
+import com.pyusic.app.R
+import com.pyusic.app.data.BackupSummary
 import com.pyusic.app.data.DownloadsInfo
 import com.pyusic.app.data.YtdlpStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface UpdateUi {
     data object Idle : UpdateUi
@@ -19,6 +24,8 @@ sealed interface UpdateUi {
     data class Updated(val version: String) : UpdateUi
     data object Failed : UpdateUi
 }
+
+private const val MAX_BACKUP_BYTES = 50 * 1024 * 1024
 
 /** Everything the Settings screen shows besides what lives in AppViewModel (stream mode) and AppGraph (theme). */
 class SettingsViewModel : ViewModel() {
@@ -38,12 +45,101 @@ class SettingsViewModel : ViewModel() {
     /** The "Remove all downloads?" dialog; hosted by [SettingsDialogs] in the root. */
     val confirmRemoveAll: StateFlow<Boolean> = _confirmRemoveAll.asStateFlow()
 
+    // ---- backup ----
+    private val _lastBackup = MutableStateFlow(0.0)
+    val lastBackup: StateFlow<Double> = _lastBackup.asStateFlow()
+    private val _reminder = MutableStateFlow(true)
+    val reminder: StateFlow<Boolean> = _reminder.asStateFlow()
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+    private var exportText: String? = null
+    private val _exported = MutableStateFlow<Uri?>(null)
+    /** Set after a successful export: the "Save it somewhere safe" dialog (with Share) shows while non-null. */
+    val exported: StateFlow<Uri?> = _exported.asStateFlow()
+    private var importText: String? = null
+    private val _pending = MutableStateFlow<BackupSummary?>(null)
+    /** The backup file the user picked, waiting for Merge / Replace / Cancel. */
+    val pendingImport: StateFlow<BackupSummary?> = _pending.asStateFlow()
+    private val _confirmReplace = MutableStateFlow(false)
+    val confirmReplace: StateFlow<Boolean> = _confirmReplace.asStateFlow()
+
+    /** Builds the backup text; [onReady] gets the suggested file name for the system "Save as" picker. */
+    fun prepareExport(notify: (String) -> Unit, onReady: (String) -> Unit) {
+        if (_busy.value) return
+        _busy.value = true
+        viewModelScope.launch {
+            repo.backupExport()
+                .onSuccess { exportText = it.text; onReady(it.name) }
+                .onFailure { notify(AppGraph.string(R.string.bk_failed)) }
+            _busy.value = false
+        }
+    }
+
+    fun onExportUri(uri: Uri?, notify: (String) -> Unit) {
+        val text = exportText ?: return
+        exportText = null
+        if (uri == null) return
+        viewModelScope.launch {
+            val ok = runCatching {
+                withContext(Dispatchers.IO) { AppGraph.appContext.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) } }
+            }.isSuccess
+            if (ok) { _lastBackup.value = runCatching { repo.lastBackup() }.getOrDefault(0.0); _exported.value = uri }
+            else notify(AppGraph.string(R.string.bk_failed))
+        }
+    }
+
+    fun dismissExported() { _exported.value = null }
+
+    fun onImportUri(uri: Uri?, notify: (String) -> Unit) {
+        if (uri == null) return
+        viewModelScope.launch {
+            val text = runCatching {
+                withContext(Dispatchers.IO) {
+                    AppGraph.appContext.contentResolver.openInputStream(uri)!!.use { s ->
+                        val b = s.readNBytes(MAX_BACKUP_BYTES + 1)
+                        require(b.size <= MAX_BACKUP_BYTES)
+                        String(b)
+                    }
+                }
+            }.getOrNull()
+            if (text == null) { notify(AppGraph.string(R.string.bk_unreadable)); return@launch }
+            repo.backupInspect(text)
+                .onSuccess { importText = text; _pending.value = it }
+                .onFailure { notify(AppGraph.string(R.string.bk_invalid)) }
+        }
+    }
+
+    fun cancelImport() { _pending.value = null; _confirmReplace.value = false; importText = null }
+    fun askReplace() { _confirmReplace.value = true }
+    fun dismissReplace() { _confirmReplace.value = false }
+
+    /** Applies the pending backup. [onDone] runs on success (reload of the app state); [notify] gets the outcome text. */
+    fun applyImport(mode: String, notify: (String) -> Unit, onDone: () -> Unit) {
+        val text = importText ?: return
+        _pending.value = null; _confirmReplace.value = false; importText = null
+        viewModelScope.launch {
+            repo.backupImport(text, mode)
+                .onSuccess {
+                    onDone()
+                    notify(AppGraph.string(R.string.bk_imported, it.playlistsAdded, it.favoritesAdded))
+                }
+                .onFailure { notify(AppGraph.string(R.string.bk_invalid)) }
+        }
+    }
+
+    fun setReminder(on: Boolean) {
+        _reminder.value = on
+        viewModelScope.launch { repo.setBackupReminder(on) }
+    }
+
     init { refresh() }
 
     fun refresh() {
         viewModelScope.launch {
             runCatching { repo.ytdlpStatus() }.onSuccess { _ytdlp.value = it }
             _wifiOnly.value = runCatching { repo.downloadsWifiOnly() }.getOrDefault(true)
+            _lastBackup.value = runCatching { repo.lastBackup() }.getOrDefault(0.0)
+            _reminder.value = runCatching { repo.backupReminder() }.getOrDefault(true)
             refreshDownloads()
         }
     }

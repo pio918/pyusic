@@ -65,6 +65,14 @@ class AppViewModel : ViewModel(), TrackActions {
 
     init {
         viewModelScope.launch { streamMode.value = runCatching { repo.streamMode() }.getOrDefault("auto") }
+        // gentle backup reminder: only when the user has data and the last backup is over 30 days old (or never)
+        viewModelScope.launch {
+            val overdue = runCatching {
+                repo.backupReminder() && repo.playlists().isNotEmpty() &&
+                    System.currentTimeMillis() / 1000.0 - repo.lastBackup() > 30 * 86400
+            }.getOrDefault(false)
+            if (overdue) notify(AppGraph.string(R.string.bk_overdue))
+        }
         // the service posts short notices (skipped track...): show them once, then clear
         viewModelScope.launch {
             player.state.map { it.message }.filterNotNull().distinctUntilChanged().collect {
@@ -203,6 +211,17 @@ class AppViewModel : ViewModel(), TrackActions {
                 if (!busy) break
                 delay(2_000)
             }
+        }
+    }
+
+    /** After a backup import: forget cached favorites/overrides, apply the restored theme and stream mode, reload the library. */
+    fun reloadAfterImport() {
+        _fav.value = emptyMap()
+        detail.value = null
+        viewModelScope.launch {
+            runCatching { repo.theme() }.onSuccess { AppGraph.themeId.value = it }
+            runCatching { repo.streamMode() }.onSuccess { streamMode.value = it }
+            AppGraph.libraryReloads.update { it + 1 }
         }
     }
 

@@ -40,6 +40,7 @@ import com.pyusic.app.ui.theme.pyusicText
 import com.pyusic.app.ui.tui.Glyphs
 import com.pyusic.app.ui.tui.TuiButton
 import com.pyusic.app.ui.tui.TuiCheckbox
+import com.pyusic.app.ui.components.PyusicSheet
 import com.pyusic.app.ui.tui.TuiPanel
 import com.pyusic.app.ui.tui.TuiRadioRow
 import com.pyusic.app.ui.tui.rememberTuiIndication
@@ -66,6 +67,15 @@ fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Setting
     val ctx = LocalContext.current
     val colors = MaterialTheme.pyusic
     val language = remember { AppLanguage.current() }
+    val lastBackup by vm.lastBackup.collectAsStateWithLifecycle()
+    val reminder by vm.reminder.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri -> vm.onExportUri(uri, app::notify) }
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri -> vm.onImportUri(uri, app::notify) }
 
     LaunchedEffect(Unit) { vm.refresh() }
 
@@ -134,6 +144,21 @@ fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Setting
                     TuiButton(stringResource(R.string.set_remove_all), vm::askRemoveAll, enabled = info.count > 0)
                 }
             }
+            TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_backup)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                    Text(stringResource(R.string.bk_explain), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                    val overdue = reminder && (lastBackup == 0.0 || System.currentTimeMillis() / 1000.0 - lastBackup > 30 * 86400)
+                    KeyValue(
+                        stringResource(R.string.bk_last),
+                        if (lastBackup > 0) DateUtils.formatDateTime(ctx, (lastBackup * 1000).toLong(), DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL)
+                        else stringResource(R.string.bk_never),
+                    )
+                    if (overdue) Notice(stringResource(R.string.bk_overdue), colors.warning)
+                    TuiButton(stringResource(R.string.bk_export), { vm.prepareExport(app::notify) { name -> exportLauncher.launch(name) } }, Modifier.fillMaxWidth(), loading = busy)
+                    TuiButton(stringResource(R.string.bk_import), { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }, Modifier.fillMaxWidth())
+                    TuiCheckbox(reminder, vm::setReminder, stringResource(R.string.bk_reminder))
+                }
+            }
             TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_about)) {
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
@@ -200,6 +225,51 @@ fun SettingsDialogs(app: AppViewModel, vm: SettingsViewModel = viewModel()) {
     val ask by vm.confirmRemoveAll.collectAsStateWithLifecycle()
     val info by vm.info.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
+    val exported by vm.exported.collectAsStateWithLifecycle()
+    val pending by vm.pendingImport.collectAsStateWithLifecycle()
+    val askReplace by vm.confirmReplace.collectAsStateWithLifecycle()
+    TuiDialog(
+        visible = exported != null,
+        title = stringResource(R.string.bk_saved_title),
+        message = stringResource(R.string.bk_saved_message),
+        confirmLabel = stringResource(R.string.bk_share),
+        cancelLabel = stringResource(R.string.bk_done),
+        onConfirm = {
+            exported?.let { uri ->
+                ctx.startActivity(android.content.Intent.createChooser(
+                    android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/json")
+                        .putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                    ctx.getString(R.string.bk_share),
+                ))
+            }
+            vm.dismissExported()
+        },
+        onDismiss = vm::dismissExported,
+    )
+    PyusicSheet(visible = pending != null && !askReplace, onDismiss = vm::cancelImport, title = stringResource(R.string.bk_import_title)) {
+        pending?.let { sm ->
+            Column(Modifier.padding(Dimens.Space16), verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+                Text(
+                    stringResource(R.string.bk_import_summary, sm.playlists, sm.tracks, sm.favorites,
+                        DateUtils.formatDateTime(ctx, (sm.exportedAt * 1000).toLong(), DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL)),
+                    style = MaterialTheme.pyusicText.body,
+                )
+                Text(stringResource(R.string.bk_merge_hint), style = MaterialTheme.pyusicText.rowSub, color = MaterialTheme.pyusic.dim)
+                TuiButton(stringResource(R.string.bk_merge), { vm.applyImport("merge", app::notify, app::reloadAfterImport) }, Modifier.fillMaxWidth(), primary = true)
+                TuiButton(stringResource(R.string.bk_replace), vm::askReplace, Modifier.fillMaxWidth())
+                TuiButton(stringResource(R.string.set_cancel), vm::cancelImport, Modifier.fillMaxWidth())
+            }
+        }
+    }
+    TuiDialog(
+        visible = askReplace,
+        title = stringResource(R.string.bk_replace_title),
+        message = stringResource(R.string.bk_replace_message),
+        confirmLabel = stringResource(R.string.bk_replace),
+        cancelLabel = stringResource(R.string.set_cancel),
+        onConfirm = { vm.applyImport("replace", app::notify, app::reloadAfterImport) },
+        onDismiss = vm::cancelImport,
+    )
     TuiDialog(
         visible = ask,
         title = stringResource(R.string.set_remove_all_title),

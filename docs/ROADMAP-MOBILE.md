@@ -46,7 +46,7 @@ locale e disattivabile; ripiego 3 = mostrare "n/d". **Da verificare con una prov
 **Schermata Stats**: totali (oggi/settimana/mese/anno/sempre) con barre a blocchi in stile TUI (`▁▂▃▅▇`), top 10 artisti e brani con
 copertine, "artista del mese", serie di giorni, generi (se disponibili). Privacy: tutto locale, nessun invio; "Cancella statistiche".
 
-### 2.2 Backup e importazione dati (B) — [U] richiesta, [C] dettagli
+### 2.2 Backup e importazione dati (B) — [U] richiesta, [C] dettagli — **FATTO 2026-12-05** (core `backup.py`, TUI `pyusic backup`, Android Impostazioni → Backup; provato su telefono: esporta, unisci, sostituisci con copia di sicurezza, file non valido)
 
 - File unico `pyusic-backup-AAAAMMGG.json` con `schema_version`, `device_id`, `exported_at`, playlist (locali e remote), preferiti, "dead",
   cronologia di ricerca, impostazioni (tema, lingua, stream), statistiche (aggregati ed eventi opzionali), non i file scaricati (troppo

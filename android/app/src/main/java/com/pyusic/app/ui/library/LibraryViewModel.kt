@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 data class LibraryUi(
@@ -57,7 +58,10 @@ class LibraryViewModel : ViewModel() {
     /** True while a link or a new name is being saved (the sheet shows a loading button). */
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
-    init { refresh(); loadDiscover(false) }
+    init {
+        refresh(); loadDiscover(false)
+        viewModelScope.launch { AppGraph.libraryReloads.drop(1).collect { refresh(); loadDiscover(false) } }
+    }
 
     fun showSheet(s: LibrarySheet) { _sheet.value = s }
     fun closeSheet() { if (!_busy.value) _sheet.value = LibrarySheet.None }

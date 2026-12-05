@@ -38,3 +38,8 @@ data class DownloadsInfo(val bytes: Long, val count: Int)
 data class DownloadedTrack(val track: Track, val bytes: Long)
 
 data class PlaylistContent(val title: String, val tracks: List<Track>, val stale: Boolean = false)
+
+/** What a backup file holds (shown before importing). */
+data class BackupSummary(val playlists: Int, val localPlaylists: Int, val tracks: Int, val favorites: Int, val exportedAt: Double)
+data class BackupFile(val name: String, val text: String, val summary: BackupSummary)
+data class BackupResult(val playlistsAdded: Int, val favoritesAdded: Int, val safetyCopy: String)

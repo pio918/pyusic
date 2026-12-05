@@ -129,4 +129,27 @@
     <string name="set_about_credits">Built with yt-dlp, Media3, Coil, Chaquopy and JetBrains Mono (OFL).</string>
     <string name="set_about_repo">Source code</string>
     <string name="set_about_repo_url">https://github.com/example/pyusic</string>
+    <string name="set_panel_backup">Backup</string>
+    <string name="bk_explain">Save your playlists, favorites, history and settings to one file, and restore them here or on another device. Downloaded songs are not included.</string>
+    <string name="bk_last">Last backup</string>
+    <string name="bk_never">never</string>
+    <string name="bk_overdue">It has been a while since your last backup.</string>
+    <string name="bk_export">Export backup</string>
+    <string name="bk_import">Import backup</string>
+    <string name="bk_reminder">Remind me every 30 days</string>
+    <string name="bk_saved_title">Backup saved</string>
+    <string name="bk_saved_message">Save it somewhere safe, such as your cloud storage or email. The file is not encrypted: it contains your playlist names and listening history.</string>
+    <string name="bk_share">Share</string>
+    <string name="bk_done">Done</string>
+    <string name="bk_import_title">Import backup</string>
+    <string name="bk_import_summary">%1$d playlists, %2$d songs in local playlists, %3$d favorites. Saved on %4$s.</string>
+    <string name="bk_merge_hint">Merge adds what is missing and keeps what you have. Replace swaps your library for the file (a safety copy is kept).</string>
+    <string name="bk_merge">Merge</string>
+    <string name="bk_replace">Replace</string>
+    <string name="bk_replace_title">Replace your library?</string>
+    <string name="bk_replace_message">Your current playlists and favorites will be replaced by the ones in the file. A safety copy of the current library is kept on this device.</string>
+    <string name="bk_imported">Imported: %1$d playlists and %2$d favorites added.</string>
+    <string name="bk_failed">Could not save the backup.</string>
+    <string name="bk_unreadable">Could not read that file.</string>
+    <string name="bk_invalid">This is not a valid Pyusic backup.</string>
 </resources>

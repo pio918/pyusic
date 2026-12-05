@@ -129,6 +129,28 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
         withContext(io) { api.callAttr("set_setting", "downloads_wifi_only", enabled.toString()) }
     }
 
+    private fun JSONObject.summary() = getJSONObject("summary").let {
+        BackupSummary(it.optInt("playlists"), it.optInt("local_playlists"), it.optInt("tracks"), it.optInt("favorites"), it.optDouble("exported_at", 0.0))
+    }
+
+    override suspend fun backupExport(): Result<BackupFile> = call("backup_export").let {
+        if (it.optBoolean("ok")) Result.success(BackupFile(it.getString("name"), it.getString("text"), it.summary())) else it.failure()
+    }
+
+    override suspend fun backupInspect(text: String): Result<BackupSummary> = call("backup_inspect", text).let {
+        if (it.optBoolean("ok")) Result.success(it.summary()) else it.failure()
+    }
+
+    override suspend fun backupImport(text: String, mode: String): Result<BackupResult> = call("backup_import", text, mode).let {
+        if (it.optBoolean("ok")) Result.success(BackupResult(it.optInt("playlists_added"), it.optInt("favorites_added"), it.optString("safety_copy"))) else it.failure()
+    }
+
+    override suspend fun lastBackup(): Double = withContext(io) { api.callAttr("setting", "last_backup", "0").toString().toDoubleOrNull() ?: 0.0 }
+    override suspend fun backupReminder(): Boolean = withContext(io) {
+        JSONArray("[" + api.callAttr("setting", "backup_reminder", "true").toString() + "]").getBoolean(0)
+    }
+    override suspend fun setBackupReminder(enabled: Boolean) { withContext(io) { api.callAttr("set_setting", "backup_reminder", enabled.toString()) } }
+
     override suspend fun removeDownload(id: String) { withContext(io) { api.callAttr("download_remove", id) } }
     override suspend fun removeAllDownloads() { withContext(io) { api.callAttr("download_remove_all") } }
     override suspend fun favorites(): List<Track> = call("favorites").getJSONArray("tracks").tracks()

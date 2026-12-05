@@ -36,5 +36,8 @@ object AppGraph {
     }
     fun loadStyle() { softStyle.value = appContext.getSharedPreferences("ui", 0).getBoolean("soft", false) }
 
+    /** Bumped after a backup import so screens that cache the library reload it. */
+    val libraryReloads = MutableStateFlow(0)
+
     val openPlayerRequests = MutableStateFlow(0)
 }

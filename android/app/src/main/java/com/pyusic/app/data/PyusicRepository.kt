@@ -41,6 +41,15 @@ interface PyusicRepository {
     /** Setting `downloads_wifi_only` (default true): the download service should wait for Wi-Fi. */
     suspend fun downloadsWifiOnly(): Boolean
     suspend fun setDownloadsWifiOnly(enabled: Boolean)
+    /** Backup of the user's data as JSON text; the caller writes it to the file the user picked. */
+    suspend fun backupExport(): Result<BackupFile>
+    suspend fun backupInspect(text: String): Result<BackupSummary>
+    /** [mode] is "merge" or "replace". */
+    suspend fun backupImport(text: String, mode: String): Result<BackupResult>
+    /** Epoch seconds of the last export, 0 when never. */
+    suspend fun lastBackup(): Double
+    suspend fun backupReminder(): Boolean
+    suspend fun setBackupReminder(enabled: Boolean)
     suspend fun removeDownload(id: String)
     suspend fun removeAllDownloads()
     suspend fun removePlaylist(index: Int)
