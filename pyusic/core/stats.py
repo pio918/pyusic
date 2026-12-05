@@ -8,8 +8,9 @@ An event is a slice of listening time on one track: `{ts, day, hour, id, title, 
 counted}`. A track "counts" as a play (Last.fm style) once the slices of one `play_id` add up to 30 s or half the
 track, whichever is less; the slice that crosses the line carries `counted: true`. Pauses never count as listening.
 
-Genres are not collected: yt-dlp does not give them (checked on real tracks: `genre` empty, `categories` always
-"Music"). The summary says so with `genres: null`.
+Genres: yt-dlp does not give them (checked on real tracks: `genre` empty, `categories` always "Music"), so they
+come from `genres.py` (opt-in, per artist). The summary has `genres: null` when that is off, else minutes per genre
+(`name: null` = unknown).
 
 Pure core, no UI. Days and hours are local time and are stored in the event, so a later time-zone change does not
 move old listening. All errors are ValueError.
@@ -157,7 +158,15 @@ class Stats:
             raise ValueError(f"invalid period: {period!r}")
         return [k for k in sorted(self.agg["days"]) if k >= lo.isoformat()]
 
-    def summary(self, period: str = "week", n: int = 10) -> dict:
+    def artists(self) -> list[str]:
+        """Every artist heard so far, most listened first (what genre lookups should cover)."""
+        tot: dict[str, int] = {}
+        for d in self.agg["days"].values():
+            for a, (ms, _pl) in d["artists"].items():
+                tot[a] = tot.get(a, 0) + ms
+        return [a for a, _ in sorted(tot.items(), key=lambda kv: -kv[1])]
+
+    def summary(self, period: str = "week", n: int = 10, genre_of=None) -> dict:
         today = date.fromtimestamp(self.clock())
         keys = self._days_in(period, today)
         days = [self.agg["days"][k] for k in keys]
@@ -189,8 +198,21 @@ class Stats:
             "total_ms": a["total_ms"], "total_plays": a["total_plays"], "first_ts": a["first_ts"],
             "streak": self._streak(today),
             "best_hour": hours.index(max(hours)) if max(hours) > 0 else None,
-            "genres": None,
+            "genres": self._genres(artists, genre_of, n),
         }
+
+    @staticmethod
+    def _genres(artists: dict, genre_of, n: int):
+        """Minutes per genre (the genre of an artist applies to all their tracks); None when genres are switched off."""
+        if genre_of is None:
+            return None
+        out: dict[str | None, list[int]] = {}
+        for a, (ms, pl) in artists.items():
+            cell = out.setdefault(genre_of(a), [0, 0])
+            cell[0] += ms
+            cell[1] += pl
+        rows = sorted(out.items(), key=lambda kv: (kv[0] is None, -kv[1][0], kv[0] or ""))     # unknown last
+        return [{"name": g, "ms": v[0], "plays": v[1]} for g, v in rows[:n]]
 
     def _streak(self, today: date) -> int:
         """Consecutive days with listening, ending today (or yesterday: the day is not over yet)."""

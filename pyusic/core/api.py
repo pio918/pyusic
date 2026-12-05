@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import backup as bk
 from . import discover as disc
+from . import genres as gn
 from . import localplaylist as lp
 from . import stats as st
 from . import youtube as yt
@@ -24,6 +25,7 @@ from .youtube import ResolveCache, Store, Track, YtError
 
 _store: Store | None = None
 _stats: st.Stats | None = None
+_genres: gn.GenreCache | None = None
 _downloads: Downloads | None = None
 _ytdlp_dir = ""
 _dl_progress = {"done": 0, "failed": 0, "total": 0, "running": False}
@@ -32,7 +34,7 @@ _cache = ResolveCache()
 
 def init(config_dir: str, cache_dir: str) -> str:
     """Prepare the core with the app's own folders. Returns the yt-dlp version."""
-    global _store, _downloads, _ytdlp_dir, _stats
+    global _store, _downloads, _ytdlp_dir, _stats, _genres
     base = Path(config_dir).parent
     _ytdlp_dir = str(base / "ytdlp")
     ytdlp_update.activate(_ytdlp_dir)        # a downloaded yt-dlp, if valid, takes the place of the bundled one
@@ -40,6 +42,7 @@ def init(config_dir: str, cache_dir: str) -> str:
     _store = Store(Path(config_dir), Path(cache_dir))
     _downloads = Downloads(base / "offline")
     _stats = st.Stats(Path(config_dir) / "stats")
+    _genres = gn.GenreCache(Path(config_dir) / "stats")
     return ytdlp_api.version()
 
 
@@ -388,7 +391,8 @@ def stats_record(track_json: str, ms: int, play_id: str, source: str = "") -> st
 
 def stats_summary(period: str = "week", n: int = 10) -> str:
     try:
-        return _ok(**_st().summary(period, int(n)))
+        online = bool(_s().settings.get("genres_online", False)) and _genres is not None
+        return _ok(**_st().summary(period, int(n), _genres.get if online else None), genres_online=online)
     except ValueError as e:
         return _err(e)
 
@@ -399,4 +403,17 @@ def stats_flush() -> None:
 
 def stats_clear() -> str:
     _st().clear()
+    genres_clear()
     return _ok()
+
+
+def genres_resolve(limit: int = 8) -> str:
+    """Looks up the genre of up to [limit] heard artists that are not cached yet (needs the network; no-op when switched off)."""
+    if not _s().settings.get("genres_online", False) or _genres is None:
+        return _ok(resolved=0, not_found=0, pending=0, stopped=False, enabled=False)
+    return _ok(**_genres.resolve(_st().artists(), int(limit)), enabled=True)
+
+
+def genres_clear() -> None:
+    if _genres is not None:
+        _genres.clear()
