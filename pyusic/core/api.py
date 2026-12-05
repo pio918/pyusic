@@ -126,8 +126,8 @@ def resolve(track_id: str, mode: str = "auto") -> str:
         if res is not None:
             _cache.put(track_id, res)
     choice = yt.choose(res, mode) if res is not None else None
-    if choice is None:
-        return _err(YtError("no playable audio stream"))
+    if choice is None:           # say why (private, removed, region...): report_error turns it into a dead mark
+        return _err(YtError(yt.last_failure.pop(track_id, "") or "no playable audio stream"))
     stream, kind = choice
     out = {"url": stream.url, "user_agent": stream.user_agent, "kind": kind}
     if kind == "opus" and res.hls:
@@ -277,19 +277,20 @@ def _probe(path: str) -> bool:
     import sys
     saved_path = list(sys.path)
     saved = {k: v for k, v in sys.modules.items() if k == "yt_dlp" or k.startswith("yt_dlp.")}
-    try:
-        for k in saved:
-            del sys.modules[k]
-        sys.path.insert(0, path)
-        info = ytdlp_api.extract(f"https://www.youtube.com/watch?v={_PROBE_VIDEO}", flat=False)
-        return bool(info and info.get("formats"))
-    except Exception:
-        return False
-    finally:
-        for k in [k for k in sys.modules if k == "yt_dlp" or k.startswith("yt_dlp.")]:
-            del sys.modules[k]
-        sys.modules.update(saved)
-        sys.path[:] = saved_path
+    with ytdlp_api.exclusive():            # no other extraction may run (or import yt_dlp) while the modules are swapped
+        try:
+            for k in saved:
+                del sys.modules[k]
+            sys.path.insert(0, path)
+            info = ytdlp_api.extract_unguarded(f"https://www.youtube.com/watch?v={_PROBE_VIDEO}", flat=False)
+            return bool(info and info.get("formats"))
+        except Exception:
+            return False
+        finally:
+            for k in [k for k in sys.modules if k == "yt_dlp" or k.startswith("yt_dlp.")]:
+                del sys.modules[k]
+            sys.modules.update(saved)
+            sys.path[:] = saved_path
 
 
 def ytdlp_status() -> str:
@@ -378,6 +379,7 @@ def wipe_all() -> str:
     if _genres is not None:
         _genres.clear()
     _s().reset()
+    _cache.clear()
     return _ok(downloads_removed=n)
 
 
@@ -405,6 +407,8 @@ def backup_import(text: str, mode: str = "merge") -> str:
         return _ok(**bk.import_data(_s(), bk.parse(text), mode, stats=_st()))
     except ValueError as e:
         return _err(e)
+    except (AttributeError, TypeError, KeyError):          # a damaged file that got past the checks: report it, do not crash
+        return _err(ValueError("backup is damaged"))
 
 
 # ---- listening statistics ----

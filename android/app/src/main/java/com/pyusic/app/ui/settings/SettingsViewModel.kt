@@ -196,6 +196,9 @@ class SettingsViewModel : ViewModel() {
     fun wipe(onDone: (Boolean) -> Unit) {
         _wipeStep.value = 0
         viewModelScope.launch {
+            // stop the player first and let the service write its last bits (position, a stats slice): those must not land in the emptied library
+            AppGraph.player.stopAndClear()
+            kotlinx.coroutines.delay(1_000)
             val ok = runCatching { repo.wipeAll() }.getOrNull()?.isSuccess == true
             if (ok) refresh()
             onDone(ok)

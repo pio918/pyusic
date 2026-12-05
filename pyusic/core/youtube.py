@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import threading
 import time
 import uuid
 import urllib.request
@@ -161,11 +162,18 @@ def choose(res: Resolution, mode: str) -> tuple[Stream, str] | None:
     return next((c for c in order if c is not None), None)
 
 
+last_failure: dict[str, str] = {}      # track id -> raw error text of its last failed resolve (api.resolve reports it)
+
+
 async def resolve(track: Track) -> Resolution | None:
     if _extractor is not None:
         try:
+            last_failure.pop(track.id, None)
             return pick_streams(await asyncio.to_thread(_extractor, track.url, False, None))
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
+            last_failure[track.id] = str(e)[:300]
+            while len(last_failure) > 64:
+                del last_failure[next(iter(last_failure))]
             return None
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -196,6 +204,9 @@ class ResolveCache:
         self._d[track_id] = res
         while len(self._d) > self.MAX:
             self._d.pop(next(iter(self._d)))
+
+    def clear(self) -> None:
+        self._d.clear()
 
     def drop(self, track_id: str) -> None:
         self._d.pop(track_id, None)
@@ -449,6 +460,7 @@ class Store:
         (self.cache_dir / "lists").mkdir(parents=True, exist_ok=True)
         (self.cache_dir / "thumbs").mkdir(parents=True, exist_ok=True)
         self.file = self.config_dir / "library.json"
+        self._lock = threading.RLock()      # Android calls the core from several threads: one save at a time
         self.playlists: list[dict] = []
         self.favorites: list[Track] = []
         self.dead: dict[str, str] = {}     # track id -> why it failed for good (see player.is_permanent)
@@ -459,18 +471,34 @@ class Store:
                                "viz_mode": "bars", "viz_color": "theme", "viz_gain": 1.0}
         try:
             data = json.loads(self.file.read_text())
-            self.playlists = data.get("playlists", [])
-            self.favorites = [Track(**t) for t in data.get("favorites", [])]
-            dead = data.get("dead")
-            self.dead = {str(k): str(v) for k, v in dead.items()} if isinstance(dead, dict) else {}
-            self.settings.update(data.get("settings", {}))
-            if isinstance(data.get("device_id"), str) and data["device_id"]:
-                self.device_id = data["device_id"]
-            self.modified = float(data.get("modified", 0) or 0)
-            known = {"schema_version", "device_id", "modified", "playlists", "favorites", "dead", "settings"}
-            self.extra = {k: v for k, v in data.items() if k not in known}
-        except (OSError, ValueError, TypeError, AttributeError):
-            pass
+        except OSError:
+            data = None
+        except ValueError:                  # unreadable: keep it aside instead of overwriting it with an empty library
+            data = None
+            try:
+                self.file.replace(self.file.with_name(f"library.corrupt-{int(time.time())}.json"))
+            except OSError:
+                pass
+        if isinstance(data, dict):
+            self._load(data)
+
+    def _load(self, data: dict) -> None:
+        """Each part is read on its own: one odd field (e.g. one a newer app added) must not drop the rest."""
+        def part(fn):
+            try:
+                fn()
+            except (ValueError, TypeError, AttributeError, KeyError):
+                pass
+        known_track = Track.__dataclass_fields__
+        part(lambda: setattr(self, "playlists", [p for p in data.get("playlists", []) if isinstance(p, dict)]))
+        part(lambda: setattr(self, "favorites", [Track(**{k: v for k, v in t.items() if k in known_track})
+                                                 for t in data.get("favorites", []) if isinstance(t, dict) and isinstance(t.get("id"), str)]))
+        part(lambda: setattr(self, "dead", {str(k): str(v) for k, v in data["dead"].items()} if isinstance(data.get("dead"), dict) else {}))
+        part(lambda: self.settings.update(data["settings"]) if isinstance(data.get("settings"), dict) else None)
+        part(lambda: setattr(self, "device_id", data["device_id"]) if isinstance(data.get("device_id"), str) and data["device_id"] else None)
+        part(lambda: setattr(self, "modified", float(data.get("modified", 0) or 0)))
+        known = {"schema_version", "device_id", "modified", "playlists", "favorites", "dead", "settings"}
+        self.extra = {k: v for k, v in data.items() if k not in known}
 
     def reset(self) -> None:
         """Forget everything the user made: playlists, favorites, dead marks, settings, cached lists and thumbnails, safety
@@ -481,6 +509,8 @@ class Store:
         self.file.unlink(missing_ok=True)
         for p in self.config_dir.glob("library.before-import-*.json"):
             p.unlink(missing_ok=True)
+        for name in ("discover.json", "discover.json.tmp"):
+            (self.cache_dir / name).unlink(missing_ok=True)
         for sub in ("lists", "thumbs"):
             for f in (self.cache_dir / sub).glob("*"):
                 if f.is_file():
@@ -491,6 +521,10 @@ class Store:
 
     def toggle_fav(self, track: Track) -> bool:
         """Add or remove; returns True when it is now a favorite."""
+        with self._lock:
+            return self._toggle_fav(track)
+
+    def _toggle_fav(self, track: Track) -> bool:
         if self.is_fav(track.id):
             self.favorites = [t for t in self.favorites if t.id != track.id]
             added = False
@@ -504,11 +538,12 @@ class Store:
 
     def mark_dead(self, track_id: str, reason: str) -> None:
         """Remember a track that failed for good, so it is skipped from now on."""
-        self.dead.pop(track_id, None)          # re-insert last: the newest entry
-        self.dead[track_id] = reason
-        while len(self.dead) > self.DEAD_MAX:
-            del self.dead[next(iter(self.dead))]
-        self.save()
+        with self._lock:
+            self.dead.pop(track_id, None)          # re-insert last: the newest entry
+            self.dead[track_id] = reason
+            while len(self.dead) > self.DEAD_MAX:
+                del self.dead[next(iter(self.dead))]
+            self.save()
 
     def is_dead(self, track_id: str) -> bool:
         return track_id in self.dead
@@ -519,13 +554,14 @@ class Store:
             self.save()
 
     def save(self) -> None:
-        tmp = self.file.with_suffix(".tmp")
-        self.modified = time.time()
-        tmp.write_text(json.dumps({**self.extra, "schema_version": SCHEMA_VERSION, "device_id": self.device_id,
-                                   "modified": self.modified, "playlists": self.playlists,
-                                   "settings": self.settings, "favorites": [asdict(t) for t in self.favorites],
-                                   "dead": self.dead}, indent=2))
-        tmp.replace(self.file)
+        with self._lock:
+            tmp = self.file.with_suffix(f".{uuid.uuid4().hex[:8]}.tmp")
+            self.modified = time.time()
+            tmp.write_text(json.dumps({**self.extra, "schema_version": SCHEMA_VERSION, "device_id": self.device_id,
+                                       "modified": self.modified, "playlists": self.playlists,
+                                       "settings": self.settings, "favorites": [asdict(t) for t in self.favorites],
+                                       "dead": self.dead}, indent=2))
+            tmp.replace(self.file)
 
     def add(self, name: str, url: str) -> int:
         for i, p in enumerate(self.playlists):

@@ -3,6 +3,9 @@
     <!-- Navigation (prefix nav_) -->
     <string name="nav_home">Home</string>
     <string name="home_track_menu">More actions for %1$s</string>
+    <string name="player_notice_failing">Playback keeps failing (%1$s). Stopped.</string>
+    <string name="player_notice_skipped_reason">Skipped “%1$s”: %2$s</string>
+    <string name="player_notice_skipped">Skipped “%1$s”</string>
     <string name="home_title">Home</string>
     <string name="home_top">Most played</string>
     <string name="home_recommended">Try next</string>

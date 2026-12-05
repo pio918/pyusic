@@ -74,6 +74,12 @@ def parse(text: str) -> dict:
         raise ValueError("backup is damaged")
     if not all(isinstance(t, dict) and isinstance(t.get("id"), str) and isinstance(t.get("title"), str) for t in lib.get("favorites", [])):
         raise ValueError("backup is damaged")
+    for p in lib.get("playlists", []):
+        tr = p.get("tracks", [])
+        if not isinstance(tr, list) or not all(isinstance(t, dict) and isinstance(t.get("id"), str) for t in tr) \
+                or not isinstance(p.get("url", ""), str) or not isinstance(p.get("modified", 0), (int, float)) \
+                or isinstance(p.get("modified", 0), bool):
+            raise ValueError("backup is damaged")
     if "stats" in data and not (isinstance(data["stats"], dict) and isinstance(data["stats"].get("events", []), list)):
         raise ValueError("backup is damaged")
     return data

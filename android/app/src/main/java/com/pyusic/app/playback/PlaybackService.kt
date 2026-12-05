@@ -13,6 +13,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -55,7 +56,7 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         setMediaNotificationProvider(PyusicNotificationProvider(this))   // `>_` small icon and Pyusic glyphs on the buttons
         val http = DefaultHttpDataSource.Factory().setUserAgent(USER_AGENT).setAllowCrossProtocolRedirects(true)
-        val resolving = ResolvingDataSource.Factory(http, ResolvingDataSource.Resolver { spec: DataSpec ->
+        val resolving = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, http), ResolvingDataSource.Resolver { spec: DataSpec ->
             if (spec.uri.scheme != SCHEME) return@Resolver spec
             val id = spec.uri.lastPathSegment ?: throw IOException("bad track")
             val want = spec.uri.getQueryParameter("m") ?: "hls"
@@ -63,7 +64,9 @@ class PlaybackService : MediaSessionService() {
             if (!r.optBoolean("ok")) throw IOException(r.optString("error", "unavailable"))
             val kind = r.getString("kind")
             if (kind == "file") android.util.Log.i("PYUSIC", "offline: playing the downloaded copy of $id")
-            if (kind != "file" && (kind == "hls") != (want == "hls")) throw WrongKind(kind)   // "file" = downloaded copy
+            // "file" = downloaded copy: an item typed as HLS must be replaced by a plain one, or ExoPlayer would parse the m4a as a playlist
+            if (kind == "file") { if (want == "hls") throw WrongKind(kind) }
+            else if ((kind == "hls") != (want == "hls")) throw WrongKind(kind)
             spec.withUri(Uri.parse(r.getString("url")))
         })
         player = ExoPlayer.Builder(this)
@@ -249,6 +252,7 @@ class PlaybackService : MediaSessionService() {
             statStart()
             errorsInARow = 0
             val id = player.currentMediaItem?.mediaId ?: return
+            retried.remove(id)               // it plays: a later failure (expired URL...) deserves its own retry
             val m = player.currentMediaItem
             worker.execute {
                 runCatching { api.callAttr("report_played", id) }   // a "dead" track that plays is alive
@@ -278,10 +282,10 @@ class PlaybackService : MediaSessionService() {
                 main.post {
                     errorsInARow++
                     if (!r.optBoolean("dead") && errorsInARow >= 3) {
-                        notice("Playback keeps failing ($reason). Stopped.")
+                        notice(getString(R.string.player_notice_failing, reason))
                         player.stop()
                     } else {
-                        notice("Skipped “${item.mediaMetadata.title}”: $reason")
+                        notice(getString(R.string.player_notice_skipped_reason, item.mediaMetadata.title?.toString().orEmpty(), reason))
                         skip()
                     }
                 }
@@ -294,7 +298,7 @@ class PlaybackService : MediaSessionService() {
         worker.execute {
             val r = resolveJson(item.mediaId, kind)
             main.post {
-                if (!r.optBoolean("ok")) { notice("Skipped “${item.mediaMetadata.title}”"); skip(); return@post }
+                if (!r.optBoolean("ok")) { notice(getString(R.string.player_notice_skipped, item.mediaMetadata.title?.toString().orEmpty())); skip(); return@post }
                 val i = player.currentMediaItemIndex
                 val file = item.buildUpon().setUri(r.getString("url"))
                     .setMimeType(if (kind == "hls") MimeTypes.APPLICATION_M3U8 else null).build()

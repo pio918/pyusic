@@ -109,3 +109,11 @@ La ricerca online funzionava, ma nella playlist dell'utente l'artista più frequ
 ("Artista - Brano | Genere | NCS ..."), e se il titolo dice anche il genere si usa quello senza rete. Priorità: scelta manuale, poi titolo, poi ricerca
 online. Gli aggregati hanno `version` 2: quelli vecchi si ricalcolano dal registro. Limite: la ricerca online resta spenta di default e parte solo su rete
 non a consumo (con dati mobili non parte da sola: si vede "Sconosciuto" finché non si è in Wi-Fi).
+
+### Revisione del codice (2026-12-05) e correzioni
+Trovati e corretti: salvataggi della libreria sovrapposti da più thread (ora c'è un lock, file temporaneo unico, file illeggibile messo da parte invece di
+essere sovrascritto, campi sconosciuti non fanno più perdere preferiti e impostazioni); brani locali che passavano da yt-dlp; "Elimina tutti i dati" che
+non cancellava la cache di Discover e scriveva la coda vecchia dopo la pulizia (ora ferma il player prima); riproduzione dei brani scaricati con la
+modalità HLS (sorgente dati che apre anche file, elemento sostituito con uno senza tipo HLS); motivo dell'errore perso quando un video è rimosso o
+privato (ora i brani morti vengono segnati); ripetizione "una volta" che non si riarmava; convalida dei backup rovinati; prova del nuovo yt-dlp che
+poteva sovrapporsi a un'estrazione in corso; stringhe italiane delle notifiche di salto. Test aggiunti per ciascuno (320 in tutto).

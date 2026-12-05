@@ -19,7 +19,9 @@ from __future__ import annotations
 
 import json
 import os
+import functools
 import re
+import threading
 import time
 from datetime import date, timedelta
 from pathlib import Path
@@ -79,6 +81,14 @@ def _valid_event(e) -> bool:
             and isinstance(e.get("ms"), int) and not isinstance(e.get("ms"), bool) and 0 < e["ms"] <= MAX_SLICE_MS)
 
 
+def _locked(fn):
+    @functools.wraps(fn)
+    def wrapper(self, *a, **kw):
+        with self._lock:
+            return fn(self, *a, **kw)
+    return wrapper
+
+
 class Stats:
     def __init__(self, folder: str | Path, clock=time.time) -> None:
         self.dir = Path(folder)
@@ -86,6 +96,7 @@ class Stats:
         self.events = self.dir / "events.jsonl"
         self.file = self.dir / "stats.json"
         self.clock = clock
+        self._lock = threading.RLock()        # the service thread records while the main thread flushes
         self._cum: dict[str, int] = {}        # play_id -> ms so far (only recent ones)
         self._dirty = 0
         self.agg = _empty()
@@ -117,6 +128,7 @@ class Stats:
                 continue
         self.agg["offset"] = end
 
+    @_locked
     def flush(self) -> None:
         if not self._dirty:
             return
@@ -127,6 +139,7 @@ class Stats:
         self._dirty = 0
 
     # ---- recording ----
+    @_locked
     def record(self, track: dict, ms: int, play_id: str, source: str = "") -> bool:
         """Add [ms] of listening to [track] ({id, title, channel, duration, topic}). Returns whether it was stored."""
         if not isinstance(track, dict) or not isinstance(track.get("id"), str) or not track["id"]:
@@ -178,6 +191,7 @@ class Stats:
         a["tracks"][ev["id"]] = [ev["title"], ev["artist"]]
 
     # ---- backup support ----
+    @_locked
     def export_events(self) -> list[dict]:
         """Every logged event, oldest first (what a backup stores)."""
         self.flush()
@@ -195,6 +209,7 @@ class Stats:
                 out.append(ev)
         return out
 
+    @_locked
     def import_events(self, events: list, mode: str = "merge") -> int:
         """Merge (add unseen events, keyed by ts+id+play_id) or replace the log with [events]; returns how many were added.
         Invalid events are skipped. A replace keeps a copy of the old log (`events.before-import-*.jsonl`, newest 3)."""
@@ -225,6 +240,7 @@ class Stats:
         self.flush()
         return len(fresh)
 
+    @_locked
     def clear(self) -> None:
         self.events.unlink(missing_ok=True)
         self.file.unlink(missing_ok=True)

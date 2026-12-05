@@ -105,7 +105,9 @@ class Session:
         local = self.offline.get(track.id)
         self._hls_for = None
         self._direct_for = None
-        if local and local.exists():
+        if track.is_local_file:                 # a file on this machine: no yt-dlp, no stream choice
+            await self.player.play(track.url, start=at, title=track.media_title)
+        elif local and local.exists():
             await self.player.play(str(local), start=at, title=track.media_title)
         else:
             res = self.resolved.get(track.id)

@@ -119,3 +119,16 @@ def test_youtube_playlist_cover_comes_from_its_cached_songs():
     assert json.loads(api.playlist_cover_set(i, "track", "y3"))["ok"]
     assert json.loads(api.playlists())["playlists"][i]["cover"]["tracks"] == [{"id": "y3", "topic": False}]
     assert json.loads(api.playlist_cover_set(i, "track", "nope"))["ok"] is False
+
+
+def test_resolve_failure_reports_the_real_reason_and_marks_dead(monkeypatch):
+    def boom(url, flat=True, end=None):
+        raise RuntimeError("ERROR: [youtube] gone1: Video unavailable. This video has been removed by the uploader")
+    monkeypatch.setattr(api.yt, "_extractor", boom)
+    r = json.loads(api.resolve("gone1", "hls"))
+    assert r["ok"] is False and "removed" in r["error"]
+    out = json.loads(api.report_error("gone1", r["error"]))
+    assert out["dead"] is True and api._s().is_dead("gone1")
+    monkeypatch.setattr(api.yt, "_extractor", lambda *a: None)                # nothing at all: the generic message, not dead
+    r = json.loads(api.resolve("quiet1", "hls"))
+    assert "no playable" in r["error"] and json.loads(api.report_error("quiet1", r["error"]))["dead"] is False

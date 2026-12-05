@@ -230,3 +230,79 @@ def test_wipe_all(tmp_path, monkeypatch):
     assert again.playlists == [] and again.favorites == []
     api.set_setting("theme", '"mocha"')                   # and the core keeps working afterwards
     assert json.loads(api.playlists())["playlists"] == []
+
+
+# ---- hardening found by the review ----
+
+def test_parse_rejects_damaged_playlists_and_import_never_raises(tmp_path, src):
+    good = bk.export_data(src)
+    for mutate in (lambda d: d["library"]["playlists"].append({"name": "x", "tracks": ["abc"]}),
+                   lambda d: d["library"]["playlists"].append({"name": "x", "url": 5}),
+                   lambda d: d["library"]["playlists"].append({"name": "x", "tracks": [{"title": "no id"}]}),
+                   lambda d: d["library"]["playlists"].append({"name": "x", "modified": "soon"})):
+        d = json.loads(json.dumps(good))
+        mutate(d)
+        with pytest.raises(ValueError):
+            bk.parse(json.dumps(d))
+
+
+def test_store_survives_unknown_fields_and_keeps_a_corrupt_file(tmp_path):
+    s = make(tmp_path, "n")
+    s.favorites = [T("a")]
+    s.settings["theme"] = "nord"
+    s.dead = {"x": "gone"}
+    s.save()
+    raw = json.loads(s.file.read_text())
+    raw["favorites"][0]["added"] = 123                      # a field a newer app wrote
+    raw["something_new"] = {"k": 1}
+    s.file.write_text(json.dumps(raw))
+    again = Store(s.config_dir, s.cache_dir)
+    assert [t.id for t in again.favorites] == ["a"] and again.settings["theme"] == "nord" and again.dead == {"x": "gone"}
+    assert again.extra == {"something_new": {"k": 1}}
+    s.file.write_text("{ torn")
+    broken = Store(s.config_dir, s.cache_dir)
+    assert broken.playlists == [] and list(s.config_dir.glob("library.corrupt-*.json"))      # kept aside, not overwritten
+
+
+def test_store_saves_from_many_threads(tmp_path):
+    import threading
+    s = make(tmp_path, "t")
+    def work(k):
+        for i in range(60):
+            s.toggle_fav(T(f"{k}-{i % 5}"))
+            s.mark_dead(f"d{k}{i}", "gone")
+            s.settings["n"] = i
+            s.save()
+    ts = [threading.Thread(target=work, args=(k,)) for k in range(6)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    data = json.loads(s.file.read_text())                    # never torn
+    assert data["schema_version"] == 1 and not list(s.config_dir.glob("*.tmp"))
+
+
+def test_wipe_removes_the_discover_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(api.ytdlp_api, "version", lambda: "b")
+    api.init(str(tmp_path / "files" / "config"), str(tmp_path / "cache"))
+    f = api._s().cache_dir / "discover.json"
+    f.write_text("{}")
+    api._cache.put("zzz", object())
+    api.wipe_all()
+    assert not f.exists() and api._cache.get("zzz") is None
+
+
+def test_probe_blocks_other_extractions():
+    import threading, time as _t
+    import pyusic.core.ytdlp_api as ya
+    seen = []
+    ya_extract = ya.extract_unguarded
+    ya.extract_unguarded = lambda *a, **k: seen.append("ran") or {}
+    try:
+        with ya.exclusive():
+            th = threading.Thread(target=ya.extract, args=("u",))
+            th.start()
+            _t.sleep(0.2)
+            assert seen == []                                 # held back while the probe owns the modules
+        th.join(2)
+        assert seen == ["ran"]
+    finally:
+        ya.extract_unguarded = ya_extract

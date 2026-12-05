@@ -162,3 +162,13 @@ def test_no_stats_is_harmless(front):
     front._player_event("prop", "time-pos", 1.0)
     front._player_event("prop", "time-pos", 2.0)
     front.stat_flush()
+
+
+def test_local_file_plays_directly_without_yt_dlp(front, monkeypatch):
+    async def boom(track):
+        raise AssertionError("a local file must not go through yt-dlp")
+    monkeypatch.setattr(sess, "resolve", boom)
+    front.stream = "hls"
+    t = yt.Track(id="local:/music/a.mp3", title="a", duration=5)
+    run(front.play_track(t))
+    assert front.player.plays == [("/music/a.mp3", None)] and front._hls_for is None and front._direct_for is None
