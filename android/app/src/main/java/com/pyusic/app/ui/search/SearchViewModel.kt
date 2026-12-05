@@ -1,5 +1,6 @@
 package com.pyusic.app.ui.search
 
+import com.pyusic.app.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pyusic.app.AppGraph
@@ -35,7 +36,7 @@ class SearchViewModel : ViewModel() {
         job = viewModelScope.launch {
             repo.search(q)
                 .onSuccess { _state.value = SearchState.Results(q, it) }
-                .onFailure { _state.value = SearchState.Error(q, it.message ?: "Errore di rete") }
+                .onFailure { _state.value = SearchState.Error(q, it.message ?: AppGraph.string(R.string.common_network_error)) }
         }
     }
 

@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.Pyusic" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Pyusic" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">#101114</item>
         <item name="android:statusBarColor">#101114</item>
         <item name="android:navigationBarColor">#101114</item>

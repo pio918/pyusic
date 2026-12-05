@@ -1,5 +1,6 @@
 package com.pyusic.app.ui.library
 
+import com.pyusic.app.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pyusic.app.AppGraph
@@ -49,14 +50,14 @@ class LibraryViewModel : ViewModel() {
             val video = videoId(u)
             if (video != null && !u.contains("list=")) {
                 _adding.value = false
-                onDone(AddResult.Video(Track(id = video, title = "Video YouTube ($video)")))
+                onDone(AddResult.Video(Track(id = video, title = AppGraph.string(R.string.library_video_title, video))))
                 return@launch
             }
             var title = name.trim()
             val loaded = repo.playlist(u)
             if (loaded.isFailure && title.isEmpty()) {
                 _adding.value = false
-                onDone(AddResult.Failed(loaded.exceptionOrNull()?.message ?: "Playlist non raggiungibile")); return@launch
+                onDone(AddResult.Failed(loaded.exceptionOrNull()?.message ?: AppGraph.string(R.string.library_playlist_unreachable))); return@launch
             }
             if (title.isEmpty()) title = loaded.getOrNull()?.title?.takeIf { it.isNotBlank() } ?: u
             repo.addPlaylist(title, u)

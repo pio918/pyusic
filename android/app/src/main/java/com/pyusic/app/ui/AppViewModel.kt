@@ -1,5 +1,6 @@
 package com.pyusic.app.ui
 
+import com.pyusic.app.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pyusic.app.AppGraph
@@ -53,25 +54,25 @@ class AppViewModel : ViewModel(), TrackActions {
 
     override fun play(tracks: List<Track>, index: Int) = player.playQueue(tracks, index)
 
-    override fun playNext(track: Track) { player.enqueue(track, true); notify("Aggiunto dopo il brano corrente") }
-    override fun enqueue(track: Track) { player.enqueue(track, false); notify("Aggiunto alla coda") }
+    override fun playNext(track: Track) { player.enqueue(track, true); notify(AppGraph.string(R.string.app_added_next)) }
+    override fun enqueue(track: Track) { player.enqueue(track, false); notify(AppGraph.string(R.string.app_added_queue)) }
 
     override fun toggleFav(track: Track) {
         val before = track.isFav(_fav.value)
         _fav.update { it + (track.id to !before) }      // optimistic
         viewModelScope.launch {
             val now = runCatching { repo.toggleFavorite(track.copy(fav = before)) }.getOrNull()
-            if (now == null) { _fav.update { it + (track.id to before) }; notify("Non riesco a salvare il preferito") }
+            if (now == null) { _fav.update { it + (track.id to before) }; notify(AppGraph.string(R.string.app_favorite_failed)) }
             else _fav.update { it + (track.id to now) }
         }
     }
 
     override fun radio(track: Track) {
-        notify("Avvio radio…")
+        notify(AppGraph.string(R.string.app_radio_starting))
         viewModelScope.launch {
             repo.radio(track.id)
-                .onSuccess { if (it.isEmpty()) notify("Nessun brano per la radio") else player.playQueue(it, 0) }
-                .onFailure { notify(it.message ?: "Radio non disponibile") }
+                .onSuccess { if (it.isEmpty()) notify(AppGraph.string(R.string.app_radio_empty)) else player.playQueue(it, 0) }
+                .onFailure { notify(it.message ?: AppGraph.string(R.string.app_radio_unavailable)) }
         }
     }
 

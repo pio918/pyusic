@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 object DebugIntents {
     fun handle(app: android.app.Activity, intent: Intent) {
         if (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        intent.getStringExtra("lang")?.let { AppLanguage.set(it) }
         val q = intent.getStringExtra("search") ?: return
         CoroutineScope(Dispatchers.Main).launch {
             val r = AppGraph.repository.search(q)

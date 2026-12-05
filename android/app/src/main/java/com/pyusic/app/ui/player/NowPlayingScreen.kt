@@ -16,12 +16,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.platform.LocalDensity
+import com.pyusic.app.R
 import com.pyusic.app.playback.PlayerController
 import com.pyusic.app.playback.PlayerState
 import com.pyusic.app.playback.RepeatMode
@@ -70,10 +72,10 @@ fun NowPlayingScreen(
             ),
         ) {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onCollapse, Modifier.size(Dimens.MinTouch)) { Icon(Icons.Filled.KeyboardArrowDown, "Comprimi il player") }
+                IconButton(onClick = onCollapse, Modifier.size(Dimens.MinTouch)) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.player_collapse)) }
                 Spacer(Modifier.weight(1f))
-                if (state.sleepLeftMin > 0) AssistChip(onClick = { showTimer = true }, label = { Text("${state.sleepLeftMin} min") }, leadingIcon = { Icon(Icons.Filled.Bedtime, null, Modifier.size(18.dp)) })
-                IconButton(onClick = { showSettings = true }, Modifier.size(Dimens.MinTouch)) { Icon(Icons.Filled.MoreVert, "Impostazioni di riproduzione") }
+                if (state.sleepLeftMin > 0) AssistChip(onClick = { showTimer = true }, label = { Text(stringResource(R.string.player_minutes, state.sleepLeftMin)) }, leadingIcon = { Icon(Icons.Filled.Bedtime, null, Modifier.size(18.dp)) })
+                IconButton(onClick = { showSettings = true }, Modifier.size(Dimens.MinTouch)) { Icon(Icons.Filled.MoreVert, stringResource(R.string.player_playback_settings)) }
             }
             // cover takes the flexible space: square, up to 360dp, never below 200dp
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -86,12 +88,13 @@ fun NowPlayingScreen(
                     Text(track.title, style = MaterialTheme.pyusicText.nowPlayingTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(track.channel, style = MaterialTheme.pyusicText.nowPlayingArtist, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                val favDesc = if (isFav) stringResource(R.string.player_in_favorites) else stringResource(R.string.player_not_in_favorites)
                 IconButton(
-                    onClick = { actions.toggleFav(track) }, Modifier.size(Dimens.MinTouch).semantics { stateDescription = if (isFav) "nei preferiti" else "non nei preferiti" },
+                    onClick = { actions.toggleFav(track) }, Modifier.size(Dimens.MinTouch).semantics { stateDescription = favDesc },
                 ) {
                     Icon(
                         if (isFav) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                        if (isFav) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
+                        if (isFav) stringResource(R.string.player_remove_favorite) else stringResource(R.string.player_add_favorite),
                         tint = if (isFav) MaterialTheme.pyusic.favorite else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -99,9 +102,12 @@ fun NowPlayingScreen(
             SeekBar(state.positionMs, state.durationMs.takeIf { it > 0 } ?: (track.durationSec * 1000L), player::seekTo)
             Controls(state, player)
             Row(Modifier.fillMaxWidth().padding(bottom = Dimens.Space8), horizontalArrangement = Arrangement.SpaceEvenly) {
-                ActionButton(Icons.Filled.Radio, "Radio") { actions.radio(track) }
-                ActionButton(Icons.Filled.Bedtime, if (state.sleepLeftMin > 0) "Timer ${state.sleepLeftMin} min" else "Timer") { showTimer = true }
-                ActionButton(Icons.Filled.QueueMusic, "Coda") { showQueue = true }
+                ActionButton(Icons.Filled.Radio, stringResource(R.string.player_radio)) { actions.radio(track) }
+                ActionButton(
+                    Icons.Filled.Bedtime,
+                    if (state.sleepLeftMin > 0) stringResource(R.string.player_timer_active, state.sleepLeftMin) else stringResource(R.string.player_timer),
+                ) { showTimer = true }
+                ActionButton(Icons.Filled.QueueMusic, stringResource(R.string.player_queue_button)) { showQueue = true }
             }
         }
         QueuePanel(showQueue, state, player, actions, onDismiss = { showQueue = false })
@@ -124,13 +130,15 @@ private fun SeekBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit) 
     var drag by remember { mutableStateOf<Float?>(null) }
     val shown = drag ?: if (known) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val curMs = if (known) (shown * durationMs).toLong() else positionMs
-    val desc = if (known) "${formatTime(curMs / 1000)} di ${formatTime(durationMs / 1000)}" else "durata sconosciuta"
+    val positionLabel = stringResource(R.string.player_position)
+    val desc = if (known) stringResource(R.string.player_position_of, formatTime(curMs / 1000), formatTime(durationMs / 1000))
+        else stringResource(R.string.player_duration_unknown)
     Column {
         Slider(
             value = shown, onValueChange = { drag = it },
             onValueChangeFinished = { drag?.let { onSeek((it * durationMs).toLong()) }; drag = null },
             enabled = known,
-            modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.SeekTouchHeight).semantics { contentDescription = "Posizione"; stateDescription = desc },
+            modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.SeekTouchHeight).semantics { contentDescription = positionLabel; stateDescription = desc },
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = Dimens.Space4)) {
             Text(formatTime(curMs / 1000), style = MaterialTheme.pyusicText.time, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -142,20 +150,33 @@ private fun SeekBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit) 
 
 @Composable
 private fun Controls(state: PlayerState, player: PlayerController) {
+    val loadingLabel = stringResource(R.string.player_loading)
     Row(Modifier.fillMaxWidth().padding(vertical = Dimens.Space8), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        ToggleIcon(state.shuffle, Icons.Filled.Shuffle, "Casuale", if (state.shuffle) "attivo" else "spento", player::toggleShuffle)
-        IconButton(onClick = player::previous, Modifier.size(Dimens.MinTouch)) { Icon(Icons.Filled.SkipPrevious, "Brano precedente", Modifier.size(32.dp)) }
+        ToggleIcon(
+            state.shuffle, Icons.Filled.Shuffle, stringResource(R.string.player_shuffle),
+            if (state.shuffle) stringResource(R.string.player_on) else stringResource(R.string.player_off), player::toggleShuffle,
+        )
+        IconButton(onClick = player::previous, Modifier.size(Dimens.MinTouch)) { Icon(Icons.Filled.SkipPrevious, stringResource(R.string.player_previous_track), Modifier.size(32.dp)) }
         FilledIconButton(
             onClick = player::toggle, Modifier.size(Dimens.PlayButton), shape = CircleShape,
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
         ) {
-            if (state.loading) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = "Caricamento" }, strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            else Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) "Pausa" else "Riproduci", Modifier.size(40.dp))
+            if (state.loading) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = loadingLabel }, strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            else Icon(
+                if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                if (state.isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play),
+                Modifier.size(40.dp),
+            )
         }
-        IconButton(onClick = player::next, Modifier.size(Dimens.MinTouch)) { Icon(Icons.Filled.SkipNext, "Brano successivo", Modifier.size(32.dp)) }
+        IconButton(onClick = player::next, Modifier.size(Dimens.MinTouch)) { Icon(Icons.Filled.SkipNext, stringResource(R.string.player_next_track), Modifier.size(32.dp)) }
         ToggleIcon(
-            state.repeat != RepeatMode.OFF, if (state.repeat == RepeatMode.ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, "Ripeti",
-            when (state.repeat) { RepeatMode.OFF -> "spento"; RepeatMode.ALL -> "tutti i brani"; RepeatMode.ONE -> "un brano" }, player::cycleRepeat,
+            state.repeat != RepeatMode.OFF, if (state.repeat == RepeatMode.ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat, stringResource(R.string.player_repeat),
+            when (state.repeat) {
+                RepeatMode.OFF -> stringResource(R.string.player_off)
+                RepeatMode.ALL -> stringResource(R.string.player_repeat_all)
+                RepeatMode.ONE -> stringResource(R.string.player_repeat_one)
+            },
+            player::cycleRepeat,
         )
     }
 }

@@ -12,9 +12,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pyusic.app.AppGraph
+import com.pyusic.app.R
 import com.pyusic.app.ui.library.LibraryScreen
 import com.pyusic.app.ui.components.rememberReduceMotion
 import com.pyusic.app.ui.player.MiniPlayer
@@ -62,8 +64,8 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
                 Column {
                     MiniPlayer(state, player, onOpen = { app.nowPlayingOpen.value = true })
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                        NavigationBarItem(tab == Tab.Library, { app.selectTab(Tab.Library) }, { Icon(Icons.Filled.LibraryMusic, null) }, label = { Text("Library") })
-                        NavigationBarItem(tab == Tab.Search, { app.selectTab(Tab.Search) }, { Icon(Icons.Filled.Search, null) }, label = { Text("Search") })
+                        NavigationBarItem(tab == Tab.Library, { app.selectTab(Tab.Library) }, { Icon(Icons.Filled.LibraryMusic, null) }, label = { Text(stringResource(R.string.nav_library)) })
+                        NavigationBarItem(tab == Tab.Search, { app.selectTab(Tab.Search) }, { Icon(Icons.Filled.Search, null) }, label = { Text(stringResource(R.string.nav_search)) })
                     }
                 }
             },

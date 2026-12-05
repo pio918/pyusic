@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mini player -->
+    <string name="player_open_player">Open player</string>
+    <string name="player_next_track">Next track</string>
+    <string name="player_previous_track">Previous track</string>
+    <string name="player_loading">Loading</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_play">Play</string>
+    <string name="player_play_from_here">Play from here</string>
+    <string name="player_unavailable">Unavailable</string>
+
+    <!-- Now playing -->
+    <string name="player_collapse">Collapse player</string>
+    <string name="player_playback_settings">Playback settings</string>
+    <string name="player_minutes">%1$d min</string>
+    <string name="player_timer">Timer</string>
+    <string name="player_timer_active">Timer %1$d min</string>
+    <string name="player_radio">Radio</string>
+    <string name="player_queue_button">Queue</string>
+    <string name="player_remove_favorite">Remove from favorites</string>
+    <string name="player_add_favorite">Add to favorites</string>
+    <string name="player_in_favorites">in favorites</string>
+    <string name="player_not_in_favorites">not in favorites</string>
+    <string name="player_position">Position</string>
+    <string name="player_position_of">%1$s of %2$s</string>
+    <string name="player_duration_unknown">unknown duration</string>
+    <string name="player_shuffle">Shuffle</string>
+    <string name="player_repeat">Repeat</string>
+    <string name="player_on">On</string>
+    <string name="player_off">Off</string>
+    <string name="player_repeat_all">All tracks</string>
+    <string name="player_repeat_one">One track</string>
+
+    <!-- Playback and sleep timer sheets -->
+    <string name="player_playback">Playback</string>
+    <string name="player_stream_quality">STREAM QUALITY</string>
+    <string name="player_stream_auto">Auto</string>
+    <string name="player_stream_auto_desc">HLS (AAC): most compatible</string>
+    <string name="player_stream_opus">Opus</string>
+    <string name="player_stream_opus_desc">Best quality, more data</string>
+    <string name="player_stream_hls">HLS</string>
+    <string name="player_stream_hls_desc">Always AAC, adaptive streaming</string>
+    <string name="player_sleep_timer">Sleep timer</string>
+    <string name="player_sleep_active">Active: %1$d min</string>
+    <string name="player_sleep_active_left">Active: %1$d min left</string>
+    <string name="player_cancel_timer">Cancel timer</string>
+
+    <!-- Queue -->
+    <plurals name="player_queue_count">
+        <item quantity="one">Queue · %1$d track</item>
+        <item quantity="other">Queue · %1$d tracks</item>
+    </plurals>
+    <string name="player_close_queue">Close queue</string>
+    <string name="player_queue_empty">The queue is empty. Add tracks from the ⋮ menu of any track.</string>
+    <string name="player_label_played">PLAYED</string>
+    <string name="player_label_now">NOW PLAYING</string>
+    <string name="player_label_next">UP NEXT</string>
+    <string name="player_track_actions">Actions for %1$s</string>
+    <string name="player_removed_from_queue">Removed from queue</string>
+    <string name="player_undo">Undo</string>
+    <string name="player_skip">Skip</string>
+    <string name="player_move_up">Move up</string>
+    <string name="player_move_down">Move down</string>
+    <string name="player_remove">Remove</string>
+</resources>

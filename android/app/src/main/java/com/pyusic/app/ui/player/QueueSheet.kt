@@ -14,8 +14,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pyusic.app.R
 import com.pyusic.app.data.Track
 import com.pyusic.app.playback.PlayerController
 import com.pyusic.app.playback.PlayerState
@@ -46,7 +49,7 @@ fun QueuePanel(visible: Boolean, state: PlayerState, player: PlayerController, a
         AnimatedVisibility(visible, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f)).clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
-                onClickLabel = "Chiudi la coda", onClick = onDismiss,
+                onClickLabel = stringResource(R.string.player_close_queue), onClick = onDismiss,
             ))
         }
         AnimatedVisibility(
@@ -63,11 +66,14 @@ fun QueuePanel(visible: Boolean, state: PlayerState, player: PlayerController, a
                     Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = Dimens.Space12).size(32.dp, 4.dp)
                         .background(MaterialTheme.colorScheme.outline, CircleShape))
                     Row(Modifier.padding(horizontal = Dimens.ScreenMargin, vertical = Dimens.Space8), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Coda · ${state.queue.size} brani", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Chiudi la coda") }
+                        Text(
+                            pluralStringResource(R.plurals.player_queue_count, state.queue.size, state.queue.size),
+                            style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, stringResource(R.string.player_close_queue)) }
                     }
                     if (state.queue.isEmpty()) {
-                        StatusView(Icons.Filled.QueueMusic, "La coda è vuota. Aggiungi brani dal menu ⋮ di qualsiasi brano.")
+                        StatusView(Icons.Filled.QueueMusic, stringResource(R.string.player_queue_empty))
                     } else {
                         // swipe state is saved per key: bump the generation after a removal so an Undo re-insert starts clean
                         var generation by remember { mutableIntStateOf(0) }
@@ -75,9 +81,9 @@ fun QueuePanel(visible: Boolean, state: PlayerState, player: PlayerController, a
                         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.Space32)) {
                             itemsIndexed(state.queue, key = { i, t -> "${t.id}#$i#$generation" }) { i, t ->
                                 val label = when {
-                                    i == 0 && i < state.index -> "GIÀ RIPRODOTTI"
-                                    i == state.index -> "IN RIPRODUZIONE"
-                                    i == state.index + 1 -> "PROSSIMI"
+                                    i == 0 && i < state.index -> stringResource(R.string.player_label_played)
+                                    i == state.index -> stringResource(R.string.player_label_now)
+                                    i == state.index + 1 -> stringResource(R.string.player_label_next)
                                     else -> null
                                 }
                                 if (label != null) Text(label, style = MaterialTheme.pyusicText.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -98,6 +104,8 @@ private fun QueueRow(t: Track, i: Int, state: PlayerState, player: PlayerControl
     val isCurrent = i == state.index
     var menu by remember { mutableStateOf(false) }
     val playingColor = MaterialTheme.pyusic.playing
+    val removedMsg = stringResource(R.string.player_removed_from_queue)
+    val undoLabel = stringResource(R.string.player_undo)
     val swipe = rememberSwipeToDismissBoxState()
     var removed by remember { mutableStateOf(false) }    // the swipe must remove exactly once
     LaunchedEffect(swipe.currentValue) {
@@ -106,7 +114,7 @@ private fun QueueRow(t: Track, i: Int, state: PlayerState, player: PlayerControl
             player.removeFromQueue(i)
             onRemoved()
             val size = state.queue.size
-            actions.notify("Rimosso dalla coda", "Annulla") {
+            actions.notify(removedMsg, undoLabel) {
                 player.enqueue(t, false)
                 if (i < size - 1) player.moveInQueue(size - 1, i)
             }
@@ -125,7 +133,7 @@ private fun QueueRow(t: Track, i: Int, state: PlayerState, player: PlayerControl
             Modifier.fillMaxWidth().heightIn(min = Dimens.QueueRowHeight)
                 .background(if (isCurrent) MaterialTheme.pyusic.playingContainer else MaterialTheme.colorScheme.surface)
                 .drawBehind { if (isCurrent) drawRect(playingColor, size = Size(3.dp.toPx(), size.height)) }
-                .clickable(onClickLabel = "Riproduci da qui") { player.skipTo(i) }
+                .clickable(onClickLabel = stringResource(R.string.player_play_from_here)) { player.skipTo(i) }
                 .padding(start = Dimens.ScreenMargin),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -137,15 +145,19 @@ private fun QueueRow(t: Track, i: Int, state: PlayerState, player: PlayerControl
                 Text(t.subtitle(), style = MaterialTheme.pyusicText.trackSubtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (isCurrent) Equalizer(state.isPlaying, playingColor)
-            if (t.dead) Icon(Icons.Filled.Cancel, "Non disponibile", Modifier.size(24.dp), tint = MaterialTheme.pyusic.dead)
+            if (t.dead) Icon(Icons.Filled.Cancel, stringResource(R.string.player_unavailable), Modifier.size(24.dp), tint = MaterialTheme.pyusic.dead)
             Box {
-                IconButton(onClick = { menu = true }, Modifier.size(Dimens.MinTouch)) { Icon(Icons.Filled.MoreVert, "Azioni per ${t.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                IconButton(onClick = { menu = true }, Modifier.size(Dimens.MinTouch)) {
+                    Icon(Icons.Filled.MoreVert, stringResource(R.string.player_track_actions, t.title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(text = { Text(if (isCurrent) "Salta" else "Riproduci") }, leadingIcon = { Icon(if (isCurrent) Icons.Filled.SkipNext else Icons.Filled.PlayArrow, null) },
+                    DropdownMenuItem(
+                        text = { Text(if (isCurrent) stringResource(R.string.player_skip) else stringResource(R.string.player_play)) },
+                        leadingIcon = { Icon(if (isCurrent) Icons.Filled.SkipNext else Icons.Filled.PlayArrow, null) },
                         onClick = { menu = false; if (isCurrent) player.next() else player.skipTo(i) })
-                    if (i > 0) DropdownMenuItem(text = { Text("Sposta su") }, leadingIcon = { Icon(Icons.Filled.KeyboardArrowUp, null) }, onClick = { menu = false; player.moveInQueue(i, i - 1) })
-                    if (i < state.queue.lastIndex) DropdownMenuItem(text = { Text("Sposta giù") }, leadingIcon = { Icon(Icons.Filled.KeyboardArrowDown, null) }, onClick = { menu = false; player.moveInQueue(i, i + 1) })
-                    DropdownMenuItem(text = { Text("Rimuovi") }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                    if (i > 0) DropdownMenuItem(text = { Text(stringResource(R.string.player_move_up)) }, leadingIcon = { Icon(Icons.Filled.KeyboardArrowUp, null) }, onClick = { menu = false; player.moveInQueue(i, i - 1) })
+                    if (i < state.queue.lastIndex) DropdownMenuItem(text = { Text(stringResource(R.string.player_move_down)) }, leadingIcon = { Icon(Icons.Filled.KeyboardArrowDown, null) }, onClick = { menu = false; player.moveInQueue(i, i + 1) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.player_remove)) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
                         onClick = { menu = false; player.removeFromQueue(i) })
                 }
             }

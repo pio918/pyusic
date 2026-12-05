@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Riga brano e menu brano (prefisso track_) -->
+    <string name="track_play">Riproduci</string>
+    <string name="track_play_next">Riproduci dopo</string>
+    <string name="track_add_to_queue">Aggiungi alla coda</string>
+    <string name="track_start_radio">Avvia radio</string>
+    <string name="track_add_favorite">Aggiungi ai preferiti</string>
+    <string name="track_remove_favorite">Rimuovi dai preferiti</string>
+    <string name="track_state_current">Brano corrente</string>
+
+    <!-- Barra di navigazione in basso (prefisso nav_) -->
+    <string name="nav_library">Libreria</string>
+    <string name="nav_search">Cerca</string>
+
+    <!-- Testo comune dell'interfaccia (prefisso common_) -->
+    <string name="common_unavailable">Non disponibile</string>
+    <string name="common_playing">In riproduzione</string>
+    <string name="common_more_actions">Altre azioni</string>
+    <string name="common_undo">Annulla</string>
+    <string name="common_unavailable_named">Non disponibile: %1$s</string>
+    <string name="app_added_next">Aggiunto dopo il brano corrente</string>
+    <string name="app_added_queue">Aggiunto alla coda</string>
+    <string name="app_favorite_failed">Impossibile salvare il preferito</string>
+    <string name="app_radio_starting">Avvio della radio…</string>
+    <string name="app_radio_empty">Nessun brano per questa radio</string>
+    <string name="app_radio_unavailable">Radio non disponibile</string>
+    <string name="common_network_error">Errore di rete</string>
+    <string name="common_generic_error">Qualcosa è andato storto</string>
+</resources>

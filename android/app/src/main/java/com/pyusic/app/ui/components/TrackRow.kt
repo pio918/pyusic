@@ -19,9 +19,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pyusic.app.R
 import com.pyusic.app.data.Track
 import com.pyusic.app.ui.TrackActions
 import com.pyusic.app.ui.theme.Dimens
@@ -54,15 +56,15 @@ fun TrackMenu(track: Track, isFav: Boolean, expanded: Boolean, onDismiss: () -> 
         @Composable fun item(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, run: () -> Unit) =
             DropdownMenuItem(text = { Text(text) }, leadingIcon = { Icon(icon, null) }, onClick = { onDismiss(); run() })
         if (!track.dead) {
-            item("Riproduci", Icons.Filled.PlayArrow, onPlay)
-            item("Riproduci dopo", Icons.Filled.SkipNext) { actions.playNext(track) }
-            item("Aggiungi alla coda", Icons.Filled.QueueMusic) { actions.enqueue(track) }
+            item(stringResource(R.string.track_play), Icons.Filled.PlayArrow, onPlay)
+            item(stringResource(R.string.track_play_next), Icons.Filled.SkipNext) { actions.playNext(track) }
+            item(stringResource(R.string.track_add_to_queue), Icons.Filled.QueueMusic) { actions.enqueue(track) }
         }
         if (!track.dead || isFav) item(
-            if (isFav) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
+            stringResource(if (isFav) R.string.track_remove_favorite else R.string.track_add_favorite),
             if (isFav) Icons.Filled.Star else Icons.Outlined.StarBorder,
         ) { actions.toggleFav(track) }
-        if (!track.dead) item("Avvia radio", Icons.Filled.Radio) { actions.radio(track) }
+        if (!track.dead) item(stringResource(R.string.track_start_radio), Icons.Filled.Radio) { actions.radio(track) }
     }
 }
 
@@ -90,6 +92,15 @@ fun TrackRow(
     val titleColor = when { dead -> MaterialTheme.pyusic.dead; isCurrent -> playingColor; else -> MaterialTheme.colorScheme.onSurface }
     val subColor = if (dead) MaterialTheme.pyusic.dead else MaterialTheme.colorScheme.onSurfaceVariant
     val hasMenu = !dead || isFav
+    // Strings used inside non-composable lambdas (semantics, accessibility actions) are resolved here.
+    val unavailableText = stringResource(R.string.common_unavailable)
+    val playingText = stringResource(R.string.common_playing)
+    val currentText = stringResource(R.string.track_state_current)
+    val playNextText = stringResource(R.string.track_play_next)
+    val addToQueueText = stringResource(R.string.track_add_to_queue)
+    val startRadioText = stringResource(R.string.track_start_radio)
+    val favText = stringResource(if (isFav) R.string.track_remove_favorite else R.string.track_add_favorite)
+    val moreActionsText = stringResource(R.string.common_more_actions)
 
     val swipe = rememberSwipeToDismissBoxState()
     LaunchedEffect(swipe.currentValue) {   // shortcuts only: run the action and snap back
@@ -127,14 +138,14 @@ fun TrackRow(
                     onLongClick = { if (hasMenu) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); menu = true } },
                 )
                 .semantics(mergeDescendants = true) {
-                    stateDescription = when { dead -> "non disponibile"; isCurrent && isPlaying -> "in riproduzione"; isCurrent -> "brano corrente"; else -> "" }
+                    stateDescription = when { dead -> unavailableText; isCurrent && isPlaying -> playingText; isCurrent -> currentText; else -> "" }
                     val acts = mutableListOf<CustomAccessibilityAction>()
                     if (!dead) {
-                        acts += CustomAccessibilityAction("Riproduci dopo") { actions.playNext(track); true }
-                        acts += CustomAccessibilityAction("Aggiungi alla coda") { actions.enqueue(track); true }
-                        acts += CustomAccessibilityAction("Avvia radio") { actions.radio(track); true }
+                        acts += CustomAccessibilityAction(playNextText) { actions.playNext(track); true }
+                        acts += CustomAccessibilityAction(addToQueueText) { actions.enqueue(track); true }
+                        acts += CustomAccessibilityAction(startRadioText) { actions.radio(track); true }
                     }
-                    if (!dead || isFav) acts += CustomAccessibilityAction(if (isFav) "Rimuovi dai preferiti" else "Aggiungi ai preferiti") { actions.toggleFav(track); true }
+                    if (!dead || isFav) acts += CustomAccessibilityAction(favText) { actions.toggleFav(track); true }
                     customActions = acts
                 }
                 .padding(start = Dimens.ScreenMargin),
@@ -154,14 +165,14 @@ fun TrackRow(
                 if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.pyusicText.trackSubtitle, color = subColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             when {
-                dead -> Icon(Icons.Filled.Cancel, "Non disponibile", Modifier.padding(horizontal = Dimens.Space4).size(24.dp), tint = MaterialTheme.pyusic.dead)
+                dead -> Icon(Icons.Filled.Cancel, unavailableText, Modifier.padding(horizontal = Dimens.Space4).size(24.dp), tint = MaterialTheme.pyusic.dead)
                 isCurrent -> Box(Modifier.padding(horizontal = Dimens.Space4)) { Equalizer(isPlaying, playingColor) }
             }
             if (showStar && !dead) {
                 IconButton(onClick = { actions.toggleFav(track) }, Modifier.size(Dimens.MinTouch)) {
                     Icon(
                         if (isFav) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                        if (isFav) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
+                        favText,
                         tint = if (isFav) MaterialTheme.pyusic.favorite else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -169,7 +180,7 @@ fun TrackRow(
             if (hasMenu) {
                 Box {
                     IconButton(onClick = { menu = true }, Modifier.size(Dimens.MinTouch)) {
-                        Icon(Icons.Filled.MoreVert, "Altre azioni", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Filled.MoreVert, moreActionsText,tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TrackMenu(track, isFav, menu, { menu = false }, actions, onClick)
                 }

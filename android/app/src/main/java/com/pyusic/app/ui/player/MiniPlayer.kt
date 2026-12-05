@@ -12,9 +12,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pyusic.app.R
 import com.pyusic.app.playback.PlayerController
 import com.pyusic.app.playback.PlayerState
 import com.pyusic.app.ui.components.CoverImage
@@ -29,6 +31,9 @@ fun MiniPlayer(state: PlayerState, player: PlayerController, onOpen: () -> Unit,
     val duration = state.durationMs.takeIf { it > 0 } ?: (track.durationSec * 1000L)
     val progress = if (duration > 0) (state.positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f
     val swipeThreshold = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.toPx() }
+    val openPlayer = stringResource(R.string.player_open_player)
+    val nextTrack = stringResource(R.string.player_next_track)
+    val previousTrack = stringResource(R.string.player_previous_track)
     Surface(
         modifier.padding(horizontal = Dimens.Space8, vertical = Dimens.Space4).fillMaxWidth().height(Dimens.MiniPlayerHeight),
         shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer,
@@ -50,10 +55,10 @@ fun MiniPlayer(state: PlayerState, player: PlayerController, onOpen: () -> Unit,
                             },
                         )
                     }
-                    .clickable(onClickLabel = "Apri il player", onClick = onOpen)
+                    .clickable(onClickLabel = openPlayer, onClick = onOpen)
                     .semantics { customActions = listOf(
-                        CustomAccessibilityAction("Brano successivo") { player.next(); true },
-                        CustomAccessibilityAction("Brano precedente") { player.previous(); true },
+                        CustomAccessibilityAction(nextTrack) { player.next(); true },
+                        CustomAccessibilityAction(previousTrack) { player.previous(); true },
                     ) }
                     .padding(start = Dimens.Space8),
                 verticalAlignment = Alignment.CenterVertically,
@@ -64,9 +69,9 @@ fun MiniPlayer(state: PlayerState, player: PlayerController, onOpen: () -> Unit,
                     Text(track.title, style = MaterialTheme.pyusicText.miniTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(track.channel, style = MaterialTheme.pyusicText.miniSubtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                IconButton(onClick = player::previous, Modifier.size(Dimens.MinTouch)) { Icon(Icons.Filled.SkipPrevious, "Brano precedente") }
+                IconButton(onClick = player::previous, Modifier.size(Dimens.MinTouch)) { Icon(Icons.Filled.SkipPrevious, previousTrack) }
                 PlayPauseButton(state, player::toggle, Modifier.size(Dimens.MinTouch))
-                IconButton(onClick = player::next, Modifier.size(Dimens.MinTouch)) { Icon(Icons.Filled.SkipNext, "Brano successivo") }
+                IconButton(onClick = player::next, Modifier.size(Dimens.MinTouch)) { Icon(Icons.Filled.SkipNext, nextTrack) }
             }
             Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(Dimens.MiniProgressHeight).background(MaterialTheme.colorScheme.surfaceVariant)) {
                 Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
@@ -78,8 +83,9 @@ fun MiniPlayer(state: PlayerState, player: PlayerController, onOpen: () -> Unit,
 /** Play/pause icon button, replaced by a 24dp spinner while loading (same 48dp box). */
 @Composable
 fun PlayPauseButton(state: PlayerState, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val loading = stringResource(R.string.player_loading)
     IconButton(onClick = onToggle, modifier) {
-        if (state.loading) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = "Caricamento" }, strokeWidth = 2.dp)
-        else Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) "Pausa" else "Riproduci")
+        if (state.loading) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = loading }, strokeWidth = 2.dp)
+        else Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play))
     }
 }

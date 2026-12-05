@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Track row and track menu (prefix track_) -->
+    <string name="track_play">Play</string>
+    <string name="track_play_next">Play next</string>
+    <string name="track_add_to_queue">Add to queue</string>
+    <string name="track_start_radio">Start radio</string>
+    <string name="track_add_favorite">Add to favorites</string>
+    <string name="track_remove_favorite">Remove from favorites</string>
+    <string name="track_state_current">Current track</string>
+
+    <!-- Bottom navigation bar (prefix nav_) -->
+    <string name="nav_library">Library</string>
+    <string name="nav_search">Search</string>
+
+    <!-- Common UI text (prefix common_) -->
+    <string name="common_unavailable">Unavailable</string>
+    <string name="common_playing">Playing</string>
+    <string name="common_more_actions">More actions</string>
+    <string name="common_undo">Undo</string>
+    <string name="common_unavailable_named">Unavailable: %1$s</string>
+    <string name="app_added_next">Added after the current track</string>
+    <string name="app_added_queue">Added to the queue</string>
+    <string name="app_favorite_failed">Couldn\'t save the favorite</string>
+    <string name="app_radio_starting">Starting radio…</string>
+    <string name="app_radio_empty">No tracks for this radio</string>
+    <string name="app_radio_unavailable">Radio unavailable</string>
+    <string name="common_network_error">Network error</string>
+    <string name="common_generic_error">Something went wrong</string>
+</resources>

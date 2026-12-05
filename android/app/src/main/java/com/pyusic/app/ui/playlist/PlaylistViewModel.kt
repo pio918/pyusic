@@ -1,5 +1,6 @@
 package com.pyusic.app.ui.playlist
 
+import com.pyusic.app.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pyusic.app.AppGraph
@@ -42,7 +43,7 @@ class PlaylistViewModel(private val url: String?, name: String) : ViewModel() {
                 .onFailure { e ->
                     _ui.update {
                         if (cached.isNotEmpty()) it.copy(stale = true, loading = false, refreshing = false)
-                        else it.copy(loading = false, refreshing = false, error = e.message ?: "Errore di rete")
+                        else it.copy(loading = false, refreshing = false, error = e.message ?: AppGraph.string(R.string.common_network_error))
                     }
                 }
         }

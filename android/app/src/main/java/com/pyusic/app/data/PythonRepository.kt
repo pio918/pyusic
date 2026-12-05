@@ -1,5 +1,7 @@
 package com.pyusic.app.data
 
+import com.pyusic.app.AppGraph
+import com.pyusic.app.R
 import com.chaquo.python.PyObject
 import com.chaquo.python.Python
 import kotlinx.coroutines.CoroutineDispatcher
@@ -17,7 +19,7 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
     }
 
     private fun JSONObject.failure(): Result<Nothing> =
-        Result.failure(Exception(optString("error", "Something went wrong")))
+        Result.failure(Exception(optString("error", AppGraph.string(R.string.common_generic_error))))
 
     private fun JSONArray.tracks(): List<Track> = List(length()) { i ->
         getJSONObject(i).let {
