@@ -166,8 +166,8 @@
     <string name="stats_empty">Ancora niente. Le statistiche si riempiono mentre ascolti.</string>
     <string name="stats_error">Impossibile caricare le statistiche.</string>
     <string name="stats_panel_overview">Tempo di ascolto</string>
-    <string name="stats_overview_line">%1$d ascolti · %2$d giorni con musica</string>
-    <string name="stats_total_line">In totale: %1$s · %2$d ascolti · dal %3$s</string>
+    <string name="stats_overview_line">Ascolti: %1$d · Giorni attivi: %2$d</string>
+    <string name="stats_total_line">In totale: %1$s · Ascolti: %2$d · Dal %3$s</string>
     <string name="stats_streak">%1$d giorni di fila</string>
     <string name="stats_best_hour">Ascolti di più verso le %1$02d:00</string>
     <string name="stats_panel_days">Ultimi 14 giorni</string>

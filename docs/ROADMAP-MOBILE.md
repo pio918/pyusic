@@ -17,7 +17,7 @@ tecniche aggiunte da Claude sono marcate [C]. Il lavoro in corso resta in `PLAN-
 
 Dipendenze: `Statistiche → Home con caroselli`; `Collage copertine → Home`; `Backup` è indipendente e prepara la Fase 4 (sync).
 
-### 2.1 Statistiche di ascolto (S) — [U] richiesta, [C] architettura
+### 2.1 Statistiche di ascolto (S) — [U] richiesta, [C] architettura — **FATTO 2026-12-05 (senza generi)**: core `stats.py` (log `events.jsonl` + aggregati `stats.json` ricostruibili), raccolta nel `PlaybackService`, schermata Statistiche dal pannello "Ascolti" in Libreria. **Prova sui generi: yt-dlp NON li fornisce** (12 brani veri: `genre` vuoto, `categories` sempre "Music", tag rumorosi; `artist`/`album` solo sui canali Topic): la schermata dice che i generi non ci sono. Aperti: generi da servizio esterno (MusicBrainz/Last.fm, serve il tuo ok), raccolta nella TUI, statistiche dentro il backup, "artista del mese"
 
 Obiettivo [U]: artista più ascoltato, canzone più ascoltata, minuti ascoltati (giorno, settimana, mese, anno, da sempre), top 10 artisti
 e brani, generi più ascoltati, schermata con immagini, raccolta continua su JSON.
