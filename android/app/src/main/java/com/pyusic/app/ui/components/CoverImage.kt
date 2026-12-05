@@ -33,6 +33,7 @@ import coil3.request.crossfade
 import com.pyusic.app.data.Track
 import com.pyusic.app.ui.theme.PyusicRect
 import com.pyusic.app.ui.theme.pyusic
+import com.pyusic.app.ui.theme.pyusicShape
 import com.pyusic.app.ui.tui.Glyphs
 
 /** YouTube answers 200 with a grey 120x90 placeholder when maxresdefault does not exist: anything narrower is a miss. */
@@ -49,7 +50,7 @@ private const val MIN_PRIMARY_WIDTH = 400
 fun CoverImage(
     track: Track,
     size: Dp,
-    shape: Shape = PyusicRect,
+    shape: Shape? = null,
     modifier: Modifier = Modifier,
     dimmed: Boolean = false,
 ) = CoverImage(track.coverUrl, track.coverFallbackUrl, track.topic, size, shape, modifier, dimmed)
@@ -60,7 +61,7 @@ fun CoverImage(
     fallbackUrl: String?,
     topic: Boolean,
     size: Dp,
-    shape: Shape = PyusicRect,
+    shape: Shape? = null,
     modifier: Modifier = Modifier,
     dimmed: Boolean = false,
 ) {
@@ -92,6 +93,7 @@ fun CoverImage(
     }
     val z = if (topic || !showFallback) 1f else 4f / 3f
     val colors = MaterialTheme.pyusic
+    val shape = shape ?: pyusicShape((size / 8).coerceIn(4.dp, 14.dp))          // sharp in the pure style, rounded in the soft one
     Box(
         modifier.size(size).clip(shape).background(colors.panelDark).border(1.dp, colors.frame, shape).alpha(if (dimmed) 0.4f else 1f),
         contentAlignment = Alignment.Center,

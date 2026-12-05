@@ -7,10 +7,10 @@ tecniche aggiunte da Claude sono marcate [C]. Il lavoro in corso resta in `PLAN-
 
 | # | Nota dell'utente | Stato / causa verificata | Proposta |
 |---|---|---|---|
-| F1 | **DECISO 2026-12-05: restano entrambi gli stili, scelta in Impostazioni → Stile (puro / morbido, `AppGraph.softStyle`).** Da completare: stile morbido su player, coda e sheet. [U] "Non mi piace la UI, non è molto user friendly: smussarla un po'" | Lo stile TUI è fedele ma rigido: pannelli con bordo su tutto, titoli di pannello, righe fitte, parole come `[x]`/`( )` al posto di controlli familiari, barra di navigazione solo testuale | **Ammorbidire senza perdere l'identità**: angoli leggermente arrotondati (4-8 dp), bordi a bassa intensità (colore `outlineVariant`) o pannelli a riempimento al posto del contorno, più respiro tra le righe (padding verticale +4 dp), meno titoli di pannello ridondanti (es. "Preferiti" dentro il pannello "Preferiti"), toggle e radio come controlli reali (interruttori) ma in colori del tema, barra di navigazione con etichette più grandi e area attiva evidente. Va deciso con un confronto a vista (2 varianti sullo schermo: "TUI puro" e "TUI morbido") prima di toccare il codice: chiedere all'utente quale preferisce |
+| F1 | **DECISO 2026-12-05: restano entrambi gli stili, scelta in Impostazioni → Stile (puro / morbido, `AppGraph.softStyle`).** **Fatto 2026-12-05 anche su mini player (angoli superiori arrotondati), barra in basso (voce attiva a pillola), copertine arrotondate ovunque e Now Playing.** [U] "Non mi piace la UI, non è molto user friendly: smussarla un po'" | Lo stile TUI è fedele ma rigido: pannelli con bordo su tutto, titoli di pannello, righe fitte, parole come `[x]`/`( )` al posto di controlli familiari, barra di navigazione solo testuale | **Ammorbidire senza perdere l'identità**: angoli leggermente arrotondati (4-8 dp), bordi a bassa intensità (colore `outlineVariant`) o pannelli a riempimento al posto del contorno, più respiro tra le righe (padding verticale +4 dp), meno titoli di pannello ridondanti (es. "Preferiti" dentro il pannello "Preferiti"), toggle e radio come controlli reali (interruttori) ma in colori del tema, barra di navigazione con etichette più grandi e area attiva evidente. Va deciso con un confronto a vista (2 varianti sullo schermo: "TUI puro" e "TUI morbido") prima di toccare il codice: chiedere all'utente quale preferisce |
 | F2 | [U] Scorrendo giù il player, "la finestra si rialza per un attimo e poi va giù" | **Causa trovata e corretta**: al rilascio il codice azzerava subito l'offset del trascinamento mentre partiva l'animazione di uscita, quindi il pannello "saltava" su. Ora al rilascio scorre fino in fondo e poi si chiude, oppure torna al posto con una breve animazione (`NowPlayingScreen.kt`). L'effetto visivo va confermato dall'utente (non misurabile con gli screenshot) | confermare con l'utente; se resta incerta, usare un unico contenitore animato (`AnchoredDraggable`) per trascinamento + uscita |
 | F3 | (trovato in verifica) Il titolo del brano in Now Playing era nero su sfondo scuro | **Corretto**: mancava il colore del testo (`onBackground`) | — |
-| F4 | (trovato in verifica) La schermata Cerca ha una testata diversa dalle altre (senza `┌ ┐`) | Da uniformare con `ScreenHeader` | piccolo |
+| F4 | (trovato in verifica) La schermata Cerca ha una testata diversa dalle altre (senza `┌ ┐`) | **Corretto 2026-12-05**: usa `ScreenHeader` | — |
 | F5 | (trovato in verifica) Download: i brani di prova mostrano l'id al posto del titolo | Solo per i download di debug (titolo = id); da verificare con un download vero da una playlist | verificare |
 
 ## 2. Nuove funzioni proposte dall'utente, categorizzate
@@ -90,3 +90,15 @@ resta e la Home è una quinta voce? (la barra a 4 voci è già al limite di larg
 
 Punti da decidere con l'utente: aspetto della UI (F1), URL del repository e testo del disclaimer (A), Home al posto di Library oppure quinta voce (H),
 fonte esterna per i generi sì/no (S), esportare anche gli eventi grezzi nel backup (B).
+
+## 4. Stato al 2026-12-05 (sera)
+
+Fatto: statistiche nel backup (eventi grezzi), raccolta statistiche nella TUI (`pyusic stats`), artista del mese, correzione manuale del genere
+(tocco su un artista; le scelte manuali non vengono mai sostituite né cancellate da "Clear statistics"), copertine delle playlist locali,
+Home con caroselli (quinta voce, la prima), stile morbido completato, testata di Cerca, barra di avanzamento e Annulla nei Download,
+coda con "Svuota" e "Salva come playlist", notifica con i glifi di Pyusic. Corretto un difetto trovato in prova: la testata della Playlist
+finiva sotto la barra di stato.
+
+Ancora aperto: URL GitHub vero per About; Last.fm come terza fonte dei generi; copertine per le playlist YouTube; menu del brano nei caroselli
+della Home; F5 (titoli dei download di debug: solo build di debug); prove non fatte sul telefono (Sostituisci, tasto Condividi, TalkBack, pannello
+di avanzamento dei download perché finiscono troppo presto, TUI con mpv reale); test unitari Kotlin; `/code-review` finale e decisione su merge/push.

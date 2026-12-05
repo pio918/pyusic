@@ -5,6 +5,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
@@ -134,9 +135,10 @@ private fun navLabelRes(t: Tab) = when (t) {
 @Composable
 private fun PyusicNavBar(current: Tab, running: Int, onSelect: (Tab) -> Unit) {
     val colors = MaterialTheme.pyusic
+    val soft = com.pyusic.app.ui.theme.isSoftStyle()
     Row(
         Modifier.fillMaxWidth().background(colors.panelDark).navigationBarsPadding()
-            .drawBehind { drawRect(colors.frame, Offset.Zero, Size(size.width, Dimens.Border.toPx())) },
+            .drawBehind { if (!soft) drawRect(colors.frame, Offset.Zero, Size(size.width, Dimens.Border.toPx())) },
     ) {
         Tab.entries.forEach { t ->
             val active = t == current
@@ -149,12 +151,17 @@ private fun PyusicNavBar(current: Tab, running: Int, onSelect: (Tab) -> Unit) {
                     .semantics { contentDescription = spoken },
                 contentAlignment = Alignment.Center,
             ) {
+                // soft style: the active tab is a rounded pill instead of [brackets]
+                if (soft && active) Box(
+                    Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 8.dp)
+                        .background(colors.accent.copy(alpha = 0.30f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)),
+                )
                 Text(
                     buildAnnotatedString {
-                        append(if (active) "[" else "")
+                        append(if (active && !soft) "[" else "")
                         append(label)
                         if (badge) withStyle(SpanStyle(color = colors.downloading)) { append(Glyphs.SEPARATOR + running) }
-                        append(if (active) "]" else "")
+                        append(if (active && !soft) "]" else "")
                     },
                     style = MaterialTheme.pyusicText.label,
                     color = if (active) colors.accent else colors.dim,

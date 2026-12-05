@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -48,8 +49,10 @@ fun MiniPlayer(state: PlayerState, player: PlayerController, onOpen: () -> Unit,
             append(formatTime(state.positionMs / 1000)).append('/').append(formatTime(duration / 1000))
         }
     }
-    Column(modifier.fillMaxWidth().background(colors.panelDark)) {
-        Box(Modifier.fillMaxWidth().height(Dimens.Border).background(colors.frame))
+    val soft = com.pyusic.app.ui.theme.isSoftStyle()
+    val barShape = if (soft) androidx.compose.foundation.shape.RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp) else androidx.compose.ui.graphics.RectangleShape
+    Column(modifier.fillMaxWidth().clip(barShape).background(colors.panelDark)) {
+        if (!soft) Box(Modifier.fillMaxWidth().height(Dimens.Border).background(colors.frame))
         Box(Modifier.fillMaxWidth().height(Dimens.MiniProgressHeight).background(colors.frame).clearAndSetSemantics { }) {
             Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(colors.accent))
         }
