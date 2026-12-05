@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.pyusic.app.ui.theme.PyusicRect
+import com.pyusic.app.ui.theme.pyusicShape
 import com.pyusic.app.ui.theme.pyusic
 import com.pyusic.app.ui.theme.pyusicText
 
@@ -28,7 +29,7 @@ fun PyusicMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<MenuItem>, 
         expanded = expanded,
         onDismissRequest = onDismiss,
         modifier = modifier,
-        shape = PyusicRect,
+        shape = pyusicShape(12.dp),
         containerColor = colors.panel,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,

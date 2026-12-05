@@ -135,7 +135,17 @@ fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Setting
                 }
             }
             TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_about)) {
-                Text(stringResource(R.string.set_about_text), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                    Text(stringResource(R.string.set_about_version, version), style = MaterialTheme.pyusicText.rowTitle)
+                    Text(stringResource(R.string.set_about_purpose), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                    Text(stringResource(R.string.set_about_disclaimer), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                    Text(stringResource(R.string.set_about_credits), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                    TuiButton(stringResource(R.string.set_about_repo), onClick = {
+                        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(ctx.getString(R.string.set_about_repo_url))))
+                    })
+                }
             }
         }
     }

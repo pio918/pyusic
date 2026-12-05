@@ -43,7 +43,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pyusic.app.R
 import com.pyusic.app.ui.theme.Dimens
+import androidx.compose.ui.draw.clip
 import com.pyusic.app.ui.theme.PyusicRect
+import com.pyusic.app.ui.theme.pyusicShape
 import com.pyusic.app.ui.theme.pyusic
 import com.pyusic.app.ui.theme.pyusicText
 import com.pyusic.app.ui.tui.Glyphs
@@ -90,9 +92,11 @@ fun PyusicSheet(
         ) {
             BoxWithConstraints {
                 val maxH = maxHeight * 0.75f
+                val sheetShape = if (com.pyusic.app.ui.theme.isSoftStyle()) androidx.compose.foundation.shape.RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp) else PyusicRect
                 Column(
                     Modifier.fillMaxWidth().heightIn(max = maxH)
-                        .background(colors.panel, PyusicRect)
+                        .clip(sheetShape)
+                        .background(colors.panel, sheetShape)
                         .drawBehind {
                             val top = Dimens.FocusBorder.toPx()
                             val side = Dimens.Border.toPx()
@@ -159,10 +163,11 @@ fun TuiDialog(
             .clickable(indication = null, interactionSource = null, onClick = { dismiss.value() }),
         contentAlignment = Alignment.Center,
     ) {
+        val dlgShape = pyusicShape(16.dp)
         Column(
             Modifier.width(296.dp)
-                .background(colors.panel, PyusicRect)
-                .border(Dimens.FocusBorder, colors.accent, PyusicRect)
+                .background(colors.panel, dlgShape)
+                .border(Dimens.FocusBorder, colors.accent, dlgShape)
                 .clickable(indication = null, interactionSource = null, onClick = {})
                 .padding(Dimens.Space16),
             verticalArrangement = Arrangement.spacedBy(Dimens.Space12),

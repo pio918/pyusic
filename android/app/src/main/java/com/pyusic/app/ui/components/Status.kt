@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.pyusic.app.R
 import com.pyusic.app.ui.theme.Dimens
 import com.pyusic.app.ui.theme.PyusicRect
+import com.pyusic.app.ui.theme.pyusicShape
 import com.pyusic.app.ui.theme.pyusic
 import com.pyusic.app.ui.theme.pyusicText
 import com.pyusic.app.ui.tui.Glyphs
@@ -111,7 +112,8 @@ enum class BannerKind { Warning, Info }
 fun Banner(text: String, modifier: Modifier = Modifier, kind: BannerKind = BannerKind.Warning, onClick: (() -> Unit)? = null) {
     val colors = MaterialTheme.pyusic
     val tint = if (kind == BannerKind.Warning) colors.warning else colors.info
-    var m = modifier.fillMaxWidth().height(40.dp).background(colors.panel, PyusicRect).border(Dimens.Border, colors.frame, PyusicRect)
+    val bShape = pyusicShape(10.dp)
+    var m = modifier.fillMaxWidth().height(40.dp).background(colors.panel, bShape).border(Dimens.Border, colors.frame, bShape)
     if (onClick != null) m = m.clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null, onClick = onClick)
     Row(
         m.padding(horizontal = Dimens.Space12).semantics { liveRegion = LiveRegionMode.Polite },

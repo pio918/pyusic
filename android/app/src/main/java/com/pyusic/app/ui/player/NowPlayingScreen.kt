@@ -37,6 +37,7 @@ import com.pyusic.app.ui.components.formatTime
 import com.pyusic.app.ui.isFav
 import com.pyusic.app.ui.theme.Dimens
 import com.pyusic.app.ui.theme.PyusicRect
+import com.pyusic.app.ui.theme.pyusicShape
 import com.pyusic.app.ui.theme.pyusic
 import com.pyusic.app.ui.theme.pyusicText
 import com.pyusic.app.ui.tui.Glyphs
@@ -236,10 +237,11 @@ private fun ControlButton(
 ) {
     val colors = MaterialTheme.pyusic
     val tint = when { color != Color.Unspecified -> color; active -> colors.accent; else -> MaterialTheme.colorScheme.onBackground }
+    val btnShape = pyusicShape(10.dp)
     val frame = when { active -> Dimens.FocusBorder to colors.accent; border > 0.dp -> border to borderColor; else -> 0.dp to Color.Transparent }
     Box(
         modifier.size(width, height)
-            .let { if (frame.first > 0.dp) it.border(frame.first, frame.second, PyusicRect) else it }
+            .let { if (frame.first > 0.dp) it.border(frame.first, frame.second, btnShape) else it }
             .clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null, onClick = onClick)
             .semantics { contentDescription = description; if (stateText != null) stateDescription = stateText },
         contentAlignment = Alignment.Center,

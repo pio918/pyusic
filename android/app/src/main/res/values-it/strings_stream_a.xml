@@ -103,7 +103,6 @@
     <string name="set_remove_all_confirm">Rimuovi tutto</string>
     <string name="set_cancel">Annulla</string>
     <string name="set_removed_all">Tutti i download rimossi</string>
-    <string name="set_about_text">Pyusic · JetBrains Mono (OFL)</string>
 
     <!-- Downloads (prefix dls_) -->
     <string name="dls_title">Download</string>
@@ -124,4 +123,10 @@
     <string name="set_panel_style">Stile</string>
     <string name="set_style_pure">Puro (angoli netti)</string>
     <string name="set_style_soft">Morbido (arrotondato, pieno)</string>
+    <string name="set_about_version">Pyusic %1$s</string>
+    <string name="set_about_purpose">Un lettore musicale YouTube personale, nato come progetto per hobby. Non ha scopo di lucro, né pubblicità, né tracciamento.</string>
+    <string name="set_about_disclaimer">Solo per uso personale e di test. Se qualcun altro oltre all\'autore la usa, lo fa a proprio rischio e l\'autore non ne è responsabile.</string>
+    <string name="set_about_credits">Realizzata con yt-dlp, Media3, Coil, Chaquopy e JetBrains Mono (OFL).</string>
+    <string name="set_about_repo">Codice sorgente</string>
+    <string name="set_about_repo_url">https://github.com/example/pyusic</string>
 </resources>
