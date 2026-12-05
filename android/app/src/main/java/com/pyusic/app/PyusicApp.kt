@@ -12,6 +12,7 @@ class PyusicApp : Application() {
         super.onCreate()
         AppGraph.appContext = this
         AppLanguage.ensureDefault()
+        AppGraph.loadStyle()
         if (!Python.isStarted()) Python.start(AndroidPlatform(this))
         // the core keeps its data in the app's private folders (no storage permission needed)
         Python.getInstance().getModule("pyusic.core.api")

@@ -28,5 +28,13 @@ object AppGraph {
     /** Debug gallery request (theme ids to show), set by DebugIntents; null = normal app. */
     val galleryThemes = MutableStateFlow<List<String>?>(null)
 
+    /** Visual style: false = sharp "pure TUI", true = "soft TUI" (rounded, filled panels). Persisted in SharedPreferences. */
+    val softStyle = MutableStateFlow(false)
+    fun setSoftStyle(on: Boolean) {
+        softStyle.value = on
+        appContext.getSharedPreferences("ui", 0).edit().putBoolean("soft", on).apply()
+    }
+    fun loadStyle() { softStyle.value = appContext.getSharedPreferences("ui", 0).getBoolean("soft", false) }
+
     val openPlayerRequests = MutableStateFlow(0)
 }

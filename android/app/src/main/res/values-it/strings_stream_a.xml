@@ -121,4 +121,7 @@
     <string name="dls_retry">Riprova</string>
     <string name="dls_play_all">Riproduci tutto</string>
     <string name="dls_track_size">%1$s</string>
+    <string name="set_panel_style">Stile</string>
+    <string name="set_style_pure">Puro (angoli netti)</string>
+    <string name="set_style_soft">Morbido (arrotondato, pieno)</string>
 </resources>

@@ -121,4 +121,7 @@
     <string name="dls_retry">Retry</string>
     <string name="dls_play_all">Play all</string>
     <string name="dls_track_size">%1$s</string>
+    <string name="set_panel_style">Style</string>
+    <string name="set_style_pure">Pure (sharp corners)</string>
+    <string name="set_style_soft">Soft (rounded, filled)</string>
 </resources>

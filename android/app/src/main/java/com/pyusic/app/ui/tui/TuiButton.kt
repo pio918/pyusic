@@ -20,7 +20,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.pyusic.app.R
 import com.pyusic.app.ui.theme.Dimens
-import com.pyusic.app.ui.theme.PyusicRect
+import com.pyusic.app.ui.theme.pyusicShape
 import com.pyusic.app.ui.theme.pyusic
 import com.pyusic.app.ui.theme.pyusicText
 
@@ -41,14 +41,15 @@ fun TuiButton(
 ) {
     val colors = MaterialTheme.pyusic
     val active = enabled && !loading
+    val shape_ = pyusicShape(10.dp)
     val fg = when {
         !enabled -> colors.frame
         primary -> colors.onAccent
         else -> MaterialTheme.colorScheme.onBackground
     }
     var m = modifier.height(Dimens.ButtonHeight).defaultMinSize(minWidth = Dimens.ButtonMinWidth)
-    m = if (primary && enabled) m.background(colors.accent, PyusicRect)
-    else m.border(Dimens.Border, if (enabled) colors.outline else colors.frame, PyusicRect)
+    m = if (primary && enabled) m.background(colors.accent, shape_)
+    else m.border(Dimens.Border, if (enabled) colors.outline else colors.frame, shape_)
     val loadingText = stringResource(R.string.cd_loading)
     Row(
         m.clickable(enabled = active, role = Role.Button, indication = rememberTuiIndication(), interactionSource = null, onClick = onClick)

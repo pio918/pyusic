@@ -31,7 +31,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.pyusic.app.R
 import com.pyusic.app.ui.theme.Dimens
-import com.pyusic.app.ui.theme.PyusicRect
+import com.pyusic.app.ui.theme.pyusicShape
 import com.pyusic.app.ui.theme.pyusic
 import com.pyusic.app.ui.theme.pyusicText
 
@@ -65,11 +65,12 @@ fun TuiTextField(
         else -> colors.outline
     }
     val style = MaterialTheme.pyusicText.body.copy(color = MaterialTheme.colorScheme.onBackground)
+    val shape_ = pyusicShape(10.dp)
     Column(modifier) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = Dimens.FieldHeight)
-                .background(colors.panelDark, PyusicRect)
-                .border(if (focused) Dimens.FocusBorder else Dimens.Border, border, PyusicRect)
+                .background(colors.panelDark, shape_)
+                .border(if (focused) Dimens.FocusBorder else Dimens.Border, border, shape_)
                 .padding(start = Dimens.Space12),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Dimens.Space8),

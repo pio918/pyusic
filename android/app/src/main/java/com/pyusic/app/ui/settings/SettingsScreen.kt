@@ -78,6 +78,13 @@ fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Setting
                     TuiRadioRow(language == "it", { AppLanguage.set("it") }, stringResource(R.string.set_lang_it))
                 }
             }
+            val soft by AppGraph.softStyle.collectAsState()
+            TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_style)) {
+                Column {
+                    TuiRadioRow(!soft, { AppGraph.setSoftStyle(false) }, stringResource(R.string.set_style_pure))
+                    TuiRadioRow(soft, { AppGraph.setSoftStyle(true) }, stringResource(R.string.set_style_soft))
+                }
+            }
             TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_theme)) {
                 Column {
                     Palettes.all.forEach { p -> ThemeRow(p, p.id == themeId) { AppGraph.setTheme(p.id) } }

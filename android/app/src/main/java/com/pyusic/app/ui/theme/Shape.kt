@@ -2,6 +2,8 @@ package com.pyusic.app.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 
@@ -15,3 +17,13 @@ internal val PyusicShapes = Shapes(
 )
 
 val PyusicRect = RectangleShape
+
+/** Corner shape of controls and panels: sharp in the pure style, rounded in the soft one. */
+@androidx.compose.runtime.Composable
+fun pyusicShape(radius: androidx.compose.ui.unit.Dp = 12.dp): androidx.compose.ui.graphics.Shape {
+    val soft by com.pyusic.app.AppGraph.softStyle.collectAsState()
+    return if (soft) RoundedCornerShape(radius) else RectangleShape
+}
+
+@androidx.compose.runtime.Composable
+fun isSoftStyle(): Boolean { val soft by com.pyusic.app.AppGraph.softStyle.collectAsState(); return soft }

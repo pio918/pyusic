@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -16,7 +17,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pyusic.app.ui.theme.Dimens
-import com.pyusic.app.ui.theme.PyusicRect
+import com.pyusic.app.ui.theme.isSoftStyle
+import com.pyusic.app.ui.theme.pyusicShape
 import com.pyusic.app.ui.theme.pyusic
 import com.pyusic.app.ui.theme.pyusicText
 
@@ -39,10 +41,27 @@ fun TuiPanel(
     val cut = MaterialTheme.colorScheme.background
     val titleStyle = MaterialTheme.pyusicText.panelTitle
     val hasHeader = title != null || subtitle != null
+    if (isSoftStyle()) {
+        // soft: filled rounded card, thin tonal border, title inside (no cut line)
+        val shape = pyusicShape(14.dp)
+        var card = Modifier.background(colors.panel, shape).border(if (focused) Dimens.FocusBorder else Dimens.Border, if (focused) colors.accent else colors.frame.copy(alpha = 0.5f), shape)
+        if (onClick != null) card = card.clip(shape).clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null, onClick = onClick)
+        Box(modifier.then(card)) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                if (hasHeader) Row(Modifier.padding(bottom = 6.dp)) {
+                    if (title != null) Text(title, style = titleStyle, color = if (focused) colors.accent else colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (subtitle != null) Text(subtitle, style = titleStyle, color = colors.dim, maxLines = 1)
+                }
+                content()
+            }
+        }
+        return
+    }
+    val rect = pyusicShape()
     Box(modifier) {
         var body = Modifier
             .padding(top = if (hasHeader) 8.dp else 0.dp)
-            .border(borderWidth, borderColor, PyusicRect)
+            .border(borderWidth, borderColor, rect)
         if (onClick != null) {
             body = body.clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null, onClick = onClick)
         }
