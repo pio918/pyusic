@@ -1389,14 +1389,44 @@ class Pyusic(Session, App):
         self.update_volume()
 
 
+def backup_cli(args: list[str], store: Store | None = None) -> int:
+    """`pyusic backup export FILE` / `pyusic backup import FILE [--replace]` (merge is the default)."""
+    from pyusic.core import backup as bk
+    usage = "usage: pyusic backup export FILE | pyusic backup import FILE [--replace]"
+    if len(args) < 2 or args[0] not in ("export", "import"):
+        print(usage)
+        return 2
+    store = store or Store()
+    path = Path(args[1]).expanduser()
+    try:
+        if args[0] == "export":
+            data = bk.export_data(store)
+            path.write_text(bk.dumps(data), encoding="utf-8")
+            store.settings["last_backup"] = data["exported_at"]
+            store.save()
+            sm = bk.summary(data)
+            print(f"saved {path}: {sm['playlists']} playlists, {sm['favorites']} favorites")
+            return 0
+        data = bk.parse(path.read_text(encoding="utf-8"))
+        r = bk.import_data(store, data, "replace" if "--replace" in args[2:] else "merge")
+    except (OSError, ValueError) as e:
+        print(f"backup failed: {e}")
+        return 1
+    print(f"imported ({r['mode']}): {r['playlists_added']} playlists, {r['favorites_added']} favorites added"
+          + (f"; previous library kept in {r['safety_copy']}" if r["safety_copy"] else ""))
+    return 0
+
+
 def main() -> None:
     resume = "--no-resume" not in sys.argv
     sys.argv[:] = [a for a in sys.argv if a != "--no-resume"]
+    if sys.argv[1:2] == ["backup"]:
+        sys.exit(backup_cli(sys.argv[2:]))
     if sys.argv[1:2] == ["ctl"]:
         sys.exit(ctl_send(sys.argv[2:]))
     url = sys.argv[1] if len(sys.argv) > 1 else None
     if url in ("-h", "--help"):
-        print("usage: pyusic [--no-resume] [playlist-url]\n       pyusic ctl <toggle|next|prev|seek N|volume N|shuffle|repeat|mute>\n\n"
+        print("usage: pyusic [--no-resume] [playlist-url]\n       pyusic ctl <toggle|next|prev|seek N|volume N|shuffle|repeat|mute>\n       pyusic backup <export FILE|import FILE [--replace]>\n\n"
               "A YouTube playlist music player. Press ? inside for keys.\n"
               "--no-resume: start at the top instead of the last track, and forget the saved position.")
         return

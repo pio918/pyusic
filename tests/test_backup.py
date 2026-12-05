@@ -118,3 +118,17 @@ def test_facade(tmp_path, monkeypatch):
     assert json.loads(api.backup_inspect("junk"))["ok"] is False
     assert json.loads(api.backup_import(r["text"], "merge"))["ok"]
     assert json.loads(api.backup_import("junk", "merge"))["error"] == "not a Pyusic backup"
+
+
+def test_tui_cli(tmp_path, src, capsys):
+    from pyusic.tui.app import backup_cli
+    f = tmp_path / "b.json"
+    assert backup_cli(["export", str(f)], src) == 0
+    dst = make(tmp_path, "dst")
+    assert backup_cli(["import", str(f)], dst) == 0
+    assert len(dst.playlists) == 2
+    assert backup_cli(["import", str(tmp_path / "missing.json")], dst) == 1
+    f.write_text("junk")
+    assert backup_cli(["import", str(f), "--replace"], dst) == 1
+    assert backup_cli([], dst) == 2
+    assert "backup failed" in capsys.readouterr().out
