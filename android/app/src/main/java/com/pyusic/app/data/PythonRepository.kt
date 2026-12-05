@@ -129,6 +129,19 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
         withContext(io) { api.callAttr("set_setting", "downloads_wifi_only", enabled.toString()) }
     }
 
+    override suspend fun statsSummary(period: String): Result<StatsSummary> = call("stats_summary", period, 10).let { j ->
+        if (!j.optBoolean("ok")) return@let j.failure()
+        val arts = j.getJSONArray("top_artists").let { a -> List(a.length()) { a.getJSONObject(it).let { o -> StatArtist(o.getString("name"), o.optLong("ms"), o.optInt("plays")) } } }
+        val trs = j.getJSONArray("top_tracks").let { a -> List(a.length()) { a.getJSONObject(it).let { o ->
+            StatTrack(Track(id = o.getString("id"), title = o.optString("title"), channel = o.optString("artist")), o.optLong("ms"), o.optInt("plays")) } } }
+        val ser = j.getJSONArray("series").let { a -> List(a.length()) { a.getJSONObject(it).optLong("ms") } }
+        Result.success(StatsSummary(period, j.optLong("ms"), j.optInt("plays"), j.optInt("days_active"), arts, trs, ser,
+            j.optLong("total_ms"), j.optInt("total_plays"), j.optDouble("first_ts", 0.0), j.optInt("streak"),
+            if (j.isNull("best_hour")) null else j.optInt("best_hour")))
+    }
+
+    override suspend fun statsClear() { call("stats_clear") }
+
     private fun JSONObject.summary() = getJSONObject("summary").let {
         BackupSummary(it.optInt("playlists"), it.optInt("local_playlists"), it.optInt("tracks"), it.optInt("favorites"), it.optDouble("exported_at", 0.0))
     }

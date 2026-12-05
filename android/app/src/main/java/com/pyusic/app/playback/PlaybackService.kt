@@ -91,6 +91,7 @@ class PlaybackService : MediaSessionService() {
      * bound (same process), so the paused session and its notification would stay around.
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
+        statFlush(sync = true)
         saveResume(sync = true)
         player.pause()
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -99,6 +100,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        statFlush(sync = true)
         saveResume()
         main.removeCallbacks(sleepTick)
         session?.run { player.release(); release() }
@@ -188,6 +190,39 @@ class PlaybackService : MediaSessionService() {
         else worker.execute { runCatching { api.callAttr("set_setting", "resume", json) } }
     }
 
+    // ---- listening statistics: slices of real listening time, sent to the core (stats_record) ----
+    private var statItem: MediaItem? = null
+    private var statPlayId = ""
+    private var statSince = 0L                       // elapsedRealtime when the current slice started, 0 = not listening
+    private val statTick = object : Runnable {
+        override fun run() { statFlush(restart = true); main.postDelayed(this, 60_000) }
+    }
+
+    /** Sends the listening time since the slice started. [restart] keeps counting (periodic tick); [sync] for the last call before the process ends. */
+    private fun statFlush(restart: Boolean = false, sync: Boolean = false) {
+        val item = statItem
+        val since = statSince
+        statSince = if (restart && since != 0L) android.os.SystemClock.elapsedRealtime() else 0L
+        if (item == null || since == 0L) return
+        val ms = android.os.SystemClock.elapsedRealtime() - since
+        if (ms < 500) return
+        val x = item.mediaMetadata.extras
+        val json = JSONObject().put("id", item.mediaId).put("title", item.mediaMetadata.title?.toString().orEmpty())
+            .put("channel", x?.getString("channel").orEmpty()).put("duration", x?.getInt("duration") ?: 0)
+            .put("topic", x?.getBoolean("topic") ?: false).toString()
+        val pid = statPlayId
+        val job = { runCatching { api.callAttr("stats_record", json, ms.toInt(), pid); if (!restart) api.callAttr("stats_flush") } }
+        if (sync) job() else worker.execute { job() }
+    }
+
+    private fun statStart() {
+        statItem = player.currentMediaItem
+        if (statPlayId.isEmpty()) statPlayId = java.util.UUID.randomUUID().toString()
+        statSince = android.os.SystemClock.elapsedRealtime()
+        main.removeCallbacks(statTick)
+        main.postDelayed(statTick, 60_000)
+    }
+
     private fun skip() {
         if (player.hasNextMediaItem()) { player.seekToNextMediaItem(); player.prepare(); player.play() } else player.stop()
     }
@@ -200,10 +235,18 @@ class PlaybackService : MediaSessionService() {
     }
 
     private val listener = object : Player.Listener {
-        override fun onMediaItemTransition(item: MediaItem?, reason: Int) { prefetchNext(); saveResume() }
+        override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+            val wasListening = statSince != 0L
+            statFlush()                                         // closes the slice of the track that just ended
+            statItem = item
+            statPlayId = java.util.UUID.randomUUID().toString()
+            if (wasListening && player.isPlaying) statStart()
+            prefetchNext(); saveResume()
+        }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (!isPlaying) { saveResume(); return }
+            if (!isPlaying) { main.removeCallbacks(statTick); statFlush(); saveResume(); return }
+            statStart()
             errorsInARow = 0
             val id = player.currentMediaItem?.mediaId ?: return
             val m = player.currentMediaItem

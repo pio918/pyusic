@@ -96,6 +96,7 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
                     Tab.Library -> {
                         val d = detail
                         if (d == null) LibraryScreen(app, onOpen = { app.detail.value = it })
+                        else if (d.kind == "stats") com.pyusic.app.ui.stats.StatsScreen(app, onBack = { app.detail.value = null })
                         else PlaylistScreen(d, app, onBack = { app.detail.value = null }, localIndex = d.index.takeIf { d.kind == "local" })
                     }
                     Tab.Search -> SearchScreen(app)

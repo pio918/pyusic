@@ -75,6 +75,20 @@ fun LibraryScreen(app: AppViewModel, onOpen: (Detail) -> Unit, modifier: Modifie
                 }
             }
         }
+        item(key = "stats") {
+            TuiPanel(Modifier.padding(horizontal = Dimens.ScreenMargin).padding(bottom = Dimens.PanelGap), title = stringResource(R.string.lib_panel_stats)) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = Dimens.PlaylistRowHeight)
+                        .clickable(onClickLabel = stringResource(R.string.lib_open_stats), role = Role.Button, indication = rememberTuiIndication(), interactionSource = null) {
+                            onOpen(Detail("stats", null, kind = "stats"))
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.lib_stats_hint), style = MaterialTheme.pyusicText.rowTitle, modifier = Modifier.weight(1f))
+                    Text(" " + Glyphs.OPEN, style = MaterialTheme.pyusicText.rowTitle, color = colors.dim, modifier = Modifier.clearAndSetSemantics { })
+                }
+            }
+        }
         item(key = "playlists") {
             TuiPanel(
                 Modifier.padding(horizontal = Dimens.ScreenMargin).padding(bottom = Dimens.PanelGap),

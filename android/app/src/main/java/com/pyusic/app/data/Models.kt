@@ -43,3 +43,13 @@ data class PlaylistContent(val title: String, val tracks: List<Track>, val stale
 data class BackupSummary(val playlists: Int, val localPlaylists: Int, val tracks: Int, val favorites: Int, val exportedAt: Double)
 data class BackupFile(val name: String, val text: String, val summary: BackupSummary)
 data class BackupResult(val playlistsAdded: Int, val favoritesAdded: Int, val safetyCopy: String)
+
+data class StatArtist(val name: String, val ms: Long, val plays: Int)
+data class StatTrack(val track: Track, val ms: Long, val plays: Int)
+/** Listening statistics for one period ("today", "week", "month", "year", "all"); the totals are all-time. */
+data class StatsSummary(
+    val period: String, val ms: Long, val plays: Int, val daysActive: Int,
+    val topArtists: List<StatArtist>, val topTracks: List<StatTrack>,
+    /** Listening ms of the last 14 days, oldest first. */
+    val series: List<Long>, val totalMs: Long, val totalPlays: Int, val firstTs: Double, val streak: Int, val bestHour: Int?,
+)
