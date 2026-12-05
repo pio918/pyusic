@@ -108,6 +108,7 @@ fun StatsScreen(app: AppViewModel, onBack: () -> Unit, modifier: Modifier = Modi
                                     style = MaterialTheme.pyusicText.rowSub, color = colors.dim,
                                 )
                                 if (s.streak > 1) Text(stringResource(R.string.stats_streak, s.streak), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                                s.artistMonth?.let { Text(stringResource(R.string.stats_artist_month, it.name, duration(it.ms)), style = MaterialTheme.pyusicText.rowSub, color = colors.dim) }
                                 s.bestHour?.let { Text(stringResource(R.string.stats_best_hour, it), style = MaterialTheme.pyusicText.rowSub, color = colors.dim) }
                             }
                         }

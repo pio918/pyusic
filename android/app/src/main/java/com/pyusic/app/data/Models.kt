@@ -56,4 +56,6 @@ data class StatsSummary(
     val series: List<Long>, val totalMs: Long, val totalPlays: Int, val firstTs: Double, val streak: Int, val bestHour: Int?,
     /** Minutes per genre (name null = unknown); null when "look up genres online" is off. */
     val genres: List<StatGenre>?, val genresOnline: Boolean,
+    /** Most listened artist of the current calendar month, or null. */
+    val artistMonth: StatArtist? = null,
 )

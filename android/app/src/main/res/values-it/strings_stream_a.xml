@@ -169,6 +169,7 @@
     <string name="stats_overview_line">Ascolti: %1$d · Giorni attivi: %2$d</string>
     <string name="stats_total_line">In totale: %1$s · Ascolti: %2$d · Dal %3$s</string>
     <string name="stats_streak">%1$d giorni di fila</string>
+    <string name="stats_artist_month">Artista del mese: %1$s (%2$s)</string>
     <string name="stats_best_hour">Ascolti di più verso le %1$02d:00</string>
     <string name="stats_panel_days">Ultimi 14 giorni</string>
     <string name="stats_days_cd">Ascolti in %1$d degli ultimi 14 giorni</string>

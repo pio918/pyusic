@@ -161,3 +161,15 @@ def test_facade(tmp_path, monkeypatch):
     api.stats_flush()
     assert (tmp_path / "files" / "config" / "stats" / "stats.json").exists()
     assert json.loads(api.stats_clear())["ok"] and json.loads(api.stats_summary("all"))["plays"] == 0
+
+
+def test_artist_of_the_month(tmp_path, clock):
+    st = Stats(tmp_path / "s", clock)
+    assert st.summary("all")["artist_month"] is None
+    clock.t = ts(2026, 11, 30)
+    st.record(T("o", "Old"), 500_000, "p0")                     # last month: ignored
+    clock.t = ts(2026, 12, 2)
+    st.record(T("a", "Ann"), 60_000, "p1")
+    st.record(T("b", "Bob"), 90_000, "p2")
+    clock.t = ts(2026, 12, 9)
+    assert st.summary("today")["artist_month"] == {"name": "Bob", "ms": 90_000}

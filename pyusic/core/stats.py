@@ -260,7 +260,19 @@ class Stats:
             "streak": self._streak(today),
             "best_hour": hours.index(max(hours)) if max(hours) > 0 else None,
             "genres": self._genres(artists, genre_of, n),
+            "artist_month": self._artist_month(today),
         }
+
+    def _artist_month(self, today: date):
+        """The most listened artist of the current calendar month, or None."""
+        tot: dict[str, int] = {}
+        for k in self._days_in("month", today):
+            for a, (ms, _pl) in self.agg["days"][k]["artists"].items():
+                tot[a] = tot.get(a, 0) + ms
+        if not tot:
+            return None
+        name = min(tot, key=lambda a: (-tot[a], a))
+        return {"name": name, "ms": tot[name]}
 
     @staticmethod
     def _genres(artists: dict, genre_of, n: int):

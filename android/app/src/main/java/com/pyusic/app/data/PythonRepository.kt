@@ -140,7 +140,8 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
             if (j.isNull("best_hour")) null else j.optInt("best_hour"),
             if (j.isNull("genres")) null else j.getJSONArray("genres").let { a -> List(a.length()) { a.getJSONObject(it).let { o ->
                 StatGenre(if (o.isNull("name")) null else o.getString("name"), o.optLong("ms"), o.optInt("plays")) } } },
-            j.optBoolean("genres_online")))
+            j.optBoolean("genres_online"),
+            if (j.isNull("artist_month")) null else j.getJSONObject("artist_month").let { StatArtist(it.getString("name"), it.optLong("ms"), 0) }))
     }
 
     override suspend fun statsClear() { call("stats_clear") }
