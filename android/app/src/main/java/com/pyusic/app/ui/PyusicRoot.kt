@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -33,6 +34,13 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
     val streamMode by app.streamMode.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val reduce = rememberReduceMotion()
+
+    var seenOpenRequest by rememberSaveable { mutableIntStateOf(0) }   // survives rotation: no spurious re-open
+    LaunchedEffect(Unit) {
+        AppGraph.openPlayerRequests.collect { n ->
+            if (n != seenOpenRequest) { seenOpenRequest = n; app.nowPlayingOpen.value = true }
+        }
+    }
 
     LaunchedEffect(Unit) {
         app.messages.collect { m ->

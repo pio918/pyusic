@@ -137,7 +137,7 @@ class MediaControllerPlayer(context: Context) : PlayerController {
     private fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
         .setMediaId(id)
         .setMediaMetadata(
-            MediaMetadata.Builder().setTitle(title).setArtist(channel).setArtworkUri(Uri.parse(coverUrl))
+            MediaMetadata.Builder().setTitle(title).setArtist(channel).setArtworkUri(Uri.parse(coverFallbackUrl))
                 .setExtras(Bundle().apply {
                     putString("channel", channel); putInt("duration", durationSec)
                     putBoolean("topic", topic); putBoolean("fav", fav); putBoolean("dead", dead)

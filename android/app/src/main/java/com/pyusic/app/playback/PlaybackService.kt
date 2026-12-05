@@ -1,5 +1,7 @@
 package com.pyusic.app.playback
 
+import android.app.PendingIntent
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -20,6 +22,7 @@ import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.chaquo.python.Python
+import com.pyusic.app.MainActivity
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import org.json.JSONArray
@@ -66,10 +69,30 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(listener)
-        session = MediaSession.Builder(this, player).setCallback(callback).build()
+        val open = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_OPEN_PLAYER, true)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        session = MediaSession.Builder(this, player).setCallback(callback).setSessionActivity(open).build()
     }
 
     override fun onGetSession(info: MediaSession.ControllerInfo): MediaSession? = session
+
+    /**
+     * Swiping the app away from the recents list ends playback (like Spotify): remember the spot, pause, drop the
+     * notification and end the process. A plain stopSelf() is not enough: the UI's MediaController keeps the service
+     * bound (same process), so the paused session and its notification would stay around.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        saveResume(sync = true)
+        player.pause()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
 
     override fun onDestroy() {
         saveResume()
@@ -145,7 +168,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     // ---- resume: remember the queue and position so the app comes back where it was ----
-    private fun saveResume() {
+    private fun saveResume(sync: Boolean = false) {
         val n = player.mediaItemCount
         if (n == 0) return
         val tracks = JSONArray()
@@ -157,7 +180,8 @@ class PlaybackService : MediaSessionService() {
         }
         val json = JSONObject().put("tracks", tracks).put("index", player.currentMediaItemIndex)
             .put("pos", player.currentPosition).toString()
-        worker.execute { runCatching { api.callAttr("set_setting", "resume", json) } }
+        if (sync) runCatching { api.callAttr("set_setting", "resume", json) }   // the process is about to end
+        else worker.execute { runCatching { api.callAttr("set_setting", "resume", json) } }
     }
 
     private fun skip() {

@@ -10,8 +10,11 @@ data class Track(
     val fav: Boolean = false,
     val dead: Boolean = false,    // failed for good (private, removed, region): shown greyed, skipped
 ) {
-    /** Cover image URL (no network call needed to build it). */
-    val coverUrl: String get() = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+    /** Cover image URL (no network call needed to build it): 1280x720, 16:9, no black bars. May 404 for old videos. */
+    val coverUrl: String get() = "https://i.ytimg.com/vi/$id/maxresdefault.jpg"
+
+    /** Fallback when maxresdefault is missing: 480x360, 4:3 with black bars (CoverImage crops and zooms it). */
+    val coverFallbackUrl: String get() = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
 }
 
 data class PlaylistRef(val name: String, val url: String)

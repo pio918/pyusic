@@ -14,12 +14,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        handleOpenPlayer(intent)
         DebugIntents.handle(this, intent)
         setContent { PyusicTheme { PyusicRoot() } }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
+        handleOpenPlayer(intent)
         DebugIntents.handle(this, intent)
+    }
+
+    private fun handleOpenPlayer(intent: android.content.Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_PLAYER, false) == true) AppGraph.openPlayerRequests.value++
+    }
+
+    companion object {
+        const val EXTRA_OPEN_PLAYER = "com.pyusic.app.OPEN_PLAYER"
     }
 }
