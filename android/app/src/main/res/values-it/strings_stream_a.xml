@@ -177,10 +177,14 @@
     <string name="stats_none">Niente in questo periodo.</string>
     <string name="stats_plays">%1$d×</string>
     <string name="stats_panel_genres">Generi</string>
-    <string name="stats_genres_unavailable">I generi non sono disponibili: YouTube non li fornisce. Potrebbe cambiare più avanti.</string>
     <string name="stats_clear">Cancella statistiche</string>
     <string name="stats_clear_title">Cancellare le statistiche?</string>
     <string name="stats_clear_message">Tutte le statistiche di ascolto raccolte saranno cancellate da questo dispositivo. Non si può annullare.</string>
     <string name="stats_clear_confirm">Cancella</string>
     <string name="stats_cleared">Statistiche cancellate.</string>
+    <string name="set_panel_stats">Statistiche</string>
+    <string name="set_genres_online">Cerca i generi online</string>
+    <string name="set_genres_note">Trova il genere di ogni artista che ascolti, da iTunes e MusicBrainz. Vengono inviati solo i nomi degli artisti: niente account, niente cronologia, niente orari. I risultati restano su questo dispositivo. Spento di default.</string>
+    <string name="stats_genres_off">I generi sono disattivati. Attiva "Cerca i generi online" nelle Impostazioni per vederli qui.</string>
+    <string name="stats_genre_unknown">Sconosciuto</string>
 </resources>

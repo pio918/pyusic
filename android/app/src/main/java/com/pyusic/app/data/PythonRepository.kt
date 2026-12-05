@@ -137,10 +137,21 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
         val ser = j.getJSONArray("series").let { a -> List(a.length()) { a.getJSONObject(it).optLong("ms") } }
         Result.success(StatsSummary(period, j.optLong("ms"), j.optInt("plays"), j.optInt("days_active"), arts, trs, ser,
             j.optLong("total_ms"), j.optInt("total_plays"), j.optDouble("first_ts", 0.0), j.optInt("streak"),
-            if (j.isNull("best_hour")) null else j.optInt("best_hour")))
+            if (j.isNull("best_hour")) null else j.optInt("best_hour"),
+            if (j.isNull("genres")) null else j.getJSONArray("genres").let { a -> List(a.length()) { a.getJSONObject(it).let { o ->
+                StatGenre(if (o.isNull("name")) null else o.getString("name"), o.optLong("ms"), o.optInt("plays")) } } },
+            j.optBoolean("genres_online")))
     }
 
     override suspend fun statsClear() { call("stats_clear") }
+
+    override suspend fun genresOnline(): Boolean = withContext(io) {
+        JSONArray("[" + api.callAttr("setting", "genres_online", "false").toString() + "]").getBoolean(0)
+    }
+    override suspend fun setGenresOnline(enabled: Boolean) { withContext(io) { api.callAttr("set_setting", "genres_online", enabled.toString()) } }
+    override suspend fun genresResolve(limit: Int): Result<GenreSync> = call("genres_resolve", limit).let {
+        if (it.optBoolean("ok")) Result.success(GenreSync(it.optInt("resolved"), it.optInt("not_found"), it.optInt("pending"), it.optBoolean("stopped"))) else it.failure()
+    }
 
     private fun JSONObject.summary() = getJSONObject("summary").let {
         BackupSummary(it.optInt("playlists"), it.optInt("local_playlists"), it.optInt("tracks"), it.optInt("favorites"), it.optDouble("exported_at", 0.0))

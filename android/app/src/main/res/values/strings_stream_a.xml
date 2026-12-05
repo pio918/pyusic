@@ -177,10 +177,14 @@
     <string name="stats_none">Nothing in this period.</string>
     <string name="stats_plays">%1$d×</string>
     <string name="stats_panel_genres">Genres</string>
-    <string name="stats_genres_unavailable">Genres are not available: YouTube does not provide them. This may change later.</string>
     <string name="stats_clear">Clear statistics</string>
     <string name="stats_clear_title">Clear statistics?</string>
     <string name="stats_clear_message">All collected listening statistics will be deleted from this device. This cannot be undone.</string>
     <string name="stats_clear_confirm">Clear</string>
     <string name="stats_cleared">Statistics cleared.</string>
+    <string name="set_panel_stats">Statistics</string>
+    <string name="set_genres_online">Look up genres online</string>
+    <string name="set_genres_note">Finds the genre of each artist you listen to, from iTunes and MusicBrainz. Only artist names are sent: no account, no listening history, no times. Results are saved on this device. Off by default.</string>
+    <string name="stats_genres_off">Genres are off. Turn on "Look up genres online" in Settings to see them here.</string>
+    <string name="stats_genre_unknown">Unknown</string>
 </resources>

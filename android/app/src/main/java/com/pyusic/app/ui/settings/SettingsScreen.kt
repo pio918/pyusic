@@ -70,6 +70,7 @@ fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Setting
     val lastBackup by vm.lastBackup.collectAsStateWithLifecycle()
     val reminder by vm.reminder.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val genresOnline by vm.genresOnline.collectAsStateWithLifecycle()
     val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
     ) { uri -> vm.onExportUri(uri, app::notify) }
@@ -142,6 +143,12 @@ fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Setting
                         style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.padding(horizontal = Dimens.Space8),
                     )
                     TuiButton(stringResource(R.string.set_remove_all), vm::askRemoveAll, enabled = info.count > 0)
+                }
+            }
+            TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_stats)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                    TuiCheckbox(genresOnline, vm::setGenresOnline, stringResource(R.string.set_genres_online))
+                    Text(stringResource(R.string.set_genres_note), style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.padding(horizontal = Dimens.Space8))
                 }
             }
             TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_backup)) {

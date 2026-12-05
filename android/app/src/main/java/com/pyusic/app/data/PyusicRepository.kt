@@ -43,6 +43,10 @@ interface PyusicRepository {
     suspend fun setDownloadsWifiOnly(enabled: Boolean)
     suspend fun statsSummary(period: String): Result<StatsSummary>
     suspend fun statsClear()
+    suspend fun genresOnline(): Boolean
+    suspend fun setGenresOnline(enabled: Boolean)
+    /** Looks up the genre of a few heard artists that are not cached yet (needs the network). */
+    suspend fun genresResolve(limit: Int): Result<GenreSync>
 
     /** Backup of the user's data as JSON text; the caller writes it to the file the user picked. */
     suspend fun backupExport(): Result<BackupFile>

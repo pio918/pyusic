@@ -21,6 +21,19 @@ class PyusicApp : Application() {
         AppGraph.player = MediaControllerPlayer(this)
         loadTheme()
         checkYtdlpUpdate()
+        syncGenres()
+    }
+
+    /** Opt-in genre lookups (setting off by default): only on an unmetered network, in the background. */
+    private fun syncGenres() {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java)
+        val unmetered = cm.getNetworkCapabilities(cm.activeNetwork)
+            ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+        if (!unmetered) return
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            kotlinx.coroutines.delay(15_000)          // let the app start first
+            runCatching { com.pyusic.app.data.GenreSyncRunner.run() }
+        }
     }
 
     private fun loadTheme() {

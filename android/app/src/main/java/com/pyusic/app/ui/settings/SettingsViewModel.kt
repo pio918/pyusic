@@ -45,6 +45,17 @@ class SettingsViewModel : ViewModel() {
     /** The "Remove all downloads?" dialog; hosted by [SettingsDialogs] in the root. */
     val confirmRemoveAll: StateFlow<Boolean> = _confirmRemoveAll.asStateFlow()
 
+    // ---- statistics: genres ----
+    private val _genres = MutableStateFlow(false)
+    val genresOnline: StateFlow<Boolean> = _genres.asStateFlow()
+    fun setGenresOnline(on: Boolean) {
+        _genres.value = on
+        viewModelScope.launch {
+            repo.setGenresOnline(on)
+            if (on) com.pyusic.app.data.GenreSyncRunner.run()
+        }
+    }
+
     // ---- backup ----
     private val _lastBackup = MutableStateFlow(0.0)
     val lastBackup: StateFlow<Double> = _lastBackup.asStateFlow()
@@ -138,6 +149,7 @@ class SettingsViewModel : ViewModel() {
         viewModelScope.launch {
             runCatching { repo.ytdlpStatus() }.onSuccess { _ytdlp.value = it }
             _wifiOnly.value = runCatching { repo.downloadsWifiOnly() }.getOrDefault(true)
+            _genres.value = runCatching { repo.genresOnline() }.getOrDefault(false)
             _lastBackup.value = runCatching { repo.lastBackup() }.getOrDefault(0.0)
             _reminder.value = runCatching { repo.backupReminder() }.getOrDefault(true)
             refreshDownloads()

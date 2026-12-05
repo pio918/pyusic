@@ -24,7 +24,14 @@ class StatsViewModel : ViewModel() {
         _ui.value = _ui.value.copy(period = period, loading = _ui.value.summary == null, failed = false)
         viewModelScope.launch {
             repo.statsSummary(period)
-                .onSuccess { if (_ui.value.period == period) _ui.value = StatsUi(period, it, loading = false) }
+                .onSuccess {
+                    if (_ui.value.period == period) _ui.value = StatsUi(period, it, loading = false)
+                    if (it.genresOnline) viewModelScope.launch {          // fill in missing genres in the background, then refresh once
+                        if (com.pyusic.app.data.GenreSyncRunner.run() > 0) {
+                            repo.statsSummary(period).onSuccess { s2 -> if (_ui.value.period == period) _ui.value = StatsUi(period, s2, loading = false) }
+                        }
+                    }
+                }
                 .onFailure { if (_ui.value.period == period) _ui.value = _ui.value.copy(loading = false, failed = true) }
         }
     }

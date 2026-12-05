@@ -44,6 +44,8 @@ data class BackupSummary(val playlists: Int, val localPlaylists: Int, val tracks
 data class BackupFile(val name: String, val text: String, val summary: BackupSummary)
 data class BackupResult(val playlistsAdded: Int, val favoritesAdded: Int, val safetyCopy: String)
 
+data class StatGenre(val name: String?, val ms: Long, val plays: Int)
+data class GenreSync(val resolved: Int, val notFound: Int, val pending: Int, val stopped: Boolean)
 data class StatArtist(val name: String, val ms: Long, val plays: Int)
 data class StatTrack(val track: Track, val ms: Long, val plays: Int)
 /** Listening statistics for one period ("today", "week", "month", "year", "all"); the totals are all-time. */
@@ -52,4 +54,6 @@ data class StatsSummary(
     val topArtists: List<StatArtist>, val topTracks: List<StatTrack>,
     /** Listening ms of the last 14 days, oldest first. */
     val series: List<Long>, val totalMs: Long, val totalPlays: Int, val firstTs: Double, val streak: Int, val bestHour: Int?,
+    /** Minutes per genre (name null = unknown); null when "look up genres online" is off. */
+    val genres: List<StatGenre>?, val genresOnline: Boolean,
 )

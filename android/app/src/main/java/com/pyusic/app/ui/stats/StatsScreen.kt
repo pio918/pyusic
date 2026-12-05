@@ -159,7 +159,23 @@ fun StatsScreen(app: AppViewModel, onBack: () -> Unit, modifier: Modifier = Modi
                             }
                         }
                         TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.stats_panel_genres)) {
-                            Text(stringResource(R.string.stats_genres_unavailable), style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.padding(Dimens.Space8))
+                            val g = s.genres
+                            when {
+                                g == null -> Text(stringResource(R.string.stats_genres_off), style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.padding(Dimens.Space8))
+                                g.isEmpty() -> Text(stringResource(R.string.stats_none), style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.padding(Dimens.Space8))
+                                else -> Column {
+                                    val top = g.first().ms.coerceAtLeast(1L)
+                                    g.forEach { row ->
+                                        Row(Modifier.fillMaxWidth().heightIn(min = Dimens.MinTouch).padding(horizontal = Dimens.Space8), verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(row.name ?: stringResource(R.string.stats_genre_unknown), style = MaterialTheme.pyusicText.rowTitle, color = if (row.name == null) colors.dim else MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text("█".repeat(((row.ms * 12) / top).toInt().coerceIn(1, 12)), style = MaterialTheme.pyusicText.rowSub, color = if (row.name == null) colors.frame else colors.accent, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+                                            }
+                                            Text(duration(row.ms), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                                        }
+                                    }
+                                }
+                            }
                         }
                         TuiButton(stringResource(R.string.stats_clear), { confirmClear = true }, Modifier.fillMaxWidth())
                     }
