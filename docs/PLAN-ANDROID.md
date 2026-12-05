@@ -154,6 +154,59 @@ Non fatto o non verificato: trascinamento per riordinare la coda (si usa il menu
 cronologia di ricerca persistente, animazione di transizione mini → Now Playing, TalkBack, titolo del singolo video aggiunto da
 URL (segnaposto), sincronizzazione (Fase 4), aggiornamento di yt-dlp senza nuova build, test automatici lato Kotlin.
 
+## Fase 3b — Feedback del primo uso (2026-12-05)
+
+Feedback dell'utente dopo le prime prove sul telefono, con la causa trovata nel codice e la correzione prevista.
+Ordine = priorità. Le voci con (decisione) aspettano una scelta dell'utente prima di partire.
+
+| # | Feedback | Causa verificata | Correzione prevista |
+|---|---|---|---|
+| 1 | Chiudendo l'app dal task manager la musica continua (deve fermarsi, come Spotify) | `PlaybackService` non ha `onTaskRemoved`: un servizio foreground sopravvive alla rimozione del task | `onTaskRemoved`: salva la ripresa (`saveResume`), ferma il player, `stopSelf()`. Opzione: se è in pausa si ferma comunque. Verifica: swipe dal task manager con `adb` e `dumpsys media_session` |
+| 2 | Toccando la notifica/widget di riproduzione non si apre l'app | Nessun `setSessionActivity` sulla `MediaSession`: la notifica non ha un `PendingIntent` verso `MainActivity` | `MediaSession.Builder.setSessionActivity(PendingIntent → MainActivity, FLAG_IMMUTABLE)`; l'activity apre direttamente Now Playing (extra nell'intent, anche con app già aperta: `onNewIntent`) |
+| 3 | Lingua mista italiano/inglese | Stringhe scritte nel codice Kotlin, nessun `strings.xml` | Tutte le stringhe in `res/values/strings.xml` (inglese, predefinito) + `res/values-it/strings.xml`. Impostazione "Language" (English / Italiano) con `AppCompatDelegate.setApplicationLocales` (per-app language, minSdk 26 con `androidx.appcompat`); predefinito inglese, indipendente dalla lingua del telefono. Anche i messaggi che arrivano dal core Python (errori, ragioni) vanno resi per codice, non per testo |
+| 4 | Creare una playlist dall'app, senza importare da YouTube | Il modello del core ha solo playlist remote `{name, url}`: non esistono playlist locali | Estendere il formato (retrocompatibile, `schema_version` resta 1 perché si aggiunge solo un tipo): playlist locale `{name, tracks:[{id,title,channel,duration,topic}]}` senza `url`. API core: `create_playlist`, `rename_playlist`, `add_to_playlist`, `remove_from_playlist`, `move_in_playlist`. UI: "Nuova playlist", "Aggiungi a playlist…" dal menu del brano e dal player. Vale anche per la TUI (test sul core, nessun cambiamento visivo obbligatorio) |
+| 5 | "Brani suggeriti" per scoprire musica nuova non legata alla playlist | Esiste solo `radio` (mix YouTube di un brano scelto a mano) | Scheda/sezione "Discover" in Libreria: semi = ultimi ascolti + preferiti + brano in riproduzione, `radio()` su 2-3 semi a rotazione, si scartano i brani già in libreria e i morti, si mescola. Aggiornamento a richiesta (pull) e cache su disco. Nessun account Google. (decisione: i semi) |
+| 6 | Niente emoji/icone "da emoticon" (es. la stella dei preferiti) | Icone Material piene (`Icons.Filled.Star`…) e colori da app consumer | Nuovo linguaggio visivo TUI (vedi sotto): glifi testuali in monospazio (`[*]`, `[ ]`, `>`, `#`), niente icone Material né emoji |
+| 7 | UI in stile informatico/TUI, con temi, come sul PC ma adatta al tocco | Tema attuale: Material 3 tondeggiante, verde acqua | Riprogettare il tema con l'agente front end: font monospazio, bordi 1 dp ad angolo vivo, titoli di pannello `┌ Library ┐`, barra di avanzamento `━━━●───`, righe a 56-64 dp (bersaglio 48 dp minimo). Temi: palette come in `pyusic/tui/app.py` (`DEFAULT_PALETTE`, chiavi Omarchy `colors.toml`) con 4-6 temi inclusi (Catppuccin Mocha di base, Tokyo Night, Gruvbox, Nord, Rosé Pine, chiaro) e scelta in Impostazioni. Impossibile leggere il tema Omarchy dal telefono: si sceglie a mano (decisione: elenco dei temi) |
+| 8 | Copertine di bassa qualità | `Models.coverUrl` usa `hqdefault.jpg` (480x360) ingrandito 4/3 → circa 270 px stirati. La TUI era stata corretta con `maxresdefault` (1280x720) e ripiego su `hqdefault` senza bande nere | Come la TUI: provare `maxresdefault.jpg`, se 404 ripiegare su `hqdefault.jpg` con il ritaglio attuale (il ritaglio cambia: maxres è 16:9 senza bande, quindi niente zoom 4/3). Coil: `fallback`/errore a catena, dimensione richiesta pari a quella mostrata, cache disco di Coil. Per i brani "Topic" l'immagine album resta quadrata al centro |
+| 9 | yt-dlp si deve aggiornare da solo (YouTube cambia spesso) | yt-dlp è fissato nell'APK da Chaquopy (`pip install("yt-dlp")`): aggiornarlo oggi vuol dire ricompilare. `api.update_hint` restituisce solo la versione | Aggiornamento a runtime: si scarica il file `yt-dlp` (zipapp Python puro) dall'ultima release GitHub, con verifica SHA-256 da `SHA2-256SUMS` della stessa release, in `filesDir/ytdlp/<versione>/`; all'avvio del core si mette in testa a `sys.path` (la copia dell'APK resta come ripiego). Controllo al massimo una volta al giorno, solo su Wi-Fi (impostabile), e subito dopo un errore di estrazione. Prima di attivarlo si prova con un'estrazione di prova; se fallisce si tiene la versione precedente (rollback). Si applica al prossimo avvio del processo (niente ricarica a caldo dei moduli). Impostazioni: versione attuale, "Update now", "Auto-update on/off". Da verificare con una prova: import da zip sotto Chaquopy e sostituzione di `yt_dlp` già caricato |
+| 10 | Scaricare una canzone o una playlist per ascoltarla offline | Non esiste su Android. Nella TUI c'è già (`youtube.py`: m4a con metadati in cartella, indice `offline_index_for`), ma usa l'eseguibile `yt-dlp` e `ffmpeg`, assenti sul telefono | Download dal core con `yt_dlp` come libreria, formato audio m4a nativo (`bestaudio[ext=m4a]`, nessuna conversione, quindi senza ffmpeg) in `filesDir/offline/<id>.m4a`; metadati e copertina nel `library.json`/cache (senza ffmpeg non si incorporano). `ResolvingDataSource` usa il file locale se esiste, altrimenti lo stream. Coda di download con `WorkManager` + servizio in primo piano (tipo `dataSync`), notifica con avanzamento, ripresa dopo un errore, 3 download in parallelo come nella TUI. UI: pulsante download su brano e su playlist (stato: non scaricato / in corso / scaricato), "Remove download", spazio occupato, opzione "Download only on Wi-Fi". Le playlist locali e remote si scaricano allo stesso modo; un brano scaricato non è mai segnato "morto". **Rischio da verificare prima**: gli URL diretti con parametro `spc` davano 403 in mpv (vedi `PLAN-403.md`); si prova se il downloader di yt-dlp (con i suoi header e download a pezzi) li supera, altrimenti si scarica l'HLS e si salva in `.m4a`/`.ts` riproducibile da ExoPlayer |
+
+### Playlist di prova
+La libreria reale del PC è `~/.config/pyusic/library.json`: una sola playlist remota "Pyus Balatrus" (URL YouTube),
+12 impostazioni, nessun preferito. Per i test sul telefono si copia quel file nella cartella dati dell'app debug
+(`adb run-as`), così si usa la stessa playlist del PC. Il file originale non si modifica.
+
+### Ordine di lavoro (aggiornato 2026-12-05: prove di fattibilità prima)
+0. **Prove di fattibilità, FATTE** (esito qui sotto: entrambe riuscite, si può costruire):
+   - P1 Download: il downloader di yt-dlp (libreria) scarica m4a senza 403 con gli URL `spc`? Prima sul PC, poi dentro Chaquopy sul telefono. Ripiego: HLS.
+   - P2 Aggiornamento: yt-dlp caricato da un file scaricato (zipapp in `filesDir`) sotto Chaquopy, con verifica SHA-256, e sostituzione di quello dell'APK.
+1. Comportamento di sistema: voci 1 e 2 (piccole, indipendenti, verificabili con `adb`).
+2. Qualità copertine: voce 8.
+3. Aggiornamento automatico di yt-dlp (voce 9) e download offline (voce 10) secondo l'esito delle prove.
+4. Internazionalizzazione: voce 3. PRIMA della riprogettazione grafica, così il design nasce con le stringhe in risorse.
+5. Core: playlist locali (voce 4) con test Python, poi "Discover" (voce 5) con test sul filtro dei duplicati.
+6. Riprogettazione TUI-touch (voci 6, 7): design con l'agente front end in `docs/DESIGN-ANDROID.md`, poi implementazione per schermata.
+7. Solo dopo: test Kotlin, rifiniture rimaste (trascinamento coda, timer "fine brano", cronologia ricerche, titolo del singolo video, TalkBack, transizione mini → Now Playing).
+
+### Esito delle prove (2026-12-05, POCO F5, app spike in `~/Work/pyusic-spike`, `probe.py`)
+- **P1 Download: riuscita.** `yt_dlp` come libreria, `bestaudio[ext=m4a]`, brano di prova della playlist reale ("Pyus Balatrus"):
+  itag 140, 4,1 MB, 2,7 s, nessun 403 pur con URL `spc` (stesso esito sul PC). Il file scaricato sul telefono è un m4a valido
+  (`ffprobe`: 254,06 s, uguale a quello del PC). Il ripiego HLS non serve. Provato con yt-dlp 2026.08.19 (volutamente vecchio).
+- **P2 Aggiornamento: riuscita.** Dentro Chaquopy: scaricato lo zipapp `yt-dlp` dall'ultima release GitHub, SHA-256 uguale a quello
+  di `SHA2-256SUMS`, salvato in `filesDir`, messo in testa a `sys.path` e sostituito `yt_dlp` già caricato nello stesso processo:
+  la versione è passata da 2026.08.19 a 2026.11.23 e l'estrazione ha funzionato con entrambe. Quindi si può attivare anche
+  senza riavviare, ma per sicurezza si applica al prossimo avvio.
+- **Limiti noti.** (1) La verifica SHA-256 protegge da file corrotti, non da una release compromessa: `SHA2-256SUMS.sig` si potrebbe
+  verificare con la chiave pubblica di yt-dlp incorporata nell'app (da decidere, uso personale). (2) Con il vecchio yt-dlp l'estrazione
+  funzionava ancora: l'aggiornamento serve contro i cambi futuri di YouTube, non c'era un'urgenza oggi. (3) Non ho provato il
+  download di una playlist intera né lo spazio su disco: si vede in implementazione. (4) Lo zipapp non include `yt-dlp-ejs`: oggi
+  non serve, ma va ricontrollato se YouTube richiede il runtime JavaScript.
+
+### Altri punti emersi, aggiunti al backlog
+- Icona dell'app: fatta (adattiva, da immagine Gemini, `android/icon-master.png`).
+- Con gli id stabili e i dispositivi di Fase 4, le playlist locali dovranno sincronizzarsi: il formato va pensato da subito con `modified` per playlist (si aggiunge in 4).
+
 ## Fase 4 — Sincronizzazione (progetto separato, dopo l'MVP)
 
 Principi accolti dal report: mai sincronizzare un database aperto da più dispositivi; id stabili dei brani YouTube,
