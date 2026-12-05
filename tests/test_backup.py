@@ -193,3 +193,15 @@ def test_facade_exports_and_imports_stats(tmp_path, monkeypatch):
     r = json.loads(api.backup_import(out["text"], "merge"))
     assert r["ok"] and r["stats_added"] == 1
     assert json.loads(api.stats_summary("all"))["plays"] == 1
+
+
+def test_stats_cli(tmp_path, capsys):
+    from pyusic.tui.app import stats_cli
+    s = make(tmp_path, "cli")
+    from pyusic.core.stats import Stats
+    st = Stats(s.config_dir / "stats")
+    st.record({"id": "x", "title": "X", "channel": "Band", "duration": 200}, 120_000, "p")
+    assert stats_cli(["all"], s) == 0
+    out = capsys.readouterr().out
+    assert "2 min" in out and "Band" in out and "X - Band" in out
+    assert stats_cli(["nope"], s) == 2

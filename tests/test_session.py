@@ -129,3 +129,36 @@ def test_prev_restarts_when_late_in_track(front):
     front.position = 30
     run(front.prev())
     assert ("seek", 0, "absolute") in front.player.cmds and front.current is ts[1]
+
+
+# ---- listening statistics (front-ends set `stats`) ----
+
+def test_stats_count_playing_time_only(front, tmp_path):
+    from pyusic.core.stats import Stats
+    front.stats = Stats(tmp_path / "stats")
+    t0, t1 = tracks(2)
+    asyncio.run(front.play_track(t0))
+    for pos in (1, 2, 3, 4, 5):                       # the first position is only a baseline: 4 s of playback
+        front._player_event("prop", "time-pos", float(pos))
+    front._player_event("prop", "time-pos", 100.0)    # a seek: not listening
+    front._player_event("prop", "time-pos", 101.0)
+    front._player_event("prop", "pause", True)        # pause flushes: 4 s + 1 s
+    front._player_event("prop", "time-pos", 102.0)    # while paused nothing counts
+    front._player_event("prop", "time-pos", 103.0)
+    assert front.stats.agg["total_ms"] == 5000
+    front._player_event("prop", "pause", False)
+    asyncio.run(front.play_track(t1))                 # a new track starts a new play
+    front._player_event("prop", "time-pos", 1.0)
+    front._player_event("prop", "time-pos", 2.0)
+    front.stat_flush()
+    s = front.stats.summary("all")
+    assert s["ms"] == 6000 and {x["id"] for x in s["top_tracks"]} == {"id0", "id1"}
+    evs = front.stats.export_events()
+    assert len({e["play_id"] for e in evs}) == 2 and all(e["source"] == "tui" for e in evs)
+
+
+def test_no_stats_is_harmless(front):
+    asyncio.run(front.play_track(tracks(1)[0]))
+    front._player_event("prop", "time-pos", 1.0)
+    front._player_event("prop", "time-pos", 2.0)
+    front.stat_flush()

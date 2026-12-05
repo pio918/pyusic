@@ -5,6 +5,7 @@ No UI and no OS knowledge. A front-end (the Textual TUI, an Android bridge) over
 from __future__ import annotations
 
 import asyncio
+import uuid
 from pathlib import Path
 from typing import Callable
 
@@ -44,6 +45,12 @@ class Session:
         self._shown_sec = -1
         self._direct_for: str | None = None   # track id currently playing from a pre-resolved URL
         self._hls_for: str | None = None      # track id currently playing via the HLS fallback
+        # listening statistics (optional: a front-end sets `stats` to a core.stats.Stats)
+        self.stats = None
+        self._stat_track: Track | None = None
+        self._stat_play_id = ""
+        self._stat_ms = 0.0
+        self._stat_pos: float | None = None
 
     # ---- hooks a front-end overrides (default: nothing) ----
     def ui_now(self) -> None: ...
@@ -62,7 +69,33 @@ class Session:
     async def play_pos(self, pos: int) -> None:
         await self.play_track(self.queue.select(pos))
 
+    # ---- listening statistics: time-pos deltas while playing (seeks and pauses never count) ----
+    def stat_flush(self) -> None:
+        """Write the listening time gathered so far as one slice; called on pause, track change, stop and exit."""
+        t, ms = self._stat_track, int(self._stat_ms)
+        self._stat_ms, self._stat_pos = 0.0, None
+        if self.stats is None or t is None or ms <= 0:
+            return
+        try:
+            self.stats.record({"id": t.id, "title": t.title, "channel": t.channel, "duration": t.duration, "topic": t.topic},
+                              ms, self._stat_play_id, "tui")
+            self.stats.flush()
+        except (ValueError, OSError):
+            pass
+
+    def _stat_begin(self, track: Track) -> None:
+        self.stat_flush()
+        self._stat_track, self._stat_play_id = track, uuid.uuid4().hex
+
+    def _stat_tick(self, pos: float) -> None:
+        last, self._stat_pos = self._stat_pos, pos
+        if last is not None and 0 < pos - last < 3.0 and not self.paused:
+            self._stat_ms += (pos - last) * 1000
+            if self._stat_ms >= 60_000:
+                self.stat_flush()
+
     async def play_track(self, track: Track, at: float = 0) -> None:
+        self._stat_begin(track)
         self.current = track
         self.position, self.duration, self.loading, self.paused = 0.0, float(track.duration), True, False
         self._shown_sec = -1
@@ -144,6 +177,7 @@ class Session:
             await self.play_pos(nxt)
 
     async def stop_playback(self) -> None:
+        self.stat_flush()
         await self.player.stop()
         self.current = None
         self.paused, self.loading, self.position, self.duration = True, False, 0.0, 0.0
@@ -164,6 +198,7 @@ class Session:
         if kind == "prop":
             if name == "time-pos" and value is not None:
                 self.position = float(value)
+                self._stat_tick(self.position)
                 self.errors_in_a_row = 0
                 if self.loading:
                     self.loading = False
@@ -179,6 +214,7 @@ class Session:
                 self.ui_progress()
             elif name == "pause":
                 self.paused = bool(value)
+                self.stat_flush()
                 self.ui_now()
                 self.ui_rows()
             elif name == "volume" and value is not None:

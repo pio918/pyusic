@@ -533,6 +533,11 @@ class Pyusic(Session, App):
             store.settings.pop("resume", None)
             store.save()
         Session.__init__(self, store, Player)
+        try:
+            from pyusic.core.stats import Stats
+            self.stats = Stats(Path(store.config_dir) / "stats")
+        except OSError:
+            self.stats = None
         # library view
         self.all_tracks: list[Track] = []   # tracks of the opened list (unfiltered)
         self.view: list[Track] = []         # after filtering
@@ -632,6 +637,7 @@ class Pyusic(Session, App):
         self.query_one("#playlists").focus()
 
     async def on_unmount(self) -> None:
+        self.stat_flush()
         self.store.settings.update(volume=int(self._sleep_base or self.volume), shuffle=self.shuffle, repeat=self.repeat, stream=self.stream)
         if self.current and self.queue_src and self.position > 5 and not self.current.is_local_file:
             self.store.settings["resume"] = {"url": self.queue_src, "track": self.current.id, "pos": int(self.position)}
@@ -1419,16 +1425,36 @@ def backup_cli(args: list[str], store: Store | None = None) -> int:
     return 0
 
 
+def stats_cli(args: list[str], store: Store | None = None) -> int:
+    """`pyusic stats [today|week|month|year|all]`: a plain-text summary of the listening statistics."""
+    from pyusic.core.stats import Stats
+    store = store or Store()
+    period = args[0] if args else "week"
+    try:
+        s = Stats(Path(store.config_dir) / "stats").summary(period, 5)
+    except ValueError:
+        print("usage: pyusic stats [today|week|month|year|all]")
+        return 2
+    print(f"{period}: {s['ms'] // 60000} min, {s['plays']} plays, {s['days_active']} active days, streak {s['streak']}")
+    for i, a in enumerate(s["top_artists"], 1):
+        print(f"  {i}. {a['name']}  {a['ms'] // 60000} min")
+    for i, t in enumerate(s["top_tracks"], 1):
+        print(f"  {i}. {t['title']} - {t['artist']}  {t['plays']}x")
+    return 0
+
+
 def main() -> None:
     resume = "--no-resume" not in sys.argv
     sys.argv[:] = [a for a in sys.argv if a != "--no-resume"]
     if sys.argv[1:2] == ["backup"]:
         sys.exit(backup_cli(sys.argv[2:]))
+    if sys.argv[1:2] == ["stats"]:
+        sys.exit(stats_cli(sys.argv[2:]))
     if sys.argv[1:2] == ["ctl"]:
         sys.exit(ctl_send(sys.argv[2:]))
     url = sys.argv[1] if len(sys.argv) > 1 else None
     if url in ("-h", "--help"):
-        print("usage: pyusic [--no-resume] [playlist-url]\n       pyusic ctl <toggle|next|prev|seek N|volume N|shuffle|repeat|mute>\n       pyusic backup <export FILE|import FILE [--replace]>\n\n"
+        print("usage: pyusic [--no-resume] [playlist-url]\n       pyusic ctl <toggle|next|prev|seek N|volume N|shuffle|repeat|mute>\n       pyusic backup <export FILE|import FILE [--replace]>\n       pyusic stats [today|week|month|year|all]\n\n"
               "A YouTube playlist music player. Press ? inside for keys.\n"
               "--no-resume: start at the top instead of the last track, and forget the saved position.")
         return
