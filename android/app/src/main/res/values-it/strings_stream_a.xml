@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Navigation (prefix nav_) -->
+    <string name="nav_downloads">Download</string>
+    <string name="nav_settings">Opzioni</string>
+    <string name="nav_downloads_badge">Download, %1$d in corso</string>
+
+    <!-- Library (prefix lib_) -->
+    <string name="lib_title">Libreria</string>
+    <string name="lib_add_cd">Aggiungi playlist o link</string>
+    <string name="lib_panel_favorites">Preferiti</string>
+    <string name="lib_panel_playlists">Playlist</string>
+    <string name="lib_panel_discover">Scopri</string>
+    <string name="lib_open_favorites">Apri i preferiti</string>
+    <string name="lib_kind_youtube">youtube</string>
+    <string name="lib_kind_local">locale</string>
+    <plurals name="lib_track_count">
+        <item quantity="one">%1$d brano</item>
+        <item quantity="other">%1$d brani</item>
+    </plurals>
+    <string name="lib_empty">Nessuna playlist.</string>
+    <string name="lib_new_playlist">Nuova playlist</string>
+    <string name="lib_add_link">Aggiungi link</string>
+    <string name="lib_sheet_add">Aggiungi</string>
+    <string name="lib_sheet_new_title">Nuova playlist</string>
+    <string name="lib_sheet_rename_title">Rinomina playlist</string>
+    <string name="lib_sheet_link_title">Aggiungi link</string>
+    <string name="lib_name_placeholder">Nome</string>
+    <string name="lib_name_optional">Nome (facoltativo)</string>
+    <string name="lib_link_placeholder">Link YouTube</string>
+    <string name="lib_create">Crea</string>
+    <string name="lib_rename">Rinomina</string>
+    <string name="lib_add">Aggiungi</string>
+    <string name="lib_paste">Incolla</string>
+    <string name="lib_name_error">Impossibile salvare questo nome. È vuoto o già in uso?</string>
+    <string name="lib_link_invalid">Link YouTube non valido</string>
+    <string name="lib_link_unreachable">Impossibile raggiungere questa playlist</string>
+    <string name="lib_video_title">Video YouTube (%1$s)</string>
+    <string name="lib_more_actions">Altre azioni per %1$s</string>
+    <string name="lib_menu_play">Riproduci</string>
+    <string name="lib_menu_download">Scarica tutto</string>
+    <string name="lib_menu_rename">Rinomina</string>
+    <string name="lib_menu_delete">Elimina</string>
+    <string name="lib_menu_remove">Rimuovi</string>
+    <string name="lib_playlist_created">Playlist creata: %1$s</string>
+    <string name="lib_playlist_renamed">Playlist rinominata</string>
+    <string name="lib_playlist_added">Playlist aggiunta: %1$s</string>
+    <string name="lib_playlist_removed">Rimossa: %1$s</string>
+    <string name="lib_playlist_empty">Questa playlist è vuota</string>
+    <string name="lib_playlist_failed">Impossibile caricare questa playlist</string>
+    <string name="lib_load_error">Impossibile leggere la libreria.</string>
+    <string name="lib_retry">Riprova</string>
+    <string name="lib_refresh">Aggiorna</string>
+    <string name="lib_discover_loading">Cerco nuova musica…</string>
+    <string name="lib_discover_no_seeds">Ascolta prima qualcosa: i suggerimenti compariranno qui.</string>
+    <string name="lib_discover_all_known">Niente di nuovo per ora. Tutto ciò che è suggerito è già nella tua libreria.</string>
+    <string name="lib_discover_offline">Serve una connessione.</string>
+    <string name="lib_discover_error">Impossibile caricare i suggerimenti.</string>
+    <string name="lib_discover_cached">Offline, mostro i suggerimenti salvati</string>
+    <string name="lib_discover_refreshing_cd">Aggiornamento dei suggerimenti</string>
+
+    <!-- Settings (prefix set_) -->
+    <string name="set_title">Impostazioni</string>
+    <string name="set_panel_language">Lingua</string>
+    <string name="set_panel_theme">Tema</string>
+    <string name="set_panel_playback">Riproduzione</string>
+    <string name="set_panel_ytdlp">yt-dlp</string>
+    <string name="set_panel_downloads">Download</string>
+    <string name="set_panel_about">Informazioni</string>
+    <string name="set_lang_en">English</string>
+    <string name="set_lang_it">Italiano</string>
+    <string name="set_theme_mocha">Catppuccin Mocha</string>
+    <string name="set_theme_tokyo_night">Tokyo Night</string>
+    <string name="set_theme_gruvbox">Gruvbox</string>
+    <string name="set_theme_nord">Nord</string>
+    <string name="set_theme_rose_pine">Rosé Pine</string>
+    <string name="set_theme_latte">Catppuccin Latte</string>
+    <string name="set_stream_mode">Modalità stream</string>
+    <string name="set_stream_auto">Auto</string>
+    <string name="set_stream_auto_desc">Migliore disponibile</string>
+    <string name="set_stream_opus">Opus</string>
+    <string name="set_stream_opus_desc">Qualità massima, più dati</string>
+    <string name="set_stream_hls">HLS</string>
+    <string name="set_stream_hls_desc">Più compatibile</string>
+    <string name="set_ytdlp_version">Versione</string>
+    <string name="set_ytdlp_bundled">Incluso</string>
+    <string name="set_ytdlp_installed">Scaricato</string>
+    <string name="set_ytdlp_checked">Ultimo controllo</string>
+    <string name="set_ytdlp_never">mai</string>
+    <string name="set_ytdlp_update_now">Aggiorna ora</string>
+    <string name="set_ytdlp_auto">Aggiornamento automatico</string>
+    <string name="set_ytdlp_restart">Riavvia l\'app per usare %1$s</string>
+    <string name="set_ytdlp_up_to_date">Aggiornato</string>
+    <string name="set_ytdlp_updated">Aggiornato a %1$s. Riavvia l\'app per applicare.</string>
+    <string name="set_ytdlp_failed">Impossibile aggiornare yt-dlp. Resta la versione attuale.</string>
+    <string name="set_ytdlp_last_failed">Ultimo controllo non riuscito</string>
+    <string name="set_wifi_only">Scarica solo con il Wi-Fi</string>
+    <string name="set_used">Usati</string>
+    <string name="set_used_value">%1$s · %2$d brani · %3$s liberi</string>
+    <string name="set_remove_all">Rimuovi tutti i download</string>
+    <string name="set_remove_all_title">Rimuovere tutti i download?</string>
+    <string name="set_remove_all_message">Libera %1$s. I brani restano nelle loro playlist.</string>
+    <string name="set_remove_all_confirm">Rimuovi tutto</string>
+    <string name="set_cancel">Annulla</string>
+    <string name="set_removed_all">Tutti i download rimossi</string>
+    <string name="set_about_text">Pyusic · JetBrains Mono (OFL)</string>
+
+    <!-- Downloads (prefix dls_) -->
+    <string name="dls_title">Download</string>
+    <string name="dls_panel_storage">Spazio</string>
+    <string name="dls_panel_progress">In corso</string>
+    <string name="dls_panel_tracks">Brani scaricati</string>
+    <string name="dls_storage_value">%1$s · %2$d brani · %3$s liberi</string>
+    <plurals name="dls_progress_count">
+        <item quantity="one">Scarico %1$d brano</item>
+        <item quantity="other">Scarico %1$d brani</item>
+    </plurals>
+    <string name="dls_empty">Ancora nessun download. Apri una playlist e tocca Scarica.</string>
+    <string name="dls_open_library">Apri la libreria</string>
+    <string name="dls_error">Impossibile leggere i download.</string>
+    <string name="dls_retry">Riprova</string>
+    <string name="dls_play_all">Riproduci tutto</string>
+    <string name="dls_track_size">%1$s</string>
+</resources>

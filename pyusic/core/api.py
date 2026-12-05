@@ -325,3 +325,16 @@ def download_remove_all() -> None:
 def downloads_info() -> str:
     d = _d()
     return _ok(bytes=d.used_bytes(), count=len(d.index()))
+
+
+def downloads_list() -> str:
+    """Downloaded tracks with metadata, newest first: [{id, title, channel, duration, topic, fav, dead, size, added}]."""
+    d, s = _d(), _s()
+    items = []
+    for vid in d.index():
+        m = d.meta(vid) or {}
+        items.append({"id": vid, "title": m.get("title") or vid, "channel": m.get("channel", ""),
+                      "duration": int(m.get("duration") or 0), "topic": False, "fav": s.is_fav(vid),
+                      "dead": False, "size": int(m.get("size") or 0), "added": int(m.get("added") or 0)})
+    items.sort(key=lambda x: (-x["added"], x["title"].lower()))
+    return _ok(tracks=items)

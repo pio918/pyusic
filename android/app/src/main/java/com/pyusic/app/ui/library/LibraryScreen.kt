@@ -4,161 +4,180 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pyusic.app.AppGraph
 import com.pyusic.app.R
 import com.pyusic.app.data.PlaylistRef
 import com.pyusic.app.ui.AppViewModel
 import com.pyusic.app.ui.Detail
+import com.pyusic.app.ui.components.Banner
+import com.pyusic.app.ui.components.MenuItem
+import com.pyusic.app.ui.components.PyusicMenu
+import com.pyusic.app.ui.components.SkeletonList
 import com.pyusic.app.ui.components.StatusKind
 import com.pyusic.app.ui.components.StatusView
+import com.pyusic.app.ui.components.TrackMenuContext
+import com.pyusic.app.ui.components.TrackRow
 import com.pyusic.app.ui.theme.Dimens
 import com.pyusic.app.ui.theme.pyusic
 import com.pyusic.app.ui.theme.pyusicText
-import com.pyusic.app.ui.player.PlaybackSettingsSheet
-import com.pyusic.app.ui.player.SleepTimerSheet
-import com.pyusic.app.AppGraph
+import com.pyusic.app.ui.tui.Glyphs
+import com.pyusic.app.ui.tui.TuiButton
+import com.pyusic.app.ui.tui.TuiGlyphButton
+import com.pyusic.app.ui.tui.TuiPanel
+import com.pyusic.app.ui.tui.rememberTuiIndication
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Library tab: Favorites, Playlists (remote and local), Discover (design 7.1). Sheets are hosted by [LibrarySheets] in the root. */
 @Composable
 fun LibraryScreen(app: AppViewModel, onOpen: (Detail) -> Unit, modifier: Modifier = Modifier, vm: LibraryViewModel = viewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val adding by vm.adding.collectAsStateWithLifecycle()
+    val discover by vm.discover.collectAsStateWithLifecycle()
     val favs by app.favOverrides.collectAsStateWithLifecycle()
-    val streamMode by app.streamMode.collectAsStateWithLifecycle()
     val player by AppGraph.player.state.collectAsStateWithLifecycle()
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val favoritesName = stringResource(R.string.library_favorites)
-    var showAdd by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
-    var showTimer by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val favoritesName = stringResource(R.string.lib_panel_favorites)
+    val colors = MaterialTheme.pyusic
 
-    LaunchedEffect(favs) { vm.refresh() }   // favorite count follows stars set elsewhere
+    LaunchedEffect(favs) { vm.refresh() }   // favorite count follows the diamonds set elsewhere
 
-    Column(modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.library_title), style = MaterialTheme.typography.titleLarge) },
-            actions = {
-                IconButton(onClick = { showAdd = true }) { Icon(Icons.Filled.Add, stringResource(R.string.library_add_playlist_cd)) }
-                IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.library_playback_settings_cd)) }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-        )
-        if (!ui.loading && ui.playlists.isEmpty()) {
-            FavoritesEntry(ui.favoriteCount) { onOpen(Detail(favoritesName, null)) }
-            StatusView(StatusKind.Empty, stringResource(R.string.library_empty_hint))
-        } else LazyColumn(Modifier.fillMaxSize()) {
-            item(key = "fav") { FavoritesEntry(ui.favoriteCount) { onOpen(Detail(favoritesName, null)) } }
-            item(key = "hdr") {
-                Text(stringResource(R.string.library_playlists_header), style = MaterialTheme.pyusicText.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Dimens.ScreenMargin, vertical = Dimens.Space8))
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.Space16)) {
+        item(key = "header") {
+            ScreenHeader(stringResource(R.string.lib_title)) {
+                TuiGlyphButton(Glyphs.ADD, stringResource(R.string.lib_add_cd), onClick = { vm.showSheet(LibrarySheet.Add) })
             }
-            itemsIndexed(ui.playlists, key = { i, p -> "${p.url}#$i" }) { i, p ->
-                PlaylistRow(p, onClick = { onOpen(Detail(p.name, p.url)) }, onRemove = {
-                    vm.remove(i) { ref ->
-                        app.notify(ctx.getString(R.string.library_playlist_removed, ref.name), ctx.getString(R.string.common_undo), { vm.restore(ref) })
+        }
+        item(key = "fav") {
+            TuiPanel(Modifier.padding(horizontal = Dimens.ScreenMargin).padding(bottom = Dimens.PanelGap), title = favoritesName) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = Dimens.PlaylistRowHeight)
+                        .clickable(onClickLabel = stringResource(R.string.lib_open_favorites), role = Role.Button, indication = rememberTuiIndication(), interactionSource = null) {
+                            onOpen(Detail(favoritesName, null, kind = "favorites"))
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(Glyphs.FAV_ON, style = MaterialTheme.pyusicText.rowTitle, color = colors.favorite, modifier = Modifier.clearAndSetSemantics { })
+                    Spacer(Modifier.width(Dimens.Space12))
+                    Text(favoritesName, style = MaterialTheme.pyusicText.rowTitle, modifier = Modifier.weight(1f))
+                    Text("${ui.favoriteCount}", style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                    Text(" " + Glyphs.OPEN, style = MaterialTheme.pyusicText.rowTitle, color = colors.dim, modifier = Modifier.clearAndSetSemantics { })
+                }
+            }
+        }
+        item(key = "playlists") {
+            TuiPanel(
+                Modifier.padding(horizontal = Dimens.ScreenMargin).padding(bottom = Dimens.PanelGap),
+                title = stringResource(R.string.lib_panel_playlists),
+                subtitle = if (ui.playlists.isNotEmpty()) "${ui.playlists.size}" else null,
+            ) {
+                when {
+                    ui.loading -> SkeletonList(3)
+                    ui.failed && ui.playlists.isEmpty() ->
+                        StatusView(StatusKind.Error, stringResource(R.string.lib_load_error), actionLabel = stringResource(R.string.lib_retry), onAction = vm::refresh)
+                    ui.playlists.isEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.lib_empty), style = MaterialTheme.pyusicText.body, color = colors.dim, modifier = Modifier.padding(vertical = Dimens.Space12))
+                        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+                            TuiButton(stringResource(R.string.lib_new_playlist), { vm.showSheet(LibrarySheet.NewPlaylist) })
+                            TuiButton(stringResource(R.string.lib_add_link), { vm.showSheet(LibrarySheet.AddLink) })
+                        }
                     }
-                })
+                    else -> Column {
+                        ui.playlists.forEachIndexed { i, p ->
+                            if (i > 0) Divider()
+                            PlaylistRow(p, onClick = { onOpen(detailOf(p)) }, vm = vm, app = app)
+                        }
+                    }
+                }
+            }
+        }
+        item(key = "discover") {
+            TuiPanel(Modifier.padding(horizontal = Dimens.ScreenMargin), title = stringResource(R.string.lib_panel_discover)) {
+                Column(Modifier.fillMaxWidth()) {
+                    when (val d = discover) {
+                        DiscoverUi.Loading -> StatusView(StatusKind.Loading, stringResource(R.string.lib_discover_loading))
+                        DiscoverUi.NoSeeds -> StatusView(StatusKind.Empty, stringResource(R.string.lib_discover_no_seeds))
+                        DiscoverUi.AllKnown -> StatusView(StatusKind.Empty, stringResource(R.string.lib_discover_all_known))
+                        DiscoverUi.Offline -> StatusView(StatusKind.Offline, stringResource(R.string.lib_discover_offline))
+                        DiscoverUi.Failed -> StatusView(StatusKind.Error, stringResource(R.string.lib_discover_error))
+                        is DiscoverUi.Ready -> {
+                            if (d.cachedOffline) Banner(stringResource(R.string.lib_discover_cached), Modifier.padding(bottom = Dimens.Space8))
+                            d.tracks.forEachIndexed { i, t ->
+                                TrackRow(
+                                    track = t, actions = app, rank = null, context = TrackMenuContext.Discover,
+                                    isCurrent = player.current?.id == t.id, isPlaying = player.isPlaying,
+                                    onClick = {
+                                        if (t.dead) app.notify(ctx.getString(R.string.common_unavailable_named, t.title)) else app.play(d.tracks, i)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    if (discover != DiscoverUi.Loading) {
+                        Spacer(Modifier.height(Dimens.Space8))
+                        TuiButton(stringResource(R.string.lib_refresh), { vm.loadDiscover(true) })
+                    }
+                }
             }
         }
     }
+}
 
-    if (showAdd) AddUrlDialog(adding, onDismiss = { if (!adding) showAdd = false }, onAdd = { url, name, setError ->
-        vm.add(url, name) { r ->
-            when (r) {
-                is AddResult.Playlist -> { showAdd = false; app.notify(ctx.getString(R.string.library_playlist_added, r.name)) }
-                is AddResult.Video -> { showAdd = false; app.play(listOf(r.track), 0) }
-                is AddResult.Failed -> setError(r.message)
-            }
-        }
-    })
-    if (showSettings) PlaybackSettingsSheet(streamMode, app::setStreamMode, player.sleepLeftMin, { showSettings = false; showTimer = true }, { showSettings = false })
-    if (showTimer) SleepTimerSheet(player.sleepLeftMin, AppGraph.player::setSleepTimer) { showTimer = false }
+private fun detailOf(p: PlaylistRef) =
+    if (p.isLocal) Detail(p.name, null, kind = "local", index = p.index) else Detail(p.name, p.url, kind = "remote", index = p.index)
+
+@Composable
+private fun Divider() {
+    Box(Modifier.fillMaxWidth().height(Dimens.Border).background(MaterialTheme.pyusic.frame))
 }
 
 @Composable
-private fun FavoritesEntry(count: Int, onClick: () -> Unit) {
-    Row(
-        Modifier.padding(horizontal = Dimens.ScreenMargin, vertical = Dimens.Space8).fillMaxWidth().heightIn(min = Dimens.PlaylistRowHeight)
-            .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.medium)
-            .clickable(onClickLabel = stringResource(R.string.library_open_favorites), onClick = onClick).padding(horizontal = Dimens.Space16),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Filled.Star, null, tint = MaterialTheme.pyusic.favorite)
-        Spacer(Modifier.width(Dimens.Space16))
-        Text(stringResource(R.string.library_favorites), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        Text("$count", style = MaterialTheme.pyusicText.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun PlaylistRow(ref: PlaylistRef, onClick: () -> Unit, onRemove: () -> Unit) {
+private fun PlaylistRow(ref: PlaylistRef, onClick: () -> Unit, vm: LibraryViewModel, app: AppViewModel) {
+    val ctx = LocalContext.current
+    val colors = MaterialTheme.pyusic
     var menu by remember { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = Dimens.PlaylistRowHeight).clickable(onClick = onClick).padding(start = Dimens.ScreenMargin),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(Dimens.MiniCover).background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraSmall), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.QueueMusic, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(Dimens.Space16))
-        Column(Modifier.weight(1f).padding(vertical = Dimens.Space8)) {
-            Text(ref.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(ref.url.removePrefix("https://").removePrefix("http://").removePrefix("www."), style = MaterialTheme.pyusicText.caption,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val kind = stringResource(if (ref.isLocal) R.string.lib_kind_local else R.string.lib_kind_youtube)
+    val sub = if (ref.count != null) kind + " " + Glyphs.SEPARATOR + " " + pluralStringResource(R.plurals.lib_track_count, ref.count, ref.count) else kind
+    val cdMore = stringResource(R.string.lib_more_actions, ref.name)
+    Row(Modifier.fillMaxWidth().heightIn(min = Dimens.PlaylistRowHeight), verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            Modifier.weight(1f)
+                .clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null, onClick = onClick)
+                .heightIn(min = Dimens.PlaylistRowHeight).padding(vertical = Dimens.Space8),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(ref.name, style = MaterialTheme.pyusicText.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, style = MaterialTheme.pyusicText.rowSub, color = colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box {
-            IconButton(onClick = { menu = true }, Modifier.size(Dimens.MinTouch)) { Icon(Icons.Filled.MoreVert, stringResource(R.string.library_more_actions, ref.name)) }
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.library_remove)) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onRemove() })
-            }
+            TuiGlyphButton(Glyphs.MENU, cdMore, onClick = { menu = true })
+            PyusicMenu(
+                menu, { menu = false },
+                buildList {
+                    add(MenuItem(ctx.getString(R.string.lib_menu_play), {
+                        vm.tracksOf(ref) { t -> if (t.isNullOrEmpty()) app.notify(ctx.getString(R.string.lib_playlist_empty)) else app.play(t, 0) }
+                    }, glyph = Glyphs.PLAY))
+                    add(MenuItem(ctx.getString(R.string.lib_menu_download), {
+                        vm.tracksOf(ref) { t -> if (t.isNullOrEmpty()) app.notify(ctx.getString(R.string.lib_playlist_failed)) else app.downloadPlaylist(t) }
+                    }, glyph = Glyphs.DOWNLOADING))
+                    if (ref.isLocal) add(MenuItem(ctx.getString(R.string.lib_menu_rename), { vm.showSheet(LibrarySheet.Rename(ref.index, ref.name)) }))
+                    add(MenuItem(ctx.getString(if (ref.isLocal) R.string.lib_menu_delete else R.string.lib_menu_remove), {
+                        vm.remove(ref) { restore ->
+                            app.notify(ctx.getString(R.string.lib_playlist_removed, ref.name), ctx.getString(R.string.common_undo), restore)
+                        }
+                    }, glyph = Glyphs.CLEAR))
+                },
+            )
         }
     }
-}
-
-@Composable
-private fun AddUrlDialog(submitting: Boolean, onDismiss: () -> Unit, onAdd: (url: String, name: String, setError: (String) -> Unit) -> Unit) {
-    val clipboard = LocalClipboardManager.current
-    var url by remember { mutableStateOf(clipboard.getText()?.text?.trim()?.takeIf { LibraryViewModel.isYouTube(it) } ?: "") }
-    var name by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    val invalidLink = stringResource(R.string.library_invalid_youtube_link)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.library_add)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
-                OutlinedTextField(
-                    url, { url = it.filterNot(Char::isWhitespace); error = null }, label = { Text(stringResource(R.string.library_youtube_link)) }, singleLine = true, isError = error != null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                    supportingText = error?.let { { Text(it) } },
-                    trailingIcon = { IconButton(onClick = { clipboard.getText()?.text?.let { url = it.trim(); error = null } }) { Icon(Icons.Filled.ContentPaste, stringResource(R.string.library_paste)) } },
-                )
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.library_name_optional)) }, singleLine = true)
-                if (submitting) LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !submitting, onClick = {
-                if (!LibraryViewModel.isYouTube(url)) error = invalidLink else onAdd(url, name) { error = it }
-            }) { Text(stringResource(R.string.library_add)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !submitting) { Text(stringResource(R.string.library_cancel)) } },
-    )
 }

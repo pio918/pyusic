@@ -1,0 +1,200 @@
+package com.pyusic.app.ui.settings
+
+import android.text.format.DateUtils
+import android.text.format.Formatter
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pyusic.app.AppGraph
+import com.pyusic.app.AppLanguage
+import com.pyusic.app.R
+import com.pyusic.app.ui.AppViewModel
+import com.pyusic.app.ui.components.TuiDialog
+import com.pyusic.app.ui.library.ScreenHeader
+import com.pyusic.app.ui.theme.Dimens
+import com.pyusic.app.ui.theme.PyusicPalette
+import com.pyusic.app.ui.theme.Palettes
+import com.pyusic.app.ui.theme.pyusic
+import com.pyusic.app.ui.theme.pyusicText
+import com.pyusic.app.ui.tui.Glyphs
+import com.pyusic.app.ui.tui.TuiButton
+import com.pyusic.app.ui.tui.TuiCheckbox
+import com.pyusic.app.ui.tui.TuiPanel
+import com.pyusic.app.ui.tui.TuiRadioRow
+import com.pyusic.app.ui.tui.rememberTuiIndication
+
+private fun themeNameRes(id: String) = when (id) {
+    "tokyo-night" -> R.string.set_theme_tokyo_night
+    "gruvbox" -> R.string.set_theme_gruvbox
+    "nord" -> R.string.set_theme_nord
+    "rose-pine" -> R.string.set_theme_rose_pine
+    "latte" -> R.string.set_theme_latte
+    else -> R.string.set_theme_mocha
+}
+
+/** Settings tab (design 7.10): Language, Theme, Playback, yt-dlp, Downloads, About. */
+@Composable
+fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: SettingsViewModel = viewModel()) {
+    val streamMode by app.streamMode.collectAsStateWithLifecycle()
+    val themeId by AppGraph.themeId.collectAsStateWithLifecycle()
+    val ytdlp by vm.ytdlp.collectAsStateWithLifecycle()
+    val update by vm.update.collectAsStateWithLifecycle()
+    val wifiOnly by vm.wifiOnly.collectAsStateWithLifecycle()
+    val info by vm.info.collectAsStateWithLifecycle()
+    val free by vm.freeBytes.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    val colors = MaterialTheme.pyusic
+    val language = remember { AppLanguage.current() }
+
+    LaunchedEffect(Unit) { vm.refresh() }
+
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = Dimens.Space16)) {
+        ScreenHeader(stringResource(R.string.set_title))
+        Column(Modifier.padding(horizontal = Dimens.ScreenMargin), verticalArrangement = Arrangement.spacedBy(Dimens.PanelGap)) {
+            TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_language)) {
+                Column {
+                    TuiRadioRow(language == "en", { AppLanguage.set("en") }, stringResource(R.string.set_lang_en))
+                    TuiRadioRow(language == "it", { AppLanguage.set("it") }, stringResource(R.string.set_lang_it))
+                }
+            }
+            TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_theme)) {
+                Column {
+                    Palettes.all.forEach { p -> ThemeRow(p, p.id == themeId) { AppGraph.setTheme(p.id) } }
+                }
+            }
+            TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_playback)) {
+                Column {
+                    Text(stringResource(R.string.set_stream_mode), style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.padding(horizontal = Dimens.Space8, vertical = Dimens.Space4))
+                    TuiRadioRow(streamMode == "auto", { app.setStreamMode("auto") }, stringResource(R.string.set_stream_auto), description = stringResource(R.string.set_stream_auto_desc))
+                    TuiRadioRow(streamMode == "opus", { app.setStreamMode("opus") }, stringResource(R.string.set_stream_opus), description = stringResource(R.string.set_stream_opus_desc))
+                    TuiRadioRow(streamMode == "hls", { app.setStreamMode("hls") }, stringResource(R.string.set_stream_hls), description = stringResource(R.string.set_stream_hls_desc))
+                }
+            }
+            TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_ytdlp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
+                    val st = ytdlp
+                    if (st != null) {
+                        val inUse = st.inUse ?: st.bundled
+                        KeyValue(stringResource(R.string.set_ytdlp_version), inUse)
+                        if (st.active != null) KeyValue(stringResource(R.string.set_ytdlp_installed), st.active)
+                        KeyValue(
+                            stringResource(R.string.set_ytdlp_checked),
+                            st.checkedAt?.let { DateUtils.formatDateTime(ctx, (it * 1000).toLong(), DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL) }
+                                ?: stringResource(R.string.set_ytdlp_never),
+                        )
+                        if (st.restartNeeded && update !is UpdateUi.Updated) Notice(stringResource(R.string.set_ytdlp_restart, st.active.orEmpty()), colors.warning)
+                        if (st.lastError != null && update == UpdateUi.Idle) Notice(stringResource(R.string.set_ytdlp_last_failed), colors.warning)
+                    }
+                    when (val u = update) {
+                        UpdateUi.UpToDate -> Notice(stringResource(R.string.set_ytdlp_up_to_date), colors.success, bang = false)
+                        is UpdateUi.Updated -> Notice(stringResource(R.string.set_ytdlp_updated, u.version), colors.success, bang = false)
+                        UpdateUi.Failed -> Notice(stringResource(R.string.set_ytdlp_failed), colors.error)
+                        else -> {}
+                    }
+                    Spacer(Modifier.height(Dimens.Space4))
+                    TuiButton(stringResource(R.string.set_ytdlp_update_now), vm::updateNow, loading = update == UpdateUi.Checking)
+                    TuiCheckbox(ytdlp?.auto ?: true, vm::setAuto, stringResource(R.string.set_ytdlp_auto))
+                }
+            }
+            TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_downloads)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
+                    TuiCheckbox(wifiOnly, vm::setWifiOnly, stringResource(R.string.set_wifi_only))
+                    Text(
+                        stringResource(R.string.set_used) + "  " + stringResource(R.string.set_used_value, Formatter.formatShortFileSize(ctx, info.bytes), info.count, Formatter.formatShortFileSize(ctx, free)),
+                        style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.padding(horizontal = Dimens.Space8),
+                    )
+                    TuiButton(stringResource(R.string.set_remove_all), vm::askRemoveAll, enabled = info.count > 0)
+                }
+            }
+            TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_about)) {
+                Text(stringResource(R.string.set_about_text), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyValue(key: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = Dimens.Space8), horizontalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+        Text(key, style = MaterialTheme.pyusicText.rowSub, color = MaterialTheme.pyusic.dim, modifier = Modifier.weight(0.4f))
+        Text(value, style = MaterialTheme.pyusicText.body, modifier = Modifier.weight(0.6f))
+    }
+}
+
+@Composable
+private fun Notice(text: String, color: androidx.compose.ui.graphics.Color, bang: Boolean = true) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = Dimens.Space8).semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+        Text(if (bang) Glyphs.ERROR else Glyphs.CHECK, style = MaterialTheme.pyusicText.rowSub, color = color, modifier = Modifier.clearAndSetSemantics { })
+        Text(text, style = MaterialTheme.pyusicText.rowSub, color = color)
+    }
+}
+
+/** `(•) Name  ██████` with the theme's own colours as preview (decorative for TalkBack). */
+@Composable
+private fun ThemeRow(p: PyusicPalette, selected: Boolean, onSelect: () -> Unit) {
+    val colors = MaterialTheme.pyusic
+    val name = stringResource(themeNameRes(p.id))
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dimens.MinTouch)
+            .selectable(selected, role = Role.RadioButton, indication = rememberTuiIndication(), interactionSource = null, onClick = onSelect)
+            .padding(horizontal = Dimens.Space8),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.Space12),
+    ) {
+        Text(
+            if (selected) Glyphs.RADIO_ON else Glyphs.RADIO_OFF, style = MaterialTheme.pyusicText.body,
+            color = if (selected) colors.accent else colors.dim, maxLines = 1, softWrap = false, modifier = Modifier.width(32.dp).clearAndSetSemantics { },
+        )
+        Text(name, style = MaterialTheme.pyusicText.body.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal), maxLines = 1, modifier = Modifier.weight(1f))
+        Text(
+            buildAnnotatedString {
+                listOf(p.accent, p.red, p.yellow, p.green, p.cyan, p.magenta).forEach { c -> withStyle(SpanStyle(color = c)) { append("█") } }
+            },
+            style = MaterialTheme.pyusicText.body, maxLines = 1, softWrap = false,
+            modifier = Modifier.background(p.background).padding(horizontal = 4.dp).clearAndSetSemantics { },
+        )
+    }
+}
+
+/** Confirmation dialog of Settings; place it late in the root `Box`. */
+@Composable
+fun SettingsDialogs(app: AppViewModel, vm: SettingsViewModel = viewModel()) {
+    val ask by vm.confirmRemoveAll.collectAsStateWithLifecycle()
+    val info by vm.info.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    TuiDialog(
+        visible = ask,
+        title = stringResource(R.string.set_remove_all_title),
+        message = stringResource(R.string.set_remove_all_message, Formatter.formatShortFileSize(ctx, info.bytes)),
+        confirmLabel = stringResource(R.string.set_remove_all_confirm),
+        cancelLabel = stringResource(R.string.set_cancel),
+        onConfirm = {
+            vm.removeAll {
+                app.clearDownloadStates()
+                app.notify(ctx.getString(R.string.set_removed_all))
+            }
+        },
+        onDismiss = vm::dismissRemoveAll,
+    )
+}

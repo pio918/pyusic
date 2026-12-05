@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Player redesign (prefix sb_) -->
+    <string name="sb_now_playing_title">Now playing</string>
+    <string name="sb_menu_stream">Stream mode…</string>
+    <string name="sb_menu_timer">Sleep timer…</string>
+    <string name="sb_stream_title">Stream mode</string>
+    <string name="sb_timer_cd">Sleep timer: %1$s</string>
+    <string name="sb_timer_custom">Custom (minutes)</string>
+    <string name="sb_timer_set">Set</string>
+    <string name="sb_timer_invalid">Enter a number from 1 to 600.</string>
+    <string name="sb_back10">Back 10 seconds</string>
+    <string name="sb_fwd10">Forward 10 seconds</string>
+    <string name="sb_removed">Removed \"%1$s\"</string>
+    <string name="sb_move_top">Move to top</string>
+    <string name="sb_queue_row_cd">%1$s, %2$s</string>
+</resources>

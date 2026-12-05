@@ -1,21 +1,40 @@
 package com.pyusic.app.ui.player
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pyusic.app.R
@@ -25,141 +44,251 @@ import com.pyusic.app.playback.PlayerState
 import com.pyusic.app.ui.TrackActions
 import com.pyusic.app.ui.components.*
 import com.pyusic.app.ui.theme.Dimens
+import com.pyusic.app.ui.theme.PyusicRect
 import com.pyusic.app.ui.theme.pyusic
 import com.pyusic.app.ui.theme.pyusicText
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CornerSize
+import com.pyusic.app.ui.tui.Glyphs
+import com.pyusic.app.ui.tui.TuiGlyphButton
+import kotlinx.coroutines.delay
+
+private const val ARROW_UP = "↑"
+private const val ARROW_DOWN = "↓"
+
+/** A queue entry with a key that stays the same while it is moved (id + n-th occurrence of that id). */
+private data class QItem(val key: String, val track: Track)
+
+private fun keyed(queue: List<Track>): List<QItem> {
+    val seen = HashMap<String, Int>()
+    return queue.map { t -> QItem("${t.id}#${seen.merge(t.id, 1, Int::plus)}", t) }
+}
+
+/** Drag in progress: the item with [key] is carried from index [from]; [to] is where it would land. */
+private class DragState {
+    var key by mutableStateOf<String?>(null)
+    var from by mutableIntStateOf(0)
+    var to by mutableIntStateOf(0)
+    var startOffset by mutableIntStateOf(0)     // viewport offset of the item when the drag began
+    var accum by mutableFloatStateOf(0f)        // finger movement since then
+}
 
 /**
- * Queue: previous tracks, the current one and "up next". Swipe or ⋮ to remove / move; tap to jump.
- * Deviation from the spec: a panel drawn in the player's own window instead of a ModalBottomSheet (a separate
- * dialog window hides the Undo snackbar and swallows its taps).
+ * Queue as an in-window sheet (the Undo snackbar stays visible and tappable). The current track is highlighted; the others are
+ * reordered by dragging the `∷` handle (own implementation on LazyColumn) or with "Move up/Move down" in the row menu (also
+ * TalkBack custom actions); swipe or the menu removes with Undo; tap jumps to the track.
  */
 @Composable
-fun QueuePanel(visible: Boolean, state: PlayerState, player: PlayerController, actions: TrackActions, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun QueueSheet(visible: Boolean, state: PlayerState, player: PlayerController, actions: TrackActions, onDismiss: () -> Unit) {
+    PyusicSheet(
+        visible, onDismiss,
+        pluralStringResource(R.plurals.player_queue_count, state.queue.size, state.queue.size),
+        scrollable = false,
+    ) {
+        if (state.queue.isEmpty()) StatusView(StatusKind.Empty, stringResource(R.string.player_queue_empty))
+        else QueueList(state, player, actions)
+    }
+}
+
+@Composable
+private fun QueueList(state: PlayerState, player: PlayerController, actions: TrackActions) {
     val reduce = rememberReduceMotion()
-    androidx.activity.compose.BackHandler(visible, onDismiss)
-    Box(modifier.fillMaxSize()) {
-        AnimatedVisibility(visible, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f)).clickable(
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
-                onClickLabel = stringResource(R.string.player_close_queue), onClick = onDismiss,
-            ))
+    val haptic = LocalHapticFeedback.current
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (state.index - 1).coerceAtLeast(0))
+    val items = remember(state.queue) { keyed(state.queue) }
+    val drag = remember { DragState() }
+    // After a drop the list keeps the new order until the controller reports it (no flash of the old order)
+    var settled by remember { mutableStateOf<List<QItem>?>(null) }
+    LaunchedEffect(state.queue) { settled = null }
+    LaunchedEffect(settled) { if (settled != null) { delay(1500); settled = null } }
+    val dragKey = drag.key
+    val display = when {
+        dragKey != null && drag.from in items.indices -> items.toMutableList().apply { add(drag.to.coerceIn(0, lastIndex), removeAt(drag.from)) }
+        settled != null -> settled!!
+        else -> items
+    }
+    val currentKey = items.getOrNull(state.index)?.key
+
+    fun retarget() {
+        val k = drag.key ?: return
+        val infos = listState.layoutInfo.visibleItemsInfo
+        val me = infos.firstOrNull { it.key == k } ?: return
+        val center = drag.startOffset + drag.accum + me.size / 2f
+        val hit = infos.firstOrNull { it.key != k && center >= it.offset && center < it.offset + it.size } ?: return
+        if (hit.index != drag.to) drag.to = hit.index
+    }
+
+    fun finish() {
+        if (drag.key == null) return
+        if (drag.from != drag.to) {
+            settled = display
+            player.moveInQueue(drag.from, drag.to)
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
-        AnimatedVisibility(
-            visible, Modifier.align(Alignment.BottomCenter),
-            enter = if (reduce) fadeIn(tween(200)) else slideInVertically(tween(300)) { it },
-            exit = if (reduce) fadeOut(tween(200)) else slideOutVertically(tween(250)) { it },
-        ) {
-            Surface(
-                Modifier.fillMaxWidth().fillMaxHeight(0.75f),
-                shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)),
-                color = MaterialTheme.colorScheme.surface,
-            ) {
-                Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = Dimens.Space12).size(32.dp, 4.dp)
-                        .background(MaterialTheme.colorScheme.outline, CircleShape))
-                    Row(Modifier.padding(horizontal = Dimens.ScreenMargin, vertical = Dimens.Space8), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            pluralStringResource(R.plurals.player_queue_count, state.queue.size, state.queue.size),
-                            style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f),
-                        )
-                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, stringResource(R.string.player_close_queue)) }
-                    }
-                    if (state.queue.isEmpty()) {
-                        StatusView(StatusKind.Empty, stringResource(R.string.player_queue_empty))
-                    } else {
-                        // swipe state is saved per key: bump the generation after a removal so an Undo re-insert starts clean
-                        var generation by remember { mutableIntStateOf(0) }
-                        val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.index.coerceAtLeast(0))
-                        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.Space32)) {
-                            itemsIndexed(state.queue, key = { i, t -> "${t.id}#$i#$generation" }) { i, t ->
-                                val label = when {
-                                    i == 0 && i < state.index -> stringResource(R.string.player_label_played)
-                                    i == state.index -> stringResource(R.string.player_label_now)
-                                    i == state.index + 1 -> stringResource(R.string.player_label_next)
-                                    else -> null
-                                }
-                                if (label != null) Text(label, style = MaterialTheme.pyusicText.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = Dimens.ScreenMargin, vertical = Dimens.Space8))
-                                QueueRow(t, i, state, player, actions) { generation++ }
-                            }
-                        }
-                    }
-                }
+        drag.key = null
+        drag.accum = 0f
+    }
+
+    // auto-scroll near the top/bottom edge while dragging
+    val edge = with(LocalDensity.current) { 48.dp.toPx() }
+    LaunchedEffect(dragKey) {
+        if (dragKey == null) return@LaunchedEffect
+        while (true) {
+            withFrameNanos { }
+            val me = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == dragKey } ?: continue
+            val center = drag.startOffset + drag.accum + me.size / 2f
+            val viewport = (listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset).toFloat()
+            when {
+                center < edge -> listState.scrollBy(-14f)
+                center > viewport - edge -> listState.scrollBy(14f)
             }
+            retarget()
+        }
+    }
+
+    LazyColumn(state = listState, modifier = Modifier.fillMaxWidth()) {
+        itemsIndexed(display, key = { _, it -> it.key }) { i, item ->
+            val isDragged = item.key == dragKey
+            QueueRow(
+                item = item, index = i, lastIndex = display.lastIndex, isCurrent = item.key == currentKey,
+                isPlaying = state.isPlaying, dragged = isDragged, player = player, actions = actions,
+                modifier = Modifier
+                    .then(if (!reduce && !isDragged) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = tween(100)) else Modifier)
+                    .graphicsLayer {
+                        if (isDragged) {
+                            val natural = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == item.key }?.offset
+                            translationY = if (natural != null) drag.startOffset + drag.accum - natural else 0f
+                        }
+                    },
+                handleModifier = Modifier.pointerInput(item.key) {
+                    detectDragGestures(
+                        onDragStart = {
+                            val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == item.key } ?: return@detectDragGestures
+                            drag.from = info.index; drag.to = info.index; drag.startOffset = info.offset; drag.accum = 0f
+                            drag.key = item.key
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        },
+                        onDragEnd = { finish() },
+                        onDragCancel = { finish() },
+                    ) { change, amount ->
+                        change.consume()
+                        drag.accum += amount.y
+                        retarget()
+                    }
+                },
+                onMove = { from, to -> player.moveInQueue(from, to) },
+            )
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QueueRow(t: Track, i: Int, state: PlayerState, player: PlayerController, actions: TrackActions, onRemoved: () -> Unit) {
-    val isCurrent = i == state.index
+private fun QueueRow(
+    item: QItem,
+    index: Int,
+    lastIndex: Int,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+    dragged: Boolean,
+    player: PlayerController,
+    actions: TrackActions,
+    modifier: Modifier,
+    handleModifier: Modifier,
+    onMove: (Int, Int) -> Unit,
+) {
+    val t = item.track
+    val colors = MaterialTheme.pyusic
     var menu by remember { mutableStateOf(false) }
-    val playingColor = MaterialTheme.pyusic.playing
-    val removedMsg = stringResource(R.string.player_removed_from_queue)
+    val removedMsg = stringResource(R.string.sb_removed, t.title)
     val undoLabel = stringResource(R.string.player_undo)
-    val swipe = rememberSwipeToDismissBoxState()
-    var removed by remember { mutableStateOf(false) }    // the swipe must remove exactly once
-    LaunchedEffect(swipe.currentValue) {
-        if (swipe.currentValue != SwipeToDismissBoxValue.Settled && !removed) {
+    var removed by remember(item.key) { mutableStateOf(false) }
+    val remove = {
+        if (!removed && !isCurrent) {
             removed = true
-            player.removeFromQueue(i)
-            onRemoved()
-            val size = state.queue.size
+            val size = lastIndex + 1
+            player.removeFromQueue(index)
             actions.notify(removedMsg, undoLabel) {
                 player.enqueue(t, false)
-                if (i < size - 1) player.moveInQueue(size - 1, i)
+                if (index < size - 1) player.moveInQueue(size - 1, index)
             }
         }
     }
+    val moveUp = stringResource(R.string.player_move_up)
+    val moveDown = stringResource(R.string.player_move_down)
+    val removeLabel = stringResource(R.string.player_remove)
+    val a11yMoves = buildList {
+        if (index > 0) add(CustomAccessibilityAction(moveUp) { onMove(index, index - 1); true })
+        if (index < lastIndex) add(CustomAccessibilityAction(moveDown) { onMove(index, index + 1); true })
+    }
+    val swipe = rememberSwipeToDismissBoxState(confirmValueChange = { v -> if (v != SwipeToDismissBoxValue.Settled) remove(); false })
+    val stateText = when {
+        isCurrent && isPlaying -> stringResource(R.string.cd_now_playing)
+        isCurrent -> stringResource(R.string.cd_now_paused)
+        t.dead -> stringResource(R.string.cd_dead)
+        else -> ""
+    }
+    val bg = if (isCurrent || dragged) colors.selection else MaterialTheme.colorScheme.background
     SwipeToDismissBox(
         state = swipe,
-        enableDismissFromStartToEnd = !isCurrent, enableDismissFromEndToStart = !isCurrent,
+        modifier = modifier,
+        enableDismissFromStartToEnd = !isCurrent && !dragged, enableDismissFromEndToStart = !isCurrent && !dragged,
         backgroundContent = {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = Dimens.Space24)) {
-                Icon(Icons.Filled.Delete, null, Modifier.align(if (swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd), tint = MaterialTheme.colorScheme.onErrorContainer)
+            Box(Modifier.fillMaxSize().background(colors.panel).padding(horizontal = Dimens.Space24), contentAlignment = Alignment.CenterEnd) {
+                Text(Glyphs.CLEAR, style = MaterialTheme.pyusicText.glyphMid, color = colors.error, modifier = Modifier.clearAndSetSemantics { })
             }
         },
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = Dimens.QueueRowHeight)
-                .background(if (isCurrent) MaterialTheme.pyusic.playingContainer else MaterialTheme.colorScheme.surface)
-                .drawBehind { if (isCurrent) drawRect(playingColor, size = Size(3.dp.toPx(), size.height)) }
-                .clickable(onClickLabel = stringResource(R.string.player_play_from_here)) { player.skipTo(i) }
-                .padding(start = Dimens.ScreenMargin),
+            Modifier.fillMaxWidth().heightIn(min = Dimens.QueueRowHeight).background(bg, PyusicRect)
+                .let { if (dragged) it.border(Dimens.Border, colors.accent, PyusicRect) else it },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CoverImage(t, Dimens.QueueCover, MaterialTheme.shapes.extraSmall, dimmed = t.dead)
-            Spacer(Modifier.width(Dimens.Space12))
-            Column(Modifier.weight(1f).padding(vertical = Dimens.Space8)) {
-                Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = when { t.dead -> MaterialTheme.pyusic.dead; isCurrent -> playingColor; else -> MaterialTheme.colorScheme.onSurface })
-                Text(t.subtitle(), style = MaterialTheme.pyusicText.trackSubtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (isCurrent) {
+                Box(Modifier.width(Dimens.DragHandleWidth).heightIn(min = Dimens.QueueRowHeight).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+                    Text(Glyphs.CURRENT_BAR + if (isPlaying) Glyphs.PLAY else Glyphs.PAUSE, style = MaterialTheme.pyusicText.body, color = colors.accent, maxLines = 1, softWrap = false)
+                }
+            } else {
+                val dragDesc = stringResource(R.string.cd_drag)
+                Box(
+                    Modifier.width(Dimens.DragHandleWidth).heightIn(min = Dimens.QueueRowHeight).then(handleModifier)
+                        .semantics { contentDescription = dragDesc; customActions = a11yMoves },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(Glyphs.DRAG, style = MaterialTheme.pyusicText.glyphMid, color = colors.dim, modifier = Modifier.clearAndSetSemantics { })
+                }
             }
-            if (isCurrent) Text(if (state.isPlaying) com.pyusic.app.ui.tui.Glyphs.PLAY else com.pyusic.app.ui.tui.Glyphs.PAUSE, color = playingColor)
-            if (t.dead) Icon(Icons.Filled.Cancel, stringResource(R.string.player_unavailable), Modifier.size(24.dp), tint = MaterialTheme.pyusic.dead)
+            val rowDesc = stringResource(R.string.sb_queue_row_cd, t.title, t.subtitle())
+            Column(
+                Modifier.weight(1f).heightIn(min = Dimens.QueueRowHeight)
+                    .clickable(onClickLabel = stringResource(R.string.player_play_from_here)) { if (!isCurrent) player.skipTo(index) }
+                    .semantics { contentDescription = rowDesc; stateDescription = stateText; customActions = a11yMoves + CustomAccessibilityAction(removeLabel) { remove(); true } }
+                    .padding(vertical = Dimens.Space8),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    (if (t.dead) Glyphs.DEAD + " " else "") + t.title,
+                    style = MaterialTheme.pyusicText.rowTitle.let { if (isCurrent) it.copy(fontWeight = FontWeight.Bold) else it },
+                    color = when { t.dead -> colors.dead; isCurrent -> colors.accent; else -> MaterialTheme.colorScheme.onBackground },
+                    textDecoration = if (t.dead) TextDecoration.LineThrough else null,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clearAndSetSemantics { },
+                )
+                Text(t.subtitle(), style = MaterialTheme.pyusicText.rowSub, color = colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics { })
+            }
             Box {
-                IconButton(onClick = { menu = true }, Modifier.size(Dimens.MinTouch)) {
-                    Icon(Icons.Filled.MoreVert, stringResource(R.string.player_track_actions, t.title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(if (isCurrent) stringResource(R.string.player_skip) else stringResource(R.string.player_play)) },
-                        leadingIcon = { Icon(if (isCurrent) Icons.Filled.SkipNext else Icons.Filled.PlayArrow, null) },
-                        onClick = { menu = false; if (isCurrent) player.next() else player.skipTo(i) })
-                    if (i > 0) DropdownMenuItem(text = { Text(stringResource(R.string.player_move_up)) }, leadingIcon = { Icon(Icons.Filled.KeyboardArrowUp, null) }, onClick = { menu = false; player.moveInQueue(i, i - 1) })
-                    if (i < state.queue.lastIndex) DropdownMenuItem(text = { Text(stringResource(R.string.player_move_down)) }, leadingIcon = { Icon(Icons.Filled.KeyboardArrowDown, null) }, onClick = { menu = false; player.moveInQueue(i, i + 1) })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.player_remove)) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                        onClick = { menu = false; player.removeFromQueue(i) })
-                }
+                TuiGlyphButton(Glyphs.MENU, stringResource(R.string.player_track_actions, t.title), onClick = { menu = true })
+                PyusicMenu(
+                    menu, { menu = false },
+                    buildList {
+                        add(
+                            if (isCurrent) MenuItem(stringResource(R.string.player_skip), { player.next() }, glyph = Glyphs.NEXT)
+                            else MenuItem(stringResource(R.string.player_play), { player.skipTo(index) }, glyph = Glyphs.PLAY),
+                        )
+                        if (index > 0) add(MenuItem(stringResource(R.string.sb_move_top), { onMove(index, 0) }, glyph = ARROW_UP))
+                        if (index > 0) add(MenuItem(moveUp, { onMove(index, index - 1) }, glyph = ARROW_UP))
+                        if (index < lastIndex) add(MenuItem(moveDown, { onMove(index, index + 1) }, glyph = ARROW_DOWN))
+                        if (!isCurrent) add(MenuItem(removeLabel, { remove() }, glyph = Glyphs.CLEAR))
+                    },
+                )
             }
         }
     }

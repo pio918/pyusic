@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Playlist screen (prefix plc_) -->
+    <string name="plc_title_cd">Playlist %1$s</string>
+    <plurals name="plc_track_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <string name="plc_downloaded_count">%1$d/%2$d</string>
+    <string name="plc_filter_cd">Filter tracks</string>
+    <string name="plc_filter_placeholder">Filter tracks</string>
+    <string name="plc_play">Play</string>
+    <string name="plc_shuffle">Shuffle</string>
+    <string name="plc_download">Download</string>
+    <string name="plc_downloaded">Downloaded</string>
+    <string name="plc_tracks_panel">Tracks</string>
+    <string name="plc_empty_local">This playlist is empty. Use ⋮ on any track, then Add to playlist.</string>
+    <string name="plc_empty_remote">No tracks.</string>
+    <string name="plc_empty_favorites">No favorites yet. Tap ◇ on a track.</string>
+    <string name="plc_no_match">No tracks match “%1$s”</string>
+    <string name="plc_refreshing">Refreshing…</string>
+    <string name="plc_offline_saved">offline · saved copy</string>
+    <string name="plc_refresh_failed">Couldn\'t refresh · showing saved copy</string>
+    <string name="plc_load_error">Couldn\'t load this playlist.</string>
+    <string name="plc_retry">Retry</string>
+
+    <!-- Selection and menus -->
+    <plurals name="plc_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="plc_select">Select</string>
+    <string name="plc_select_all">All</string>
+    <string name="plc_select_exit">Exit selection</string>
+    <string name="plc_sel_playlist">Playlist</string>
+    <string name="plc_sel_queue">Queue</string>
+    <string name="plc_sel_download">Download selected</string>
+    <string name="plc_sel_more">More actions for the selection</string>
+    <string name="plc_sel_play_next">Play next</string>
+    <string name="plc_sel_favorite">Add to favorites</string>
+    <string name="plc_remove">Remove from playlist</string>
+    <string name="plc_move_up">Move up</string>
+    <string name="plc_move_down">Move down</string>
+    <plurals name="plc_removed">
+        <item quantity="one">Removed %1$d track</item>
+        <item quantity="other">Removed %1$d tracks</item>
+    </plurals>
+    <string name="plc_op_failed">Couldn\'t change the playlist</string>
+
+    <!-- Screen menu, rename, delete -->
+    <string name="plc_menu_rename">Rename</string>
+    <string name="plc_menu_delete">Delete playlist</string>
+    <string name="plc_menu_refresh">Refresh</string>
+    <string name="plc_rename_title">Rename playlist</string>
+    <string name="plc_rename_save">Save</string>
+    <string name="plc_rename_cancel">Cancel</string>
+    <string name="plc_name">Name</string>
+    <string name="plc_name_exists">A playlist with this name already exists.</string>
+    <string name="plc_delete_title">Delete playlist</string>
+    <string name="plc_delete_message">Delete “%1$s”? The tracks themselves are not deleted.</string>
+    <string name="plc_delete_confirm">Delete</string>
+    <string name="plc_deleted">Deleted “%1$s”</string>
+    <string name="plc_pick_empty">You have no local playlists yet.</string>
+
+    <!-- Search screen (prefix sc_) -->
+    <string name="sc_title">Search</string>
+    <string name="sc_placeholder">Search YouTube</string>
+    <string name="sc_idle_hint">Type to search YouTube.</string>
+    <string name="sc_searching">searching…</string>
+    <string name="sc_results_panel">Results</string>
+    <string name="sc_no_results">No results for “%1$s”.</string>
+    <string name="sc_error">Couldn\'t search. Check your connection.</string>
+    <string name="sc_offline">Search needs a connection.</string>
+    <string name="sc_retry">Retry</string>
+    <string name="sc_recent_panel">Recent</string>
+    <string name="sc_history_clear">Clear</string>
+    <string name="sc_history_remove_cd">Remove %1$s from recent searches</string>
+    <string name="sc_history_cleared">Recent searches cleared</string>
+</resources>

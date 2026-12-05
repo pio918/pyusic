@@ -115,6 +115,20 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
     }
 
     override suspend fun downloadsInfo() = call("downloads_info").let { DownloadsInfo(it.optLong("bytes"), it.optInt("count")) }
+    override suspend fun downloadsList(): List<DownloadedTrack> {
+        val a = call("downloads_list").getJSONArray("tracks")
+        val tracks = a.tracks()
+        return List(tracks.size) { DownloadedTrack(tracks[it], a.getJSONObject(it).optLong("size")) }
+    }
+
+    override suspend fun downloadsWifiOnly(): Boolean = withContext(io) {
+        JSONArray("[" + api.callAttr("setting", "downloads_wifi_only", "true").toString() + "]").getBoolean(0)
+    }
+
+    override suspend fun setDownloadsWifiOnly(enabled: Boolean) {
+        withContext(io) { api.callAttr("set_setting", "downloads_wifi_only", enabled.toString()) }
+    }
+
     override suspend fun removeDownload(id: String) { withContext(io) { api.callAttr("download_remove", id) } }
     override suspend fun removeAllDownloads() { withContext(io) { api.callAttr("download_remove_all") } }
     override suspend fun favorites(): List<Track> = call("favorites").getJSONArray("tracks").tracks()
@@ -139,5 +153,14 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
 
     override suspend fun setTheme(id: String) {
         withContext(io) { api.callAttr("set_setting", "theme", JSONObject.quote(id)) }
+    }
+
+    override suspend fun searchHistory(): List<String> = withContext(io) {
+        val a = JSONArray("[" + api.callAttr("setting", "search_history", "[]").toString() + "]").optJSONArray(0)
+        if (a == null) emptyList() else List(a.length()) { a.optString(it) }.filter { it.isNotBlank() }
+    }
+
+    override suspend fun setSearchHistory(items: List<String>) {
+        withContext(io) { api.callAttr("set_setting", "search_history", JSONArray(items).toString()) }
     }
 }

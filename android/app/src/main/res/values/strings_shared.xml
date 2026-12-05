@@ -81,4 +81,5 @@
     <string name="gallery_t_cjk">夜に駆ける - YOASOBI</string>
     <string name="gallery_ch_a">Daft Punk</string>
     <string name="gallery_ch_b">M83</string>
+    <string name="dl_wifi_only_blocked">Downloads wait for Wi-Fi. Change this in Settings.</string>
 </resources>

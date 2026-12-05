@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Schermata playlist (prefisso plc_) -->
+    <string name="plc_title_cd">Playlist %1$s</string>
+    <plurals name="plc_track_count">
+        <item quantity="one">%1$d brano</item>
+        <item quantity="other">%1$d brani</item>
+    </plurals>
+    <string name="plc_downloaded_count">%1$d/%2$d</string>
+    <string name="plc_filter_cd">Filtra i brani</string>
+    <string name="plc_filter_placeholder">Filtra brani</string>
+    <string name="plc_play">Riproduci</string>
+    <string name="plc_shuffle">Casuale</string>
+    <string name="plc_download">Scarica</string>
+    <string name="plc_downloaded">Scaricata</string>
+    <string name="plc_tracks_panel">Brani</string>
+    <string name="plc_empty_local">Questa playlist è vuota. Usa ⋮ su un brano, poi Aggiungi a playlist.</string>
+    <string name="plc_empty_remote">Nessun brano.</string>
+    <string name="plc_empty_favorites">Nessun preferito. Tocca ◇ su un brano.</string>
+    <string name="plc_no_match">Nessun brano corrisponde a “%1$s”</string>
+    <string name="plc_refreshing">Aggiornamento…</string>
+    <string name="plc_offline_saved">offline · copia salvata</string>
+    <string name="plc_refresh_failed">Aggiornamento non riuscito · copia salvata</string>
+    <string name="plc_load_error">Impossibile caricare questa playlist.</string>
+    <string name="plc_retry">Riprova</string>
+
+    <plurals name="plc_selected">
+        <item quantity="one">%1$d selezionato</item>
+        <item quantity="other">%1$d selezionati</item>
+    </plurals>
+    <string name="plc_select">Seleziona</string>
+    <string name="plc_select_all">Tutti</string>
+    <string name="plc_select_exit">Esci dalla selezione</string>
+    <string name="plc_sel_playlist">Playlist</string>
+    <string name="plc_sel_queue">Coda</string>
+    <string name="plc_sel_download">Scarica la selezione</string>
+    <string name="plc_sel_more">Altre azioni per la selezione</string>
+    <string name="plc_sel_play_next">Riproduci dopo</string>
+    <string name="plc_sel_favorite">Aggiungi ai preferiti</string>
+    <string name="plc_remove">Rimuovi dalla playlist</string>
+    <string name="plc_move_up">Sposta su</string>
+    <string name="plc_move_down">Sposta giù</string>
+    <plurals name="plc_removed">
+        <item quantity="one">Rimosso %1$d brano</item>
+        <item quantity="other">Rimossi %1$d brani</item>
+    </plurals>
+    <string name="plc_op_failed">Impossibile modificare la playlist</string>
+
+    <string name="plc_menu_rename">Rinomina</string>
+    <string name="plc_menu_delete">Elimina playlist</string>
+    <string name="plc_menu_refresh">Aggiorna</string>
+    <string name="plc_rename_title">Rinomina playlist</string>
+    <string name="plc_rename_save">Salva</string>
+    <string name="plc_rename_cancel">Annulla</string>
+    <string name="plc_name">Nome</string>
+    <string name="plc_name_exists">Esiste già una playlist con questo nome.</string>
+    <string name="plc_delete_title">Elimina playlist</string>
+    <string name="plc_delete_message">Eliminare “%1$s”? I brani in sé non vengono cancellati.</string>
+    <string name="plc_delete_confirm">Elimina</string>
+    <string name="plc_deleted">Eliminata “%1$s”</string>
+    <string name="plc_pick_empty">Non hai ancora playlist locali.</string>
+
+    <!-- Schermata ricerca (prefisso sc_) -->
+    <string name="sc_title">Cerca</string>
+    <string name="sc_placeholder">Cerca su YouTube</string>
+    <string name="sc_idle_hint">Scrivi per cercare su YouTube.</string>
+    <string name="sc_searching">ricerca in corso…</string>
+    <string name="sc_results_panel">Risultati</string>
+    <string name="sc_no_results">Nessun risultato per “%1$s”.</string>
+    <string name="sc_error">Ricerca non riuscita. Controlla la connessione.</string>
+    <string name="sc_offline">La ricerca richiede una connessione.</string>
+    <string name="sc_retry">Riprova</string>
+    <string name="sc_recent_panel">Recenti</string>
+    <string name="sc_history_clear">Svuota</string>
+    <string name="sc_history_remove_cd">Rimuovi %1$s dalle ricerche recenti</string>
+    <string name="sc_history_cleared">Ricerche recenti svuotate</string>
+</resources>

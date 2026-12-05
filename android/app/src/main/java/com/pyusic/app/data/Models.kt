@@ -34,4 +34,7 @@ data class YtdlpStatus(
 data class DownloadProgress(val done: Int, val failed: Int, val total: Int, val running: Boolean)
 data class DownloadsInfo(val bytes: Long, val count: Int)
 
+/** A track kept offline, with the size of its file in bytes. */
+data class DownloadedTrack(val track: Track, val bytes: Long)
+
 data class PlaylistContent(val title: String, val tracks: List<Track>, val stale: Boolean = false)

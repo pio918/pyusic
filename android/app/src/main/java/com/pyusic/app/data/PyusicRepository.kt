@@ -36,6 +36,11 @@ interface PyusicRepository {
     // ---- offline downloads ----
     suspend fun downloadStates(ids: List<String>): Map<String, String>          // absent|queued|downloading|done|error
     suspend fun downloadsInfo(): DownloadsInfo
+    /** Tracks kept offline (newest first) with their file size. */
+    suspend fun downloadsList(): List<DownloadedTrack>
+    /** Setting `downloads_wifi_only` (default true): the download service should wait for Wi-Fi. */
+    suspend fun downloadsWifiOnly(): Boolean
+    suspend fun setDownloadsWifiOnly(enabled: Boolean)
     suspend fun removeDownload(id: String)
     suspend fun removeAllDownloads()
     suspend fun removePlaylist(index: Int)
@@ -49,4 +54,8 @@ interface PyusicRepository {
     /** Theme id (`mocha`, `tokyo-night`, `gruvbox`, `nord`, `rose-pine`, `latte`), setting key `theme`. */
     suspend fun theme(): String
     suspend fun setTheme(id: String)
+
+    /** Search history (setting key `search_history`, newest first, strings). */
+    suspend fun searchHistory(): List<String>
+    suspend fun setSearchHistory(items: List<String>)
 }

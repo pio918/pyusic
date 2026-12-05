@@ -78,6 +78,10 @@ def test_download_roundtrip_with_fake_downloader(facade):
     assert json.loads(api.download_progress())["running"] is False
     assert json.loads(api.download_states(json.dumps(["v1", "v7"])))["states"] == {"v1": "done", "v7": "absent"}
     assert json.loads(api.downloads_info()) == {"ok": True, "bytes": 1000, "count": 2}
+    lst = json.loads(api.downloads_list())
+    assert lst["ok"] and sorted(t["id"] for t in lst["tracks"]) == ["v1", "v2"]
+    t1 = next(t for t in lst["tracks"] if t["id"] == "v1")
+    assert t1["title"] and t1["size"] == 500 and t1["dead"] is False and "fav" in t1
     api.download_remove("v1")
     assert json.loads(api.downloads_info())["count"] == 1
     api.download_remove_all()

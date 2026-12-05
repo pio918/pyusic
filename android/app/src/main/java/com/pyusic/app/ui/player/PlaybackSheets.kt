@@ -2,22 +2,118 @@ package com.pyusic.app.ui.player
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.pyusic.app.R
+import com.pyusic.app.ui.components.PyusicSheet
 import com.pyusic.app.ui.theme.Dimens
+import com.pyusic.app.ui.theme.pyusic
 import com.pyusic.app.ui.theme.pyusicText
+import com.pyusic.app.ui.tui.Glyphs
+import com.pyusic.app.ui.tui.TuiButton
+import com.pyusic.app.ui.tui.TuiTextField
 
-/** "Riproduzione" sheet: stream quality and entry to the sleep timer. */
-@OptIn(ExperimentalMaterial3Api::class)
+private const val MAX_TIMER_MIN = 600
+private val TIMER_PRESETS = listOf(15, 30, 45, 60)
+
+/** Stream mode sheet: `(•) Auto  ( ) Opus  ( ) HLS`, each with a one-line description. Place it last in the root Box. */
+@Composable
+fun StreamModeSheet(visible: Boolean, streamMode: String, onStreamMode: (String) -> Unit, onDismiss: () -> Unit) {
+    val colors = MaterialTheme.pyusic
+    PyusicSheet(visible, onDismiss, stringResource(R.string.sb_stream_title)) {
+        listOf(
+            Triple("auto", R.string.player_stream_auto, R.string.player_stream_auto_desc),
+            Triple("opus", R.string.player_stream_opus, R.string.player_stream_opus_desc),
+            Triple("hls", R.string.player_stream_hls, R.string.player_stream_hls_desc),
+        ).forEach { (mode, label, desc) ->
+            val on = streamMode == mode
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = Dimens.TrackRowHeight)
+                    .semantics(mergeDescendants = true) { selected = on }
+                    .clickable(role = Role.RadioButton) { onStreamMode(mode); onDismiss() },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (on) Glyphs.RADIO_ON else Glyphs.RADIO_OFF, style = MaterialTheme.pyusicText.body,
+                    color = if (on) colors.accent else colors.dim, modifier = Modifier.clearAndSetSemantics { },
+                )
+                Spacer(Modifier.width(Dimens.Space12))
+                Column(Modifier.padding(vertical = Dimens.Space8)) {
+                    Text(stringResource(label), style = MaterialTheme.pyusicText.rowTitle)
+                    Text(stringResource(desc), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Sleep timer sheet: presets, a custom number of minutes and "Cancel timer". "End of track" is out of scope for now.
+ * Place it last in the root Box.
+ */
+@Composable
+fun TimerSheet(visible: Boolean, sleepLeftMin: Int, onSet: (Int) -> Unit, onDismiss: () -> Unit) {
+    val colors = MaterialTheme.pyusic
+    var custom by remember(visible) { mutableStateOf("") }
+    var invalid by remember(visible) { mutableStateOf(false) }
+    val apply = {
+        val m = custom.trim().toIntOrNull()
+        if (m == null || m !in 1..MAX_TIMER_MIN) invalid = true else { onSet(m); onDismiss() }
+    }
+    PyusicSheet(visible, onDismiss, stringResource(R.string.player_sleep_timer)) {
+        if (sleepLeftMin > 0) {
+            Text(
+                stringResource(R.string.player_sleep_active_left, sleepLeftMin), style = MaterialTheme.pyusicText.body,
+                color = colors.accent, modifier = Modifier.padding(vertical = Dimens.Space8),
+            )
+        }
+        TIMER_PRESETS.forEach { m -> TimerRow(stringResource(R.string.player_minutes, m), true) { onSet(m); onDismiss() } }
+        Text(
+            stringResource(R.string.sb_timer_custom), style = MaterialTheme.pyusicText.label, color = colors.dim,
+            modifier = Modifier.padding(top = Dimens.Space8, bottom = Dimens.Space4),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.Space8), verticalAlignment = Alignment.Top) {
+            TuiTextField(
+                custom, { custom = it.filter(Char::isDigit).take(3); invalid = false }, Modifier.weight(1f),
+                error = if (invalid) stringResource(R.string.sb_timer_invalid) else null,
+                imeAction = ImeAction.Done, onImeAction = apply, keyboardType = KeyboardType.Number,
+            )
+            TuiButton(stringResource(R.string.sb_timer_set), apply, primary = true, enabled = custom.isNotEmpty())
+        }
+        Spacer(Modifier.height(Dimens.Space4))
+        TimerRow(stringResource(R.string.player_cancel_timer), sleepLeftMin > 0) { onSet(0); onDismiss() }
+    }
+}
+
+@Composable
+private fun TimerRow(label: String, enabled: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.pyusic
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dimens.MinTouch)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(Glyphs.OPEN, style = MaterialTheme.pyusicText.body, color = colors.dim, modifier = Modifier.clearAndSetSemantics { })
+        Spacer(Modifier.width(Dimens.Space12))
+        Text(label, style = MaterialTheme.pyusicText.body, color = if (enabled) MaterialTheme.colorScheme.onBackground else colors.frame)
+    }
+}
+
+/**
+ * Old entry points (still used by the Library screen until it is rewritten). They draw their own sheet over the area of
+ * the caller, so they are only correct when the caller fills the window; prefer [StreamModeSheet] / [TimerSheet].
+ */
 @Composable
 fun PlaybackSettingsSheet(
     streamMode: String,
@@ -26,64 +122,10 @@ fun PlaybackSettingsSheet(
     onOpenTimer: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.padding(bottom = Dimens.Space24).navigationBarsPadding()) {
-            Text(stringResource(R.string.player_playback), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = Dimens.ScreenMargin, vertical = Dimens.Space8))
-            Text(stringResource(R.string.player_stream_quality), style = MaterialTheme.pyusicText.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Dimens.ScreenMargin, vertical = Dimens.Space8))
-            listOf(
-                Triple("auto", stringResource(R.string.player_stream_auto), stringResource(R.string.player_stream_auto_desc)),
-                Triple("opus", stringResource(R.string.player_stream_opus), stringResource(R.string.player_stream_opus_desc)),
-                Triple("hls", stringResource(R.string.player_stream_hls), stringResource(R.string.player_stream_hls_desc)),
-            ).forEach { (mode, label, desc) ->
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                        .semantics(mergeDescendants = true) {}
-                        .clickable(role = Role.RadioButton) { onStreamMode(mode) }
-                        .padding(horizontal = Dimens.ScreenMargin),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = streamMode == mode, onClick = null)
-                    Spacer(Modifier.width(Dimens.Space16))
-                    Column { Text(label, style = MaterialTheme.typography.bodyLarge); Text(desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-            }
-            HorizontalDivider(Modifier.padding(vertical = Dimens.Space8), color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onOpenTimer).padding(horizontal = Dimens.ScreenMargin),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Bedtime, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(Dimens.Space16))
-                Column {
-                    Text(stringResource(R.string.player_sleep_timer), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        if (sleepLeftMin > 0) stringResource(R.string.player_sleep_active, sleepLeftMin) else stringResource(R.string.player_off),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
+    Box(Modifier.fillMaxSize()) { StreamModeSheet(true, streamMode, onStreamMode, onDismiss) }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SleepTimerSheet(sleepLeftMin: Int, onSet: (Int) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.padding(bottom = Dimens.Space24).navigationBarsPadding()) {
-            Text(stringResource(R.string.player_sleep_timer), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = Dimens.ScreenMargin, vertical = Dimens.Space8))
-            if (sleepLeftMin > 0) Text(stringResource(R.string.player_sleep_active_left, sleepLeftMin), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = Dimens.ScreenMargin))
-            listOf(15, 30, 45, 60).forEach { m ->
-                Text(
-                    stringResource(R.string.player_minutes, m), style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onSet(m); onDismiss() }.padding(horizontal = Dimens.ScreenMargin).wrapContentHeight(Alignment.CenterVertically),
-                )
-            }
-            Text(
-                stringResource(R.string.player_cancel_timer), style = MaterialTheme.typography.bodyLarge,
-                color = if (sleepLeftMin > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = sleepLeftMin > 0) { onSet(0); onDismiss() }.padding(horizontal = Dimens.ScreenMargin).wrapContentHeight(Alignment.CenterVertically),
-            )
-        }
-    }
+    Box(Modifier.fillMaxSize()) { TimerSheet(true, sleepLeftMin, onSet, onDismiss) }
 }

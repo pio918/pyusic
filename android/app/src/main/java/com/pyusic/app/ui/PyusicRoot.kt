@@ -5,9 +5,31 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import com.pyusic.app.ui.downloads.DownloadsScreen
+import com.pyusic.app.ui.library.LibrarySheets
+import com.pyusic.app.ui.settings.SettingsDialogs
+import com.pyusic.app.ui.settings.SettingsScreen
+import com.pyusic.app.ui.theme.Dimens
+import com.pyusic.app.ui.theme.pyusicText
+import com.pyusic.app.ui.tui.Glyphs
+import com.pyusic.app.ui.tui.rememberTuiIndication
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,6 +58,8 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
     val streamMode by app.streamMode.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val reduce = rememberReduceMotion()
+    val dls by app.downloadStates.collectAsStateWithLifecycle()
+    val running = dls.count { it.value == "queued" || it.value == "downloading" }
 
     var seenOpenRequest by rememberSaveable { mutableIntStateOf(0) }   // survives rotation: no spurious re-open
     LaunchedEffect(Unit) {
@@ -53,7 +77,7 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
 
     BackHandler(open) { app.nowPlayingOpen.value = false }
     BackHandler(!open && tab == Tab.Library && detail != null) { app.detail.value = null }
-    BackHandler(!open && tab == Tab.Search) { app.tab.value = Tab.Library }
+    BackHandler(!open && tab != Tab.Library) { app.tab.value = Tab.Library }
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
@@ -63,10 +87,7 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
             bottomBar = {
                 Column {
                     MiniPlayer(state, player, onOpen = { app.nowPlayingOpen.value = true })
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                        NavigationBarItem(tab == Tab.Library, { app.selectTab(Tab.Library) }, { Icon(Icons.Filled.LibraryMusic, null) }, label = { Text(stringResource(R.string.nav_library)) })
-                        NavigationBarItem(tab == Tab.Search, { app.selectTab(Tab.Search) }, { Icon(Icons.Filled.Search, null) }, label = { Text(stringResource(R.string.nav_search)) })
-                    }
+                    PyusicNavBar(tab, running, app::selectTab)
                 }
             },
         ) { pad ->
@@ -75,9 +96,11 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
                     Tab.Library -> {
                         val d = detail
                         if (d == null) LibraryScreen(app, onOpen = { app.detail.value = it })
-                        else PlaylistScreen(d, app, onBack = { app.detail.value = null })
+                        else PlaylistScreen(d, app, onBack = { app.detail.value = null }, localIndex = d.index.takeIf { d.kind == "local" })
                     }
                     Tab.Search -> SearchScreen(app)
+                    Tab.Downloads -> DownloadsScreen(app)
+                    Tab.Settings -> SettingsScreen(app)
                 }
             }
         }
@@ -89,5 +112,54 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
             NowPlayingScreen(state, player, app, streamMode, app::setStreamMode, snackbar) { app.nowPlayingOpen.value = false }
         }
         com.pyusic.app.ui.components.SheetHost(app)   // in-window sheets driven by AppViewModel state (Add to playlist)
+        LibrarySheets(app)                            // Library: add menu, new playlist, add link, rename
+        SettingsDialogs(app)                          // Settings: confirmation of "Remove all downloads"
+    }
+}
+
+private fun navLabelRes(t: Tab) = when (t) {
+    Tab.Library -> R.string.nav_library
+    Tab.Search -> R.string.nav_search
+    Tab.Downloads -> R.string.nav_downloads
+    Tab.Settings -> R.string.nav_settings
+}
+
+/**
+ * Bottom navigation (design 7.0): four text entries, 56 dp, 1 dp top line. The active one is `[Library]` in accent Bold,
+ * the others dim. Downloads shows `Downloads·2` while something is queued or downloading. No icons, no pill.
+ */
+@Composable
+private fun PyusicNavBar(current: Tab, running: Int, onSelect: (Tab) -> Unit) {
+    val colors = MaterialTheme.pyusic
+    Row(
+        Modifier.fillMaxWidth().background(colors.panelDark).navigationBarsPadding()
+            .drawBehind { drawRect(colors.frame, Offset.Zero, Size(size.width, Dimens.Border.toPx())) },
+    ) {
+        Tab.entries.forEach { t ->
+            val active = t == current
+            val label = stringResource(navLabelRes(t))
+            val badge = t == Tab.Downloads && running > 0
+            val spoken = if (badge) stringResource(R.string.nav_downloads_badge, running) else label
+            Box(
+                Modifier.weight(1f).height(Dimens.NavBarHeight)
+                    .selectable(active, role = Role.Tab, indication = rememberTuiIndication(), interactionSource = null) { onSelect(t) }
+                    .semantics { contentDescription = spoken },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    buildAnnotatedString {
+                        append(if (active) "[" else "")
+                        append(label)
+                        if (badge) withStyle(SpanStyle(color = colors.downloading)) { append(Glyphs.SEPARATOR + running) }
+                        append(if (active) "]" else "")
+                    },
+                    style = MaterialTheme.pyusicText.label,
+                    color = if (active) colors.accent else colors.dim,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, textAlign = TextAlign.Center,
+                    modifier = Modifier.clearAndSetSemantics { },
+                )
+            }
+        }
     }
 }

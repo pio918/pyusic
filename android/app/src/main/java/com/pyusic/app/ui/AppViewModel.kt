@@ -13,10 +13,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-enum class Tab { Library, Search }
+enum class Tab { Library, Search, Downloads, Settings }
 
-/** A library detail page: a saved playlist, or the favorites when [url] is null. */
-data class Detail(val name: String, val url: String?)
+/**
+ * A library detail page. [kind] is "remote" (YouTube playlist, [url] set), "local" (made in the app: open it with
+ * `repository.localPlaylist(index)`) or "favorites" ([url] null). [index] is the playlist index in the library (-1 when n/a).
+ */
+data class Detail(val name: String, val url: String?, val kind: String = "remote", val index: Int = -1)
 
 data class UiMessage(val text: String, val actionLabel: String? = null, val onAction: (() -> Unit)? = null)
 
@@ -146,6 +149,23 @@ class AppViewModel : ViewModel(), TrackActions {
     override fun downloadPlaylist(tracks: List<Track>) {
         val todo = tracks.filter { !it.dead && _dl.value[it.id] !in listOf("done", "queued", "downloading") }
         if (todo.isEmpty()) return
+        viewModelScope.launch {
+            val wifiOnly = runCatching { repo.downloadsWifiOnly() }.getOrDefault(true)
+            if (wifiOnly && !onUnmetered()) { notify(AppGraph.string(R.string.dl_wifi_only_blocked)); return@launch }
+            startDownloads(todo)
+        }
+    }
+
+    private fun onUnmetered(): Boolean {
+        val cm = AppGraph.appContext.getSystemService(android.net.ConnectivityManager::class.java)
+        return cm.getNetworkCapabilities(cm.activeNetwork)
+            ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+    }
+
+    /** After "Remove all": every row we already watched is no longer downloaded. */
+    fun clearDownloadStates() { graceUntil.clear(); _dl.update { m -> m.mapValues { "absent" } } }
+
+    private fun startDownloads(todo: List<Track>) {
         DownloadService.start(AppGraph.appContext, todo)
         val until = System.currentTimeMillis() + 30_000
         todo.forEach { graceUntil[it.id] = until }

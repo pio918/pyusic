@@ -1,94 +1,145 @@
 package com.pyusic.app.ui.search
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pyusic.app.AppGraph
 import com.pyusic.app.R
 import com.pyusic.app.ui.TrackActions
-import com.pyusic.app.ui.components.*
-import com.pyusic.app.ui.isFav
+import com.pyusic.app.ui.components.SkeletonList
+import com.pyusic.app.ui.components.StatusKind
+import com.pyusic.app.ui.components.StatusView
+import com.pyusic.app.ui.components.TrackMenuContext
+import com.pyusic.app.ui.components.TrackRow
 import com.pyusic.app.ui.theme.Dimens
+import com.pyusic.app.ui.theme.pyusic
 import com.pyusic.app.ui.theme.pyusicText
+import com.pyusic.app.ui.tui.Glyphs
+import com.pyusic.app.ui.tui.TuiButton
+import com.pyusic.app.ui.tui.TuiGlyphButton
+import com.pyusic.app.ui.tui.TuiPanel
+import com.pyusic.app.ui.tui.TuiTextField
+import com.pyusic.app.ui.tui.rememberTuiIndication
 
+/** Search (design 7.3): `/` field, persistent recent searches (tap = search, `×` = remove, Clear with Undo), ranked results. */
 @Composable
 fun SearchScreen(actions: TrackActions, modifier: Modifier = Modifier, vm: SearchViewModel = viewModel()) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val ctx = LocalContext.current
     val state by vm.state.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
     val player by AppGraph.player.state.collectAsStateWithLifecycle()
-    val favs by actions.favOverrides.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
-    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
+    val colors = MaterialTheme.pyusic
     LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) { focus.clearFocus(); keyboard?.hide() } }
 
     fun submit(q: String = query) { query = q; focus.clearFocus(); keyboard?.hide(); vm.search(q) }
 
     Column(modifier.fillMaxSize().statusBarsPadding()) {
-        TextField(
-            value = query, onValueChange = { query = it }, singleLine = true,
-            placeholder = { Text(stringResource(R.string.search_placeholder)) },
-            leadingIcon = { Icon(Icons.Filled.Search, null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) IconButton(onClick = { query = ""; vm.clear() }) { Icon(Icons.Filled.Close, stringResource(R.string.search_clear)) }
-            },
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-            ),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { submit() }),
-            modifier = Modifier.fillMaxWidth().padding(Dimens.ScreenMargin).heightIn(min = 56.dp),
+        Text(
+            stringResource(R.string.sc_title), style = MaterialTheme.pyusicText.screenTitle, color = colors.accent,
+            modifier = Modifier.padding(horizontal = Dimens.ScreenMargin).heightIn(min = Dimens.HeaderHeight).semantics { heading() },
         )
-        if (state is SearchState.Loading) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
+        TuiTextField(
+            query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenMargin),
+            prefix = Glyphs.SEARCH, placeholder = stringResource(R.string.sc_placeholder),
+            imeAction = ImeAction.Search, onImeAction = { submit() },
+            onClear = { query = ""; vm.clear() },
+        )
+        if (state is SearchState.Loading) {
+            Text(stringResource(R.string.sc_searching), style = MaterialTheme.pyusicText.rowSub, color = colors.dim,
+                modifier = Modifier.padding(horizontal = Dimens.ScreenMargin, vertical = Dimens.Space8))
+        } else androidx.compose.foundation.layout.Spacer(Modifier.padding(top = Dimens.Space8))
 
         when (val s = state) {
             SearchState.Idle -> if (history.isEmpty()) {
-                StatusView(StatusKind.Empty, stringResource(R.string.search_idle_hint))
-            } else LazyColumn {
-                item { Text(stringResource(R.string.search_recent), style = MaterialTheme.pyusicText.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Dimens.ScreenMargin, vertical = Dimens.Space8)) }
-                itemsIndexed(history, key = { i, h -> "$h#$i" }) { _, h ->
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = Dimens.MinTouch).clickable { submit(h) }.padding(horizontal = Dimens.ScreenMargin),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.Space16),
-                    ) {
-                        Icon(Icons.Filled.History, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(h, style = MaterialTheme.typography.bodyLarge)
+                StatusView(StatusKind.Empty, stringResource(R.string.sc_idle_hint))
+            } else {
+                val cleared = stringResource(R.string.sc_history_cleared)
+                val undo = stringResource(R.string.common_undo)
+                TuiPanel(
+                    Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenMargin),
+                    title = stringResource(R.string.sc_recent_panel),
+                ) {
+                    Column {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TuiButton(stringResource(R.string.sc_history_clear), onClick = {
+                                vm.clearHistory(); actions.notify(cleared, undo) { vm.undoClear() }
+                            })
+                        }
+                        LazyColumn(Modifier.fillMaxWidth()) {
+                            itemsIndexed(history, key = { i, h -> "$h#$i" }) { _, h ->
+                                val removeCd = stringResource(R.string.sc_history_remove_cd, h)
+                                Row(Modifier.fillMaxWidth().heightIn(min = Dimens.HistoryRowHeight), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        Modifier.weight(1f).heightIn(min = Dimens.HistoryRowHeight)
+                                            .clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null) { submit(h) },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.Space8),
+                                    ) {
+                                        Text(Glyphs.SEARCH, style = MaterialTheme.pyusicText.body, color = colors.dim)
+                                        Text(h, style = MaterialTheme.pyusicText.body, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    TuiGlyphButton(Glyphs.CLEAR, removeCd, onClick = { vm.removeFromHistory(h) })
+                                }
+                            }
+                        }
                     }
                 }
             }
-            SearchState.Loading -> SkeletonList()
-            is SearchState.Error -> StatusView(StatusKind.Error, stringResource(R.string.search_error), actionLabel = stringResource(R.string.search_retry), onAction = { vm.search(s.query) })
+            SearchState.Loading -> SkeletonList(5)
+            is SearchState.Error -> StatusView(
+                if (s.offline) StatusKind.Offline else StatusKind.Error,
+                if (s.offline) stringResource(R.string.sc_offline) else stringResource(R.string.sc_error),
+                actionLabel = stringResource(R.string.sc_retry), onAction = { vm.search(s.query) },
+            )
             is SearchState.Results ->
-                if (s.tracks.isEmpty()) StatusView(StatusKind.Empty, stringResource(R.string.search_no_results, s.query))
-                else LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                    itemsIndexed(s.tracks, key = { i, t -> "${t.id}#$i" }) { i, t ->
-                        TrackRow(
-                            track = t, isCurrent = player.current?.id == t.id, isPlaying = player.isPlaying,
-                            actions = actions, rank = i + 1, context = TrackMenuContext.Search,
-                            onClick = { if (t.dead) actions.notify(ctx.getString(R.string.common_unavailable_named, t.title)) else actions.play(s.tracks, i) },
-                        )
+                if (s.tracks.isEmpty()) StatusView(StatusKind.Empty, stringResource(R.string.sc_no_results, s.query))
+                else TuiPanel(
+                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = Dimens.ScreenMargin),
+                    title = stringResource(R.string.sc_results_panel), subtitle = s.tracks.size.toString(),
+                ) {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxWidth()) {
+                        itemsIndexed(s.tracks, key = { i, t -> "${t.id}#$i" }) { i, t ->
+                            TrackRow(
+                                track = t, isCurrent = player.current?.id == t.id, isPlaying = player.isPlaying,
+                                actions = actions, rank = i + 1, context = TrackMenuContext.Search,
+                                onClick = { if (t.dead) actions.notify(ctx.getString(R.string.common_unavailable_named, t.title)) else actions.play(s.tracks, i) },
+                            )
+                        }
                     }
                 }
         }
