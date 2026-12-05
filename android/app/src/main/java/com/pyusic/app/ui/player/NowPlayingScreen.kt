@@ -128,7 +128,7 @@ fun NowPlayingScreen(
                 val side = minOf(maxWidth, maxHeight, Dimens.NowPlayingMaxCover).coerceAtLeast(minOf(200.dp, maxWidth))
                 CoverImage(track, side, dimmed = track.dead)
             }
-            Spacer(Modifier.height(Dimens.Space12))
+            Spacer(Modifier.height(Dimens.Space16))
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f).padding(top = Dimens.Space8)) {
                     Text(track.title, style = MaterialTheme.pyusicText.nowTitle, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -141,9 +141,12 @@ fun NowPlayingScreen(
                 )
                 TuiGlyphButton(Glyphs.ADD, stringResource(R.string.track_add_to_playlist), onClick = { actions.addToPlaylist(track) })
             }
+            Spacer(Modifier.height(Dimens.Space8))
             SeekArea(state.positionMs, durationMs, known, player)
+            Spacer(Modifier.height(Dimens.Space4))
             Controls(state, player)
-            Row(Modifier.fillMaxWidth().padding(bottom = Dimens.Space8), horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+            Spacer(Modifier.height(Dimens.Space12))
+            Row(Modifier.fillMaxWidth().padding(bottom = Dimens.Space32), horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
                 TuiButton(stringResource(R.string.player_radio), { actions.radio(track) }, Modifier.weight(1f))
                 val timerText = if (state.sleepLeftMin > 0) stringResource(R.string.player_minutes, state.sleepLeftMin) else stringResource(R.string.player_off)
                 val timerCd = stringResource(R.string.sb_timer_cd, timerText)
@@ -204,7 +207,7 @@ private fun Controls(state: PlayerState, player: PlayerController) {
         state.isPlaying -> stringResource(R.string.cd_pause)
         else -> stringResource(R.string.cd_play)
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = Dimens.Space8), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = Dimens.Space12), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         ControlButton(Glyphs.SHUFFLE, stringResource(R.string.cd_shuffle), player::toggleShuffle, active = state.shuffle, stateText = if (state.shuffle) on else off)
         ControlButton(Glyphs.PREV, stringResource(R.string.cd_prev), player::previous)
         ControlButton(
