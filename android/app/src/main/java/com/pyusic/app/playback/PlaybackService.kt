@@ -53,7 +53,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        setMediaNotificationProvider(DefaultMediaNotificationProvider(this).also { it.setSmallIcon(R.drawable.ic_stat_pyusic) })   // `>_` small icon
+        setMediaNotificationProvider(PyusicNotificationProvider(this))   // `>_` small icon and Pyusic glyphs on the buttons
         val http = DefaultHttpDataSource.Factory().setUserAgent(USER_AGENT).setAllowCrossProtocolRedirects(true)
         val resolving = ResolvingDataSource.Factory(http, ResolvingDataSource.Resolver { spec: DataSpec ->
             if (spec.uri.scheme != SCHEME) return@Resolver spec
