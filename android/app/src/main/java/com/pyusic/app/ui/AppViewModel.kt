@@ -4,8 +4,12 @@ import com.pyusic.app.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pyusic.app.AppGraph
+import com.pyusic.app.data.PlaylistRef
 import com.pyusic.app.data.Track
+import com.pyusic.app.playback.DownloadService
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -32,6 +36,24 @@ class AppViewModel : ViewModel(), TrackActions {
     override val favOverrides: StateFlow<Map<String, Boolean>> = _fav.asStateFlow()
 
     val streamMode = MutableStateFlow("auto")
+
+    // ---- add to playlist (sheet state; the sheet itself is AddToPlaylistSheet / SheetHost) ----
+    private val _addTarget = MutableStateFlow<Track?>(null)
+    /** The track the "Add to playlist" sheet is open for, or null when closed. */
+    val addToPlaylistTarget: StateFlow<Track?> = _addTarget.asStateFlow()
+    private val _local = MutableStateFlow<List<PlaylistRef>>(emptyList())
+    /** Local playlists (editable), refreshed every time the sheet opens. */
+    val localPlaylists: StateFlow<List<PlaylistRef>> = _local.asStateFlow()
+    private val _contains = MutableStateFlow<Set<Int>>(emptySet())
+    /** Indexes (PlaylistRef.index) of the local playlists that already contain the target track. */
+    val addToPlaylistContains: StateFlow<Set<Int>> = _contains.asStateFlow()
+
+    // ---- downloads ----
+    private val _dl = MutableStateFlow<Map<String, String>>(emptyMap())
+    override val downloadStates: StateFlow<Map<String, String>> = _dl.asStateFlow()
+    private val watched = LinkedHashSet<String>()
+    private val graceUntil = HashMap<String, Long>()     // just requested: "absent" may still mean "about to start"
+    private var dlJob: Job? = null
 
     fun setStreamMode(mode: String) {
         streamMode.value = mode
@@ -73,6 +95,94 @@ class AppViewModel : ViewModel(), TrackActions {
             repo.radio(track.id)
                 .onSuccess { if (it.isEmpty()) notify(AppGraph.string(R.string.app_radio_empty)) else player.playQueue(it, 0) }
                 .onFailure { notify(it.message ?: AppGraph.string(R.string.app_radio_unavailable)) }
+        }
+    }
+
+    override fun addToPlaylist(track: Track) {
+        _addTarget.value = track
+        _contains.value = emptySet()
+        refreshLocalPlaylists(track)
+    }
+
+    fun dismissAddToPlaylist() { _addTarget.value = null }
+
+    private fun refreshLocalPlaylists(track: Track) {
+        viewModelScope.launch {
+            val locals = runCatching { repo.playlists() }.getOrDefault(emptyList()).filter { it.isLocal }
+            _local.value = locals
+            _contains.value = locals.filter { p ->
+                runCatching { repo.localPlaylist(p.index).getOrNull() }.getOrNull()?.any { it.id == track.id } == true
+            }.map { it.index }.toSet()
+        }
+    }
+
+    /** Adds the target track to local playlist [index]; closes the sheet and says what happened. */
+    fun addTrackTo(index: Int, track: Track) {
+        val name = _local.value.firstOrNull { it.index == index }?.name.orEmpty()
+        _addTarget.value = null
+        viewModelScope.launch {
+            repo.addToPlaylist(index, listOf(track))
+                .onSuccess { new ->
+                    notify(AppGraph.string(if (new > 0) R.string.addpl_added else R.string.addpl_already, name))
+                }
+                .onFailure { notify(it.message ?: AppGraph.string(R.string.addpl_failed)) }
+        }
+    }
+
+    /** Creates a local playlist called [name] containing the target track. Failure (e.g. duplicate name) is returned, not shown. */
+    suspend fun createPlaylistAndAdd(name: String): Result<Int> {
+        val track = _addTarget.value ?: return Result.failure(IllegalStateException("no target"))
+        val clean = name.trim()
+        val index = repo.createPlaylist(clean).getOrElse { return Result.failure(it) }
+        val added = repo.addToPlaylist(index, listOf(track))
+        if (added.isFailure) return Result.failure(added.exceptionOrNull()!!)
+        _addTarget.value = null
+        notify(AppGraph.string(R.string.addpl_created, clean))
+        return Result.success(index)
+    }
+
+    override fun download(track: Track) = downloadPlaylist(listOf(track))
+
+    override fun downloadPlaylist(tracks: List<Track>) {
+        val todo = tracks.filter { !it.dead && _dl.value[it.id] !in listOf("done", "queued", "downloading") }
+        if (todo.isEmpty()) return
+        DownloadService.start(AppGraph.appContext, todo)
+        val until = System.currentTimeMillis() + 30_000
+        todo.forEach { graceUntil[it.id] = until }
+        watched.addAll(todo.map { it.id })
+        _dl.update { m -> m + todo.associate { it.id to "queued" } }
+        notify(AppGraph.appContext.resources.getQuantityString(R.plurals.dl_started, todo.size, todo.size))
+        scheduleDownloadRefresh(1_000)
+    }
+
+    override fun removeDownload(track: Track) {
+        _dl.update { it + (track.id to "absent") }
+        graceUntil.remove(track.id)
+        viewModelScope.launch {
+            runCatching { repo.removeDownload(track.id) }
+            notify(AppGraph.string(R.string.dl_removed))
+            scheduleDownloadRefresh(0)
+        }
+    }
+
+    override fun watchDownloads(ids: Collection<String>) {
+        if (watched.addAll(ids.filter { it !in _dl.value })) scheduleDownloadRefresh(150)
+    }
+
+    /** One refresh now (after [delayMs]), then every 2 s while something is queued/downloading (or just requested). */
+    private fun scheduleDownloadRefresh(delayMs: Long) {
+        dlJob?.cancel()
+        dlJob = viewModelScope.launch {
+            delay(delayMs)
+            while (true) {
+                val m = runCatching { repo.downloadStates(watched.toList()) }.getOrNull() ?: break
+                val now = System.currentTimeMillis()
+                graceUntil.entries.removeAll { (id, until) -> m[id] in listOf("done", "error") || until < now }
+                _dl.update { old -> old + m.filter { (id, st) -> !(st == "absent" && graceUntil.containsKey(id) && old[id] == "queued") } }
+                val busy = m.values.any { it == "queued" || it == "downloading" } || graceUntil.isNotEmpty()
+                if (!busy) break
+                delay(2_000)
+            }
         }
     }
 

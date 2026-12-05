@@ -1,67 +1,129 @@
 package com.pyusic.app.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.pyusic.app.R
 import com.pyusic.app.ui.theme.Dimens
+import com.pyusic.app.ui.theme.PyusicRect
+import com.pyusic.app.ui.theme.pyusic
+import com.pyusic.app.ui.theme.pyusicText
+import com.pyusic.app.ui.tui.Glyphs
+import com.pyusic.app.ui.tui.TuiButton
+import com.pyusic.app.ui.tui.rememberTuiIndication
 
-/** Empty / error / offline message with an optional action. */
+/** Kind of [StatusView]: decides the glyph (`░` empty, `!` error/offline, `…` loading) and its colour. */
+enum class StatusKind { Empty, Error, Offline, Loading }
+
+/**
+ * Empty / error / offline / loading message in the middle of the available space: big glyph, optional [title] (Medium),
+ * [message] and an optional action button. Announced politely to TalkBack.
+ * (Design 11 names the first parameter `kind` and the text `message`; unchanged. [title] is an addition.)
+ */
 @Composable
-fun StatusView(icon: ImageVector, message: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+fun StatusView(
+    kind: StatusKind,
+    message: String,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    val colors = MaterialTheme.pyusic
+    val glyph = when (kind) {
+        StatusKind.Empty -> Glyphs.SKELETON.repeat(3)
+        StatusKind.Error, StatusKind.Offline -> Glyphs.ERROR
+        StatusKind.Loading -> Glyphs.ELLIPSIS
+    }
+    val tint = when (kind) {
+        StatusKind.Error -> colors.error
+        StatusKind.Offline -> colors.warning
+        else -> colors.dim
+    }
     Column(
         modifier.fillMaxWidth().padding(Dimens.Space32).semantics { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Dimens.Space16, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(Dimens.Space12, Alignment.CenterVertically),
     ) {
-        Icon(icon, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        if (actionLabel != null && onAction != null) FilledTonalButton(onClick = onAction) { Text(actionLabel) }
+        Text(glyph, style = MaterialTheme.pyusicText.glyphLarge, color = tint, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+        if (title != null) Text(title, style = MaterialTheme.pyusicText.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
+        Text(message, style = MaterialTheme.pyusicText.body, color = colors.dim, textAlign = TextAlign.Center)
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(Dimens.Space4))
+            TuiButton(actionLabel, onAction)
+        }
     }
 }
 
-/** Static placeholder row (no shimmer: reduced motion by design). */
+/** Static placeholder row made of `░` blocks (no shimmer, reduced motion by design). Hidden from TalkBack except one "Loading". */
 @Composable
-fun SkeletonRow(modifier: Modifier = Modifier) {
-    val block = MaterialTheme.colorScheme.surfaceVariant
+fun SkeletonRow(modifier: Modifier = Modifier, lines: Int = 2) {
+    val frame = MaterialTheme.pyusic.frame
     Row(
-        modifier.fillMaxWidth().heightIn(min = Dimens.TrackRowHeight).padding(horizontal = Dimens.ScreenMargin),
+        modifier.fillMaxWidth().heightIn(min = Dimens.TrackRowHeight).padding(horizontal = Dimens.ScreenMargin).clearAndSetSemantics { },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(Dimens.TrackCover).background(block, MaterialTheme.shapes.extraSmall))
+        Box(Modifier.size(Dimens.TrackCover).border(Dimens.Border, frame, PyusicRect))
         Spacer(Modifier.width(Dimens.Space12))
-        Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
-            Box(Modifier.fillMaxWidth(0.7f).height(14.dp).background(block, RoundedCornerShape(4.dp)))
-            Box(Modifier.fillMaxWidth(0.4f).height(10.dp).background(block, RoundedCornerShape(4.dp)))
+        Column {
+            Text(Glyphs.SKELETON.repeat(14), style = MaterialTheme.pyusicText.rowTitle, color = frame, maxLines = 1, softWrap = false)
+            if (lines > 1) Text(Glyphs.SKELETON.repeat(8), style = MaterialTheme.pyusicText.rowSub, color = frame, maxLines = 1, softWrap = false)
         }
     }
 }
 
 @Composable
 fun SkeletonList(count: Int = 6) {
-    Column { repeat(count) { SkeletonRow() } }
+    val loading = stringResource(R.string.cd_loading)
+    Column(Modifier.semantics { contentDescription = loading; liveRegion = LiveRegionMode.Polite }) { repeat(count) { SkeletonRow() } }
 }
 
-/** Thin banner, e.g. "Copia salvata, offline". */
+/** Banner kind: Warning (yellow `!`) or Info (blue `·`). */
+enum class BannerKind { Warning, Info }
+
+/** One-line banner, 40 dp, `panel` fill with a `frame` border; tap runs [onClick] (e.g. Retry). Announced politely. */
 @Composable
-fun OfflineBanner(text: String) {
+fun Banner(text: String, modifier: Modifier = Modifier, kind: BannerKind = BannerKind.Warning, onClick: (() -> Unit)? = null) {
+    val colors = MaterialTheme.pyusic
+    val tint = if (kind == BannerKind.Warning) colors.warning else colors.info
+    var m = modifier.fillMaxWidth().height(40.dp).background(colors.panel, PyusicRect).border(Dimens.Border, colors.frame, PyusicRect)
+    if (onClick != null) m = m.clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null, onClick = onClick)
     Row(
-        Modifier.fillMaxWidth().height(40.dp).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = Dimens.ScreenMargin),
+        m.padding(horizontal = Dimens.Space12).semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.Space8),
     ) {
-        Icon(Icons.Filled.CloudOff, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (kind == BannerKind.Warning) Glyphs.ERROR else Glyphs.SEPARATOR, style = MaterialTheme.pyusicText.body, color = tint, modifier = Modifier.clearAndSetSemantics { })
+        Text(text, style = MaterialTheme.pyusicText.rowSub, color = tint, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
+
+/** Warning banner, e.g. "Saved copy, offline" (same as `Banner(text, kind = Warning)`). */
+@Composable
+fun OfflineBanner(text: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) =
+    Banner(text, modifier, BannerKind.Warning, onClick)

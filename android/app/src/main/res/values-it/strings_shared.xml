@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Riga e menu del brano (prefisso track_) -->
+    <string name="track_add_to_playlist">Aggiungi a playlist…</string>
+    <string name="track_download">Scarica</string>
+    <string name="track_remove_download">Rimuovi download</string>
+    <string name="track_state_downloading">Download in corso</string>
+    <string name="track_state_selected">Selezionato</string>
+    <string name="track_state_not_selected">Non selezionato</string>
+    <string name="cd_close">Chiudi</string>
+
+    <!-- Sheet Aggiungi a playlist (prefisso addpl_) -->
+    <string name="addpl_title">Aggiungi a playlist</string>
+    <string name="addpl_new_title">Nuova playlist</string>
+    <string name="addpl_new">Nuova playlist</string>
+    <string name="addpl_name">Nome</string>
+    <string name="addpl_create">Crea</string>
+    <string name="addpl_cancel">Annulla</string>
+    <string name="addpl_empty">Non hai ancora playlist locali.</string>
+    <string name="addpl_added">Aggiunto a \"%1$s\"</string>
+    <string name="addpl_already">Già in \"%1$s\"</string>
+    <string name="addpl_created">Creata \"%1$s\" · 1 brano</string>
+    <string name="addpl_exists">Esiste già una playlist con questo nome.</string>
+    <string name="addpl_failed">Impossibile aggiungere il brano</string>
+    <string name="addpl_row_cd">%1$s, %2$d brani</string>
+
+    <!-- Download avviati da una riga (prefisso dl_) -->
+    <plurals name="dl_started">
+        <item quantity="one">Download di %1$d brano</item>
+        <item quantity="other">Download di %1$d brani</item>
+    </plurals>
+    <string name="dl_removed">Download rimosso</string>
+
+    <!-- Galleria dei componenti, solo debug (prefisso gallery_) -->
+    <string name="gallery_title">Galleria componenti</string>
+    <string name="gallery_sec_buttons">Bottoni e interruttori</string>
+    <string name="gallery_sec_fields">Campi di testo</string>
+    <string name="gallery_sec_status">Viste di stato e banner</string>
+    <string name="gallery_sec_rows">Righe brano</string>
+    <string name="gallery_sec_overlays">Sheet, dialogo e menu</string>
+    <string name="gallery_primary">Riproduci</string>
+    <string name="gallery_secondary">Annulla</string>
+    <string name="gallery_disabled">Disabilitato</string>
+    <string name="gallery_loading">Caricamento</string>
+    <string name="gallery_checked">Opzione attiva</string>
+    <string name="gallery_unchecked">Opzione spenta</string>
+    <string name="gallery_radio_on">Opzione scelta</string>
+    <string name="gallery_radio_off">Altra opzione</string>
+    <string name="gallery_desc">Con una riga di descrizione</string>
+    <string name="gallery_field_empty">Cerca</string>
+    <string name="gallery_field_filled">Daft Punk</string>
+    <string name="gallery_field_error">Nome</string>
+    <string name="gallery_error_text">Esiste già una playlist con questo nome.</string>
+    <string name="gallery_status_empty">Ancora niente qui.</string>
+    <string name="gallery_status_error">Impossibile caricare questa lista.</string>
+    <string name="gallery_status_offline">Sei offline.</string>
+    <string name="gallery_status_loading">Caricamento…</string>
+    <string name="gallery_retry">Riprova</string>
+    <string name="gallery_banner">Copia salvata, offline</string>
+    <string name="gallery_open_sheet">Apri sheet</string>
+    <string name="gallery_open_dialog">Apri dialogo</string>
+    <string name="gallery_open_menu">Apri menu</string>
+    <string name="gallery_dialog_title">Rimuovi tutti i download</string>
+    <string name="gallery_dialog_message">Libera lo spazio usato dai brani offline.</string>
+    <string name="gallery_confirm">Conferma</string>
+    <string name="gallery_menu_item">Azione di prova</string>
+    <string name="gallery_menu_item_off">Azione disabilitata</string>
+    <string name="gallery_sheet_body">Qui va il contenuto dello sheet.</string>
+    <string name="gallery_t_normal">Midnight City</string>
+    <string name="gallery_t_fav">Get Lucky</string>
+    <string name="gallery_t_current">Digital Love</string>
+    <string name="gallery_t_paused">Veridis Quo</string>
+    <string name="gallery_t_downloaded">One More Time</string>
+    <string name="gallery_t_downloading">Instant Crush</string>
+    <string name="gallery_t_queued">Aerodynamic</string>
+    <string name="gallery_t_error">Harder Better Faster</string>
+    <string name="gallery_t_dead">Video rimosso</string>
+    <string name="gallery_t_selected">Brano selezionato</string>
+    <string name="gallery_t_unselected">Brano non selezionato</string>
+    <string name="gallery_t_long">Un titolo di brano molto lungo che non sta su una sola riga (Extended Mix) [Remastered 2026]</string>
+    <string name="gallery_t_cjk">夜に駆ける - YOASOBI</string>
+    <string name="gallery_ch_a">Daft Punk</string>
+    <string name="gallery_ch_b">M83</string>
+</resources>

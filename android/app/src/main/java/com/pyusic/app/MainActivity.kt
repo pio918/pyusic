@@ -6,7 +6,10 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.pyusic.app.ui.PyusicRoot
+import com.pyusic.app.ui.debug.ComponentGalleryRoot
 import com.pyusic.app.ui.theme.PyusicTheme
 
 class MainActivity : AppCompatActivity() {
@@ -16,7 +19,11 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         handleOpenPlayer(intent)
         DebugIntents.handle(this, intent)
-        setContent { PyusicTheme { PyusicRoot() } }
+        setContent {
+            val gallery by AppGraph.galleryThemes.collectAsState()
+            val g = gallery
+            if (g != null) ComponentGalleryRoot(g) else PyusicTheme { PyusicRoot() }
+        }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

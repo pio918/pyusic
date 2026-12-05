@@ -25,6 +25,7 @@ import com.pyusic.app.R
 import com.pyusic.app.data.PlaylistRef
 import com.pyusic.app.ui.AppViewModel
 import com.pyusic.app.ui.Detail
+import com.pyusic.app.ui.components.StatusKind
 import com.pyusic.app.ui.components.StatusView
 import com.pyusic.app.ui.theme.Dimens
 import com.pyusic.app.ui.theme.pyusic
@@ -60,7 +61,7 @@ fun LibraryScreen(app: AppViewModel, onOpen: (Detail) -> Unit, modifier: Modifie
         )
         if (!ui.loading && ui.playlists.isEmpty()) {
             FavoritesEntry(ui.favoriteCount) { onOpen(Detail(favoritesName, null)) }
-            StatusView(Icons.Filled.LibraryMusic, stringResource(R.string.library_empty_hint))
+            StatusView(StatusKind.Empty, stringResource(R.string.library_empty_hint))
         } else LazyColumn(Modifier.fillMaxSize()) {
             item(key = "fav") { FavoritesEntry(ui.favoriteCount) { onOpen(Detail(favoritesName, null)) } }
             item(key = "hdr") {

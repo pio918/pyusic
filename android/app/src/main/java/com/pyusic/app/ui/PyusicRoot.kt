@@ -88,5 +88,6 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
         ) {
             NowPlayingScreen(state, player, app, streamMode, app::setStreamMode, snackbar) { app.nowPlayingOpen.value = false }
         }
+        com.pyusic.app.ui.components.SheetHost(app)   // in-window sheets driven by AppViewModel state (Add to playlist)
     }
 }

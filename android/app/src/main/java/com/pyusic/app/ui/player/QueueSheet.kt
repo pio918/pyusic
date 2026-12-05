@@ -73,7 +73,7 @@ fun QueuePanel(visible: Boolean, state: PlayerState, player: PlayerController, a
                         IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, stringResource(R.string.player_close_queue)) }
                     }
                     if (state.queue.isEmpty()) {
-                        StatusView(Icons.Filled.QueueMusic, stringResource(R.string.player_queue_empty))
+                        StatusView(StatusKind.Empty, stringResource(R.string.player_queue_empty))
                     } else {
                         // swipe state is saved per key: bump the generation after a removal so an Undo re-insert starts clean
                         var generation by remember { mutableIntStateOf(0) }
@@ -144,7 +144,7 @@ private fun QueueRow(t: Track, i: Int, state: PlayerState, player: PlayerControl
                     color = when { t.dead -> MaterialTheme.pyusic.dead; isCurrent -> playingColor; else -> MaterialTheme.colorScheme.onSurface })
                 Text(t.subtitle(), style = MaterialTheme.pyusicText.trackSubtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (isCurrent) Equalizer(state.isPlaying, playingColor)
+            if (isCurrent) Text(if (state.isPlaying) com.pyusic.app.ui.tui.Glyphs.PLAY else com.pyusic.app.ui.tui.Glyphs.PAUSE, color = playingColor)
             if (t.dead) Icon(Icons.Filled.Cancel, stringResource(R.string.player_unavailable), Modifier.size(24.dp), tint = MaterialTheme.pyusic.dead)
             Box {
                 IconButton(onClick = { menu = true }, Modifier.size(Dimens.MinTouch)) {

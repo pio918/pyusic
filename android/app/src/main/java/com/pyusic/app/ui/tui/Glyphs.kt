@@ -41,6 +41,12 @@ object Glyphs {
     const val SKELETON = "░"
     const val ELLIPSIS = "…"
     const val SEPARATOR = "·"
+    const val CHECKBOX_ON = "[x]"
+    const val CHECKBOX_OFF = "[ ]"
+    const val RADIO_ON = "(•)"
+    const val RADIO_OFF = "( )"
+    const val SWIPE_NEXT = "»"
+    const val LOADING_BLOCKS = "░░░"
 
     /** Default accessible description of a glyph used as a command or status (null: purely decorative). */
     @StringRes

@@ -25,5 +25,8 @@ object AppGraph {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { repository.setTheme(id) }
     }
 
+    /** Debug gallery request (theme ids to show), set by DebugIntents; null = normal app. */
+    val galleryThemes = MutableStateFlow<List<String>?>(null)
+
     val openPlayerRequests = MutableStateFlow(0)
 }

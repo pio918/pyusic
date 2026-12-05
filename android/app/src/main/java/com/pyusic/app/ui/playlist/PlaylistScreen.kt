@@ -96,9 +96,9 @@ fun PlaylistScreen(detail: Detail, actions: TrackActions, onBack: () -> Unit, mo
 
         when {
             ui.loading -> SkeletonList()
-            ui.error != null -> StatusView(Icons.Filled.CloudOff, stringResource(R.string.playlist_load_error), actionLabel = stringResource(R.string.playlist_retry), onAction = vm::load)
+            ui.error != null -> StatusView(StatusKind.Error, stringResource(R.string.playlist_load_error), actionLabel = stringResource(R.string.playlist_retry), onAction = vm::load)
             all.isEmpty() -> StatusView(
-                if (isFavorites) Icons.Filled.StarBorder else Icons.Filled.LibraryMusic,
+                StatusKind.Empty,
                 if (isFavorites) stringResource(R.string.playlist_no_favorites) else stringResource(R.string.playlist_empty),
             )
             else -> {
@@ -115,12 +115,12 @@ fun PlaylistScreen(detail: Detail, actions: TrackActions, onBack: () -> Unit, mo
                     }
                     Spacer(Modifier.height(Dimens.Space8))
                 }
-                if (shown.isEmpty()) StatusView(Icons.Filled.SearchOff, stringResource(R.string.playlist_no_matching_tracks))
+                if (shown.isEmpty()) StatusView(StatusKind.Empty, stringResource(R.string.playlist_no_matching_tracks))
                 else LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     itemsIndexed(shown, key = { i, t -> "${t.id}#$i" }) { i, t ->
                         TrackRow(
-                            track = t, isFav = t.isFav(favs), isCurrent = player.current?.id == t.id, isPlaying = player.isPlaying,
-                            actions = actions, showStar = true,
+                            track = t, isCurrent = player.current?.id == t.id, isPlaying = player.isPlaying,
+                            actions = actions,
                             onClick = {
                                 if (t.dead) actions.notify(ctx.getString(R.string.common_unavailable_named, t.title)) else actions.play(shown, i)
                             },

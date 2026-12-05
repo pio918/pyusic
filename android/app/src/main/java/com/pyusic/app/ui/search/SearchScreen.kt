@@ -65,7 +65,7 @@ fun SearchScreen(actions: TrackActions, modifier: Modifier = Modifier, vm: Searc
 
         when (val s = state) {
             SearchState.Idle -> if (history.isEmpty()) {
-                StatusView(Icons.Filled.Search, stringResource(R.string.search_idle_hint))
+                StatusView(StatusKind.Empty, stringResource(R.string.search_idle_hint))
             } else LazyColumn {
                 item { Text(stringResource(R.string.search_recent), style = MaterialTheme.pyusicText.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Dimens.ScreenMargin, vertical = Dimens.Space8)) }
                 itemsIndexed(history, key = { i, h -> "$h#$i" }) { _, h ->
@@ -79,14 +79,14 @@ fun SearchScreen(actions: TrackActions, modifier: Modifier = Modifier, vm: Searc
                 }
             }
             SearchState.Loading -> SkeletonList()
-            is SearchState.Error -> StatusView(Icons.Filled.CloudOff, stringResource(R.string.search_error), actionLabel = stringResource(R.string.search_retry), onAction = { vm.search(s.query) })
+            is SearchState.Error -> StatusView(StatusKind.Error, stringResource(R.string.search_error), actionLabel = stringResource(R.string.search_retry), onAction = { vm.search(s.query) })
             is SearchState.Results ->
-                if (s.tracks.isEmpty()) StatusView(Icons.Filled.SearchOff, stringResource(R.string.search_no_results, s.query))
+                if (s.tracks.isEmpty()) StatusView(StatusKind.Empty, stringResource(R.string.search_no_results, s.query))
                 else LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     itemsIndexed(s.tracks, key = { i, t -> "${t.id}#$i" }) { i, t ->
                         TrackRow(
-                            track = t, isFav = t.isFav(favs), isCurrent = player.current?.id == t.id, isPlaying = player.isPlaying,
-                            actions = actions, rank = i + 1,
+                            track = t, isCurrent = player.current?.id == t.id, isPlaying = player.isPlaying,
+                            actions = actions, rank = i + 1, context = TrackMenuContext.Search,
                             onClick = { if (t.dead) actions.notify(ctx.getString(R.string.common_unavailable_named, t.title)) else actions.play(s.tracks, i) },
                         )
                     }
