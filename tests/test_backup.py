@@ -1,0 +1,120 @@
+"""Backup / restore (core/backup.py): pure, offline."""
+import json
+
+import pytest
+
+import pyusic.core.api as api
+import pyusic.core.backup as bk
+import pyusic.core.localplaylist as lp
+from pyusic.core.youtube import Store, Track
+
+
+def T(i):
+    return Track(id=i, title=f"t{i}", channel="c", duration=10)
+
+
+def make(tmp_path, name):
+    return Store(tmp_path / name / "cfg", tmp_path / name / "cache")
+
+
+@pytest.fixture
+def src(tmp_path):
+    s = make(tmp_path, "src")
+    s.add("Remote", "https://youtube.com/playlist?list=PL1")
+    i = lp.create(s, "Mine")
+    lp.add_tracks(s, i, [T("a"), T("b")])
+    s.favorites = [T("a"), T("f")]
+    s.dead = {"x": "gone"}
+    s.settings.update({"theme": "nord", "search_history": ["foo", "bar"], "recent_tracks": [{"id": "a", "title": "A"}]})
+    s.save()
+    return s
+
+
+def test_roundtrip_replace(tmp_path, src):
+    dst = make(tmp_path, "dst")
+    data = bk.parse(bk.dumps(bk.export_data(src)))
+    r = bk.import_data(dst, data, "replace")
+    assert r["playlists_added"] == 2 and r["favorites_added"] == 2
+    d2 = Store(dst.config_dir, dst.cache_dir)               # reloaded from disk
+    assert [p["name"] for p in d2.playlists] == ["Remote", "Mine"]
+    assert [t["id"] for t in d2.playlists[1]["tracks"]] == ["a", "b"]
+    assert [t.id for t in d2.favorites] == ["a", "f"] and d2.dead == {"x": "gone"}
+    assert d2.settings["theme"] == "nord" and d2.settings["search_history"] == ["foo", "bar"]
+
+
+def test_replace_makes_a_safety_copy(tmp_path, src):
+    dst = make(tmp_path, "dst")
+    dst.favorites = [T("old")]
+    dst.save()
+    r = bk.import_data(dst, bk.export_data(src), "replace")
+    assert r["safety_copy"]
+    assert [t["id"] for t in json.loads(open(r["safety_copy"]).read())["favorites"]] == ["old"]
+
+
+def test_safety_copies_are_capped(tmp_path, src, monkeypatch):
+    dst = make(tmp_path, "dst")
+    dst.save()
+    clock = iter(range(1000, 1100))
+    monkeypatch.setattr(bk.time, "time", lambda: next(clock))
+    for _ in range(6):
+        bk.import_data(dst, bk.export_data(src, now=1), "replace")
+    assert len(list(dst.config_dir.glob("library.before-import-*.json"))) == 3
+
+
+def test_merge_is_idempotent_and_keeps_device_settings(tmp_path, src):
+    dst = make(tmp_path, "dst")
+    dst.settings.update({"theme": "mocha", "search_history": ["zzz", "foo"]})
+    lp.add_tracks(dst, lp.create(dst, "Mine"), [T("c")])
+    dst.favorites = [T("f")]
+    data = bk.export_data(src)
+    r1 = bk.import_data(dst, data, "merge")
+    r2 = bk.import_data(dst, data, "merge")
+    assert r1["playlists_added"] == 1 and r1["favorites_added"] == 1
+    assert r2["playlists_added"] == 0 and r2["favorites_added"] == 0
+    mine = next(p for p in dst.playlists if p["name"] == "Mine")
+    assert [t["id"] for t in mine["tracks"]] == ["c", "a", "b"]
+    assert sum(p["name"] == "Remote" for p in dst.playlists) == 1
+    assert [t.id for t in dst.favorites] == ["f", "a"]
+    assert dst.settings["theme"] == "mocha"                  # device keeps its own
+    assert dst.settings["search_history"] == ["zzz", "foo", "bar"]
+
+
+@pytest.mark.parametrize("bad", ["", "nope", "[]", "{}", json.dumps({"app": "other", "backup_version": 1, "library": {}}),
+                                 json.dumps({"app": "pyusic", "backup_version": 99, "library": {}}),
+                                 json.dumps({"app": "pyusic", "backup_version": 1, "library": {"playlists": "x"}}),
+                                 json.dumps({"app": "pyusic", "backup_version": 1, "library": {"favorites": [{"id": 1}]}})])
+def test_parse_rejects_bad_files(bad):
+    with pytest.raises(ValueError):
+        bk.parse(bad)
+
+
+def test_unknown_library_keys_and_extra_track_fields_do_not_break(tmp_path, src):
+    data = bk.export_data(src)
+    data["library"]["future_key"] = 1
+    data["library"]["favorites"][0]["new_field"] = "x"
+    dst = make(tmp_path, "dst")
+    bk.import_data(dst, bk.parse(json.dumps(data)), "replace")
+    assert len(dst.favorites) == 2
+
+
+def test_summary(src):
+    s = bk.summary(bk.export_data(src, now=5))
+    assert s["playlists"] == 2 and s["local_playlists"] == 1 and s["tracks"] == 2 and s["favorites"] == 2 and s["exported_at"] == 5
+
+
+def test_invalid_mode(tmp_path, src):
+    with pytest.raises(ValueError):
+        bk.import_data(make(tmp_path, "d"), bk.export_data(src), "overwrite")
+
+
+def test_facade(tmp_path, monkeypatch):
+    monkeypatch.setattr(api.ytdlp_api, "version", lambda: "b")
+    api.init(str(tmp_path / "files" / "config"), str(tmp_path / "cache"))
+    api._s().favorites = [T("a")]
+    r = json.loads(api.backup_export())
+    assert r["ok"] and r["name"].startswith("pyusic-backup-") and r["summary"]["favorites"] == 1
+    assert api._s().settings["last_backup"] > 0
+    assert json.loads(api.backup_inspect(r["text"]))["summary"]["favorites"] == 1
+    assert json.loads(api.backup_inspect("junk"))["ok"] is False
+    assert json.loads(api.backup_import(r["text"], "merge"))["ok"]
+    assert json.loads(api.backup_import("junk", "merge"))["error"] == "not a Pyusic backup"

@@ -11,6 +11,7 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
+from . import backup as bk
 from . import discover as disc
 from . import localplaylist as lp
 from . import youtube as yt
@@ -338,3 +339,29 @@ def downloads_list() -> str:
                       "dead": False, "size": int(m.get("size") or 0), "added": int(m.get("added") or 0)})
     items.sort(key=lambda x: (-x["added"], x["title"].lower()))
     return _ok(tracks=items)
+
+
+# ---- backup ----
+
+def backup_export() -> str:
+    """The whole backup as JSON text (the front-end writes it to the file the user picked)."""
+    s = _s()
+    data = bk.export_data(s)
+    s.settings["last_backup"] = data["exported_at"]
+    s.save()
+    return _ok(text=bk.dumps(data), name=time.strftime("pyusic-backup-%Y%m%d.json", time.localtime(data["exported_at"])),
+               summary=bk.summary(data))
+
+
+def backup_inspect(text: str) -> str:
+    try:
+        return _ok(summary=bk.summary(bk.parse(text)))
+    except ValueError as e:
+        return _err(e)
+
+
+def backup_import(text: str, mode: str = "merge") -> str:
+    try:
+        return _ok(**bk.import_data(_s(), bk.parse(text), mode))
+    except ValueError as e:
+        return _err(e)
