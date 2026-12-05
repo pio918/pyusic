@@ -1,0 +1,100 @@
+"""api.py wiring of local playlists, Discover, the yt-dlp updater and offline downloads (no network)."""
+import json
+from pathlib import Path
+
+import pytest
+
+import pyusic.core.api as api
+import pyusic.core.youtube as yt
+from pyusic.core import download as dl
+
+
+def _t(i):
+    return {"id": f"v{i}", "title": f"Song {i}", "channel": "C", "duration": 90 + i, "topic": False}
+
+
+@pytest.fixture(autouse=True)
+def facade(tmp_path, monkeypatch):
+    monkeypatch.setattr(api.ytdlp_api, "version", lambda: "bundled")
+    api.init(str(tmp_path / "files" / "config"), str(tmp_path / "cache"))
+    api._cache = yt.ResolveCache()
+    yield tmp_path
+
+
+def test_local_playlist_lifecycle_through_the_facade():
+    i = json.loads(api.create_playlist("Mine"))["result"]
+    assert json.loads(api.add_to_playlist(i, json.dumps([_t(1), _t(2), _t(1)])))["result"] == 2
+    assert [t["id"] for t in json.loads(api.local_playlist(i))["tracks"]] == ["v1", "v2"]
+    assert json.loads(api.move_in_playlist(i, 0, 1))["ok"]
+    assert [t["id"] for t in json.loads(api.local_playlist(i))["tracks"]] == ["v2", "v1"]
+    assert json.loads(api.rename_playlist(i, "Renamed"))["ok"]
+    pl = json.loads(api.playlists())["playlists"]
+    assert pl == [{"index": 0, "name": "Renamed", "url": "", "kind": "local", "count": 2}]
+    assert json.loads(api.remove_from_playlist(i, 0))["ok"]
+    assert json.loads(api.remove_playlist(i))["ok"] and json.loads(api.playlists())["playlists"] == []
+
+
+def test_local_playlist_errors_are_reported_not_raised():
+    assert json.loads(api.create_playlist("  "))["ok"] is False
+    assert json.loads(api.local_playlist(5))["ok"] is False
+
+
+def test_remote_and_local_playlists_coexist():
+    api.add_playlist("Remote", "https://www.youtube.com/playlist?list=PLx")
+    api.create_playlist("Local")
+    kinds = [p["kind"] for p in json.loads(api.playlists())["playlists"]]
+    assert kinds == ["remote", "local"]
+
+
+def test_discover_uses_recent_tracks_and_skips_the_library(monkeypatch):
+    async def fake_radio(track_id, n=50):
+        return [yt.Track(id="v1", title="known"), yt.Track(id="new1", title="New 1"), yt.Track(id="new2", title="New 2")]
+
+    monkeypatch.setattr(yt, "radio", fake_radio)
+    r = json.loads(api.discover())
+    assert r["tracks"] == [] and r["reason"] == "no_seeds"          # nothing played yet
+    api.record_played(json.dumps(_t(1)))
+    api.toggle_favorite(json.dumps(_t(1)))                          # v1 is in the library now
+    r = json.loads(api.discover(refresh=True))
+    assert r["ok"] and sorted(t["id"] for t in r["tracks"]) == ["new1", "new2"]
+
+
+def test_resolve_prefers_a_downloaded_file(facade, monkeypatch):
+    folder = facade / "files" / "offline"
+    (folder / "v9.m4a").write_bytes(b"x" * 10)
+    r = json.loads(api.resolve("v9"))
+    assert r["ok"] and r["kind"] == "file" and r["url"].startswith("file://") and r["url"].endswith("v9.m4a")
+
+
+def test_download_roundtrip_with_fake_downloader(facade):
+    def fake(video_id, folder, cancelled=None):
+        p = Path(folder) / f"{video_id}.m4a"
+        p.write_bytes(b"audio" * 100)
+        return p
+
+    api._downloads = dl.Downloads(facade / "files" / "offline", downloader=fake)
+    r = json.loads(api.download(json.dumps([_t(1), _t(2)])))
+    assert (r["done"], r["failed"]) == (2, 0)
+    assert json.loads(api.download_progress())["running"] is False
+    assert json.loads(api.download_states(json.dumps(["v1", "v7"])))["states"] == {"v1": "done", "v7": "absent"}
+    assert json.loads(api.downloads_info()) == {"ok": True, "bytes": 1000, "count": 2}
+    api.download_remove("v1")
+    assert json.loads(api.downloads_info())["count"] == 1
+    api.download_remove_all()
+    assert json.loads(api.downloads_info())["bytes"] == 0
+
+
+def test_ytdlp_status_and_update_gating(monkeypatch):
+    st = json.loads(api.ytdlp_status())
+    assert st["bundled"] == "bundled" and st["active"] is None and st["auto"] is True and st["restart_needed"] is False
+    __import__("os").makedirs(api._ytdlp_dir, exist_ok=True)
+    calls = []
+    monkeypatch.setattr(api.ytdlp_update, "update", lambda base, probe_fn=None, now=0: calls.append(now) or
+                        {"ok": True, "updated": False, "version": None, "error": None})
+    assert json.loads(api.ytdlp_update_now())["skipped"] is False and len(calls) == 1      # first check is due
+    api.ytdlp_update._save_state(api._ytdlp_dir, {"checked_at": __import__("time").time()})
+    assert json.loads(api.ytdlp_update_now())["skipped"] is True                            # checked today
+    assert json.loads(api.ytdlp_update_now(True))["skipped"] is False                       # forced
+    api.set_setting("ytdlp_auto", "false")
+    api.ytdlp_update._save_state(api._ytdlp_dir, {"checked_at": 0})
+    assert json.loads(api.ytdlp_update_now())["skipped"] is True                            # auto-update off

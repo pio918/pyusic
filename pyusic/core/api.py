@@ -11,20 +11,31 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
+from . import discover as disc
+from . import localplaylist as lp
 from . import youtube as yt
 from . import ytdlp_api
+from . import ytdlp_update
+from .download import Downloads
 from .reasons import describe_error, is_permanent
 from .youtube import ResolveCache, Store, Track, YtError
 
 _store: Store | None = None
+_downloads: Downloads | None = None
+_ytdlp_dir = ""
+_dl_progress = {"done": 0, "failed": 0, "total": 0, "running": False}
 _cache = ResolveCache()
 
 
 def init(config_dir: str, cache_dir: str) -> str:
     """Prepare the core with the app's own folders. Returns the yt-dlp version."""
-    global _store
+    global _store, _downloads, _ytdlp_dir
+    base = Path(config_dir).parent
+    _ytdlp_dir = str(base / "ytdlp")
+    ytdlp_update.activate(_ytdlp_dir)        # a downloaded yt-dlp, if valid, takes the place of the bundled one
     yt.set_extractor(ytdlp_api.extract)
     _store = Store(Path(config_dir), Path(cache_dir))
+    _downloads = Downloads(base / "offline")
     return ytdlp_api.version()
 
 
@@ -36,6 +47,16 @@ def _s() -> Store:
 
 def _run(coro):
     return asyncio.run(coro)
+
+
+def _d() -> Downloads:
+    if _downloads is None:
+        raise RuntimeError("pyusic.core.api.init() was not called")
+    return _downloads
+
+
+def _as_track(t: dict) -> Track:
+    return Track(**{k: t[k] for k in ("id", "title", "channel", "duration", "topic") if k in t})
 
 
 def _tracks(tracks: list[Track]) -> list[dict]:
@@ -89,6 +110,9 @@ def cached_playlist(url: str) -> str:
 def resolve(track_id: str, mode: str = "auto") -> str:
     """The stream to play for a track: {url, user_agent, kind}. Kotlin calls this right before a track starts.
     mode: auto (direct Opus, HLS if its URL looks refused), opus, hls. Also returns the HLS alternative."""
+    local = _d().path_for(track_id)
+    if local is not None:                  # downloaded: play the file, no network
+        return _ok(url=Path(local).resolve().as_uri(), user_agent="", kind="file")
     res = _cache.get(track_id)
     if res is None:
         res = _run(yt.resolve(Track(id=track_id, title="")))
@@ -111,7 +135,13 @@ def forget_stream(track_id: str) -> None:
 # ---- library ----
 
 def playlists() -> str:
-    return _ok(playlists=_s().playlists)
+    """Every playlist: remote ones have a url, local ones (made in the app) have kind "local" and a track count."""
+    out = []
+    for i, p in enumerate(_s().playlists):
+        local = lp.is_local(p)
+        out.append({"index": i, "name": p["name"], "url": p.get("url", ""), "kind": "local" if local else "remote",
+                    "count": len(p.get("tracks", [])) if local else None})
+    return _ok(playlists=out)
 
 
 def add_playlist(name: str, url: str) -> str:
@@ -121,6 +151,40 @@ def add_playlist(name: str, url: str) -> str:
 def remove_playlist(index: int) -> str:
     _s().remove(index)
     return _ok()
+
+
+def _lp(call, *a):
+    try:
+        return _ok(result=call(_s(), *a))
+    except ValueError as e:
+        return _err(e)
+
+
+def create_playlist(name: str) -> str:
+    return _lp(lp.create, name)
+
+
+def rename_playlist(index: int, name: str) -> str:
+    return _lp(lp.rename, index, name)
+
+
+def add_to_playlist(index: int, tracks_json: str) -> str:
+    return _lp(lp.add_tracks, index, [_as_track(t) for t in json.loads(tracks_json)])
+
+
+def remove_from_playlist(index: int, position: int) -> str:
+    return _lp(lp.remove_track, index, position)
+
+
+def move_in_playlist(index: int, src: int, dst: int) -> str:
+    return _lp(lp.move_track, index, src, dst)
+
+
+def local_playlist(index: int) -> str:
+    try:
+        return _ok(tracks=_tracks(lp.get_tracks(_s(), index)))
+    except ValueError as e:
+        return _err(e)
 
 
 def favorites() -> str:
@@ -146,6 +210,22 @@ def report_played(track_id: str) -> None:
     _s().revive(track_id)
 
 
+def record_played(track_json: str) -> None:
+    """A track started: it joins the recent list that seeds Discover."""
+    s = _s()
+    disc.push_recent(s, _as_track(json.loads(track_json)))
+    s.save()
+
+
+def discover(refresh: bool = False, now_playing_id: str = "", n: int = 40) -> str:
+    """Tracks to try that are not in the library yet. {tracks, reason, from_cache}; reason explains an empty list."""
+    try:
+        r = _run(disc.discover_ex(_s(), n, None, None, now_playing_id or None, refresh=refresh))
+    except YtError as e:
+        return _err(e)
+    return _ok(tracks=_tracks(r.tracks), reason=r.reason, from_cache=r.from_cache)
+
+
 def setting(key: str, default: str = "") -> str:
     v = _s().settings.get(key, default)
     return json.dumps(v)
@@ -158,5 +238,90 @@ def set_setting(key: str, value_json: str) -> None:
 
 
 def update_hint() -> str:
-    """yt-dlp is bundled in the APK: updating it means a new build (or pip at runtime, not done here)."""
+    """Bundled yt-dlp version plus the downloaded one (if any); see ytdlp_status()."""
     return json.dumps({"version": ytdlp_api.version(), "at": time.time()})
+
+
+# ---- yt-dlp self-update (applied at the next start: activate() runs in init) ----
+
+_PROBE_VIDEO = "jNQXAC9IVRw"      # the first YouTube video: stable, always there
+
+
+def _probe(path: str) -> bool:
+    """Try the new yt-dlp on a real extraction without disturbing the running one."""
+    import sys
+    saved_path = list(sys.path)
+    saved = {k: v for k, v in sys.modules.items() if k == "yt_dlp" or k.startswith("yt_dlp.")}
+    try:
+        for k in saved:
+            del sys.modules[k]
+        sys.path.insert(0, path)
+        info = ytdlp_api.extract(f"https://www.youtube.com/watch?v={_PROBE_VIDEO}", flat=False)
+        return bool(info and info.get("formats"))
+    except Exception:
+        return False
+    finally:
+        for k in [k for k in sys.modules if k == "yt_dlp" or k.startswith("yt_dlp.")]:
+            del sys.modules[k]
+        sys.modules.update(saved)
+        sys.path[:] = saved_path
+
+
+def ytdlp_status() -> str:
+    st = ytdlp_update.status(_ytdlp_dir)
+    st.update(bundled=ytdlp_api.version(), auto=bool(_s().settings.get("ytdlp_auto", True)))
+    st["restart_needed"] = bool(st["active"]) and st["active"] != st["in_use"]
+    return _ok(**st)
+
+
+def ytdlp_update_now(force: bool = False) -> str:
+    """Check for a newer yt-dlp. Without force: only if automatic updates are on and a day has passed."""
+    s = _s()
+    state = ytdlp_update._load_state(_ytdlp_dir)
+    if not force and not (s.settings.get("ytdlp_auto", True) and ytdlp_update.check_due(state, time.time())):
+        return _ok(skipped=True)
+    r = ytdlp_update.update(_ytdlp_dir, probe_fn=_probe, now=time.time())
+    return json.dumps({**r, "skipped": False})
+
+
+# ---- offline downloads ----
+
+def download(tracks_json: str, jobs: int = 3) -> str:
+    """Blocking (run it on a worker thread). Poll download_progress() from another thread."""
+    tracks = [_as_track(t) for t in json.loads(tracks_json)]
+    _dl_progress.update(done=0, failed=0, total=len(tracks), running=True)
+
+    def progress(done: int, failed: int, total: int) -> None:
+        _dl_progress.update(done=done, failed=failed, total=total)
+
+    try:
+        done, failed = _d().download(tracks, progress=progress, jobs=jobs)
+    finally:
+        _dl_progress["running"] = False
+    return _ok(done=done, failed=failed)
+
+
+def download_progress() -> str:
+    return _ok(**_dl_progress)
+
+
+def download_cancel() -> None:
+    _d().cancel()
+
+
+def download_states(ids_json: str) -> str:
+    d = _d()
+    return _ok(states={i: d.state(i) for i in json.loads(ids_json)})
+
+
+def download_remove(track_id: str) -> None:
+    _d().remove(track_id)
+
+
+def download_remove_all() -> None:
+    _d().remove_all()
+
+
+def downloads_info() -> str:
+    d = _d()
+    return _ok(bytes=d.used_bytes(), count=len(d.index()))
