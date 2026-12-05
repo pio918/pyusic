@@ -132,7 +132,7 @@ class SettingsViewModel : ViewModel() {
             repo.backupImport(text, mode)
                 .onSuccess {
                     onDone()
-                    notify(AppGraph.string(R.string.bk_imported, it.playlistsAdded, it.favoritesAdded))
+                    notify(AppGraph.string(R.string.bk_imported, it.playlistsAdded, it.favoritesAdded, it.statsAdded))
                 }
                 .onFailure { notify(AppGraph.string(R.string.bk_invalid)) }
         }

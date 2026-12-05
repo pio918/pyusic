@@ -132,3 +132,64 @@ def test_tui_cli(tmp_path, src, capsys):
     assert backup_cli(["import", str(f), "--replace"], dst) == 1
     assert backup_cli([], dst) == 2
     assert "backup failed" in capsys.readouterr().out
+
+
+# ---- statistics inside the backup ----
+
+def listen(tmp_path, name, plays):
+    from pyusic.core.stats import Stats
+    t = [1_700_000_000.0]
+    st = Stats(tmp_path / name / "stats", clock=lambda: t[0])
+    for tid, pid in plays:
+        t[0] += 100
+        st.record({"id": tid, "title": tid.upper(), "channel": "Band", "duration": 200}, 40_000, pid)
+    return st
+
+
+def test_stats_roundtrip_replace_and_merge(tmp_path, src):
+    a = listen(tmp_path, "a", [("x", "p1"), ("y", "p2")])
+    data = bk.parse(bk.dumps(bk.export_data(src, stats=a)))
+    sm = bk.summary(data)
+    assert sm["stats_events"] == 2 and sm["stats_plays"] == 2
+    # replace: the device's own log is swapped (and kept as a copy)
+    b = listen(tmp_path, "b", [("z", "q1")])
+    r = bk.import_data(make(tmp_path, "d1"), data, "replace", stats=b)
+    assert r["stats_added"] == 2
+    assert b.summary("all")["plays"] == 2 and {t["id"] for t in b.summary("all")["top_tracks"]} == {"x", "y"}
+    assert list(b.dir.glob("events.before-import-*.jsonl"))
+    # merge: only unseen events are added; doing it twice adds nothing
+    c = listen(tmp_path, "c", [("z", "q1")])
+    assert bk.import_data(make(tmp_path, "d2"), data, "merge", stats=c)["stats_added"] == 2
+    assert bk.import_data(make(tmp_path, "d2"), data, "merge", stats=c)["stats_added"] == 0
+    assert c.summary("all")["plays"] == 3
+    assert Stats_reload(c).summary("all")["plays"] == 3          # survives a reload from disk
+
+
+def Stats_reload(st):
+    from pyusic.core.stats import Stats
+    return Stats(st.dir)
+
+
+def test_old_backup_leaves_stats_alone_and_bad_events_are_skipped(tmp_path, src):
+    mine = listen(tmp_path, "m", [("k", "p")])
+    old = bk.parse(bk.dumps(bk.export_data(src)))               # no "stats" key
+    assert bk.import_data(make(tmp_path, "d"), old, "replace", stats=mine)["stats_added"] == 0
+    assert mine.summary("all")["plays"] == 1
+    bad = bk.export_data(src, stats=listen(tmp_path, "g", [("x", "p")]))
+    bad["stats"]["events"] += [{"junk": 1}, "x", {**bad["stats"]["events"][0], "ms": -5}]
+    assert bk.import_data(make(tmp_path, "d3"), bk.parse(json.dumps(bad)), "merge", stats=mine)["stats_added"] == 1
+    bad["stats"] = {"events": "nope"}
+    with pytest.raises(ValueError):
+        bk.parse(json.dumps(bad))
+
+
+def test_facade_exports_and_imports_stats(tmp_path, monkeypatch):
+    monkeypatch.setattr(api.ytdlp_api, "version", lambda: "b")
+    api.init(str(tmp_path / "cfg"), str(tmp_path / "cache"))
+    api.stats_record(json.dumps({"id": "x", "title": "X", "channel": "Band", "duration": 200}), 40_000, "p1")
+    out = json.loads(api.backup_export())
+    assert out["summary"]["stats_events"] == 1
+    api.stats_clear()
+    r = json.loads(api.backup_import(out["text"], "merge"))
+    assert r["ok"] and r["stats_added"] == 1
+    assert json.loads(api.stats_summary("all"))["plays"] == 1

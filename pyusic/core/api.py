@@ -352,7 +352,7 @@ def downloads_list() -> str:
 def backup_export() -> str:
     """The whole backup as JSON text (the front-end writes it to the file the user picked)."""
     s = _s()
-    data = bk.export_data(s)
+    data = bk.export_data(s, stats=_st())
     s.settings["last_backup"] = data["exported_at"]
     s.save()
     return _ok(text=bk.dumps(data), name=time.strftime("pyusic-backup-%Y%m%d.json", time.localtime(data["exported_at"])),
@@ -368,7 +368,7 @@ def backup_inspect(text: str) -> str:
 
 def backup_import(text: str, mode: str = "merge") -> str:
     try:
-        return _ok(**bk.import_data(_s(), bk.parse(text), mode))
+        return _ok(**bk.import_data(_s(), bk.parse(text), mode, stats=_st()))
     except ValueError as e:
         return _err(e)
 

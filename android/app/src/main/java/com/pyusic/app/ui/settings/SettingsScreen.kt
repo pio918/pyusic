@@ -258,7 +258,7 @@ fun SettingsDialogs(app: AppViewModel, vm: SettingsViewModel = viewModel()) {
             Column(Modifier.padding(Dimens.Space16), verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
                 Text(
                     stringResource(R.string.bk_import_summary, sm.playlists, sm.tracks, sm.favorites,
-                        DateUtils.formatDateTime(ctx, (sm.exportedAt * 1000).toLong(), DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL)),
+                        DateUtils.formatDateTime(ctx, (sm.exportedAt * 1000).toLong(), DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL), sm.statsPlays),
                     style = MaterialTheme.pyusicText.body,
                 )
                 Text(stringResource(R.string.bk_merge_hint), style = MaterialTheme.pyusicText.rowSub, color = MaterialTheme.pyusic.dim)

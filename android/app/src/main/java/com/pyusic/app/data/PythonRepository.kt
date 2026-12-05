@@ -154,7 +154,7 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
     }
 
     private fun JSONObject.summary() = getJSONObject("summary").let {
-        BackupSummary(it.optInt("playlists"), it.optInt("local_playlists"), it.optInt("tracks"), it.optInt("favorites"), it.optDouble("exported_at", 0.0))
+        BackupSummary(it.optInt("playlists"), it.optInt("local_playlists"), it.optInt("tracks"), it.optInt("favorites"), it.optDouble("exported_at", 0.0), it.optInt("stats_plays"))
     }
 
     override suspend fun backupExport(): Result<BackupFile> = call("backup_export").let {
@@ -166,7 +166,7 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
     }
 
     override suspend fun backupImport(text: String, mode: String): Result<BackupResult> = call("backup_import", text, mode).let {
-        if (it.optBoolean("ok")) Result.success(BackupResult(it.optInt("playlists_added"), it.optInt("favorites_added"), it.optString("safety_copy"))) else it.failure()
+        if (it.optBoolean("ok")) Result.success(BackupResult(it.optInt("playlists_added"), it.optInt("favorites_added"), it.optString("safety_copy"), it.optInt("stats_added"))) else it.failure()
     }
 
     override suspend fun lastBackup(): Double = withContext(io) { api.callAttr("setting", "last_backup", "0").toString().toDoubleOrNull() ?: 0.0 }

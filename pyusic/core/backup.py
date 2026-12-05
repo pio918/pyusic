@@ -6,7 +6,11 @@ read and written by the caller (Android's file picker, the TUI command line). Do
 Format (`backup_version` 1)::
 
     {"app": "pyusic", "backup_version": 1, "schema_version": 1, "device_id": "...", "exported_at": 1700000000.0,
-     "library": {"playlists": [...], "favorites": [...], "dead": {...}, "settings": {...}}}
+     "library": {"playlists": [...], "favorites": [...], "dead": {...}, "settings": {...}},
+     "stats": {"events": [...]}}
+
+`stats` is optional (older backups lack it; then the device's own statistics are left alone). Its events are the raw
+listening log of `stats.py`.
 
 Unknown keys of `library` are kept on import. Errors are ValueError with a short, stable message.
 """
@@ -24,8 +28,8 @@ MAX_BYTES = 50 * 1024 * 1024
 _UNION_LISTS = ("recent_tracks", "search_history")
 
 
-def export_data(store, now: float | None = None) -> dict:
-    return {
+def export_data(store, now: float | None = None, stats=None) -> dict:
+    data = {
         "app": "pyusic",
         "backup_version": BACKUP_VERSION,
         "schema_version": 1,
@@ -38,6 +42,9 @@ def export_data(store, now: float | None = None) -> dict:
             "settings": json.loads(json.dumps(store.settings)),
         },
     }
+    if stats is not None:
+        data["stats"] = {"events": stats.export_events()}
+    return data
 
 
 def dumps(data: dict) -> str:
@@ -67,6 +74,8 @@ def parse(text: str) -> dict:
         raise ValueError("backup is damaged")
     if not all(isinstance(t, dict) and isinstance(t.get("id"), str) and isinstance(t.get("title"), str) for t in lib.get("favorites", [])):
         raise ValueError("backup is damaged")
+    if "stats" in data and not (isinstance(data["stats"], dict) and isinstance(data["stats"].get("events", []), list)):
+        raise ValueError("backup is damaged")
     return data
 
 
@@ -79,6 +88,8 @@ def summary(data: dict) -> dict:
         "local_playlists": len(local),
         "tracks": sum(len(p.get("tracks", [])) for p in local),
         "favorites": len(lib.get("favorites", [])),
+        "stats_events": len((data.get("stats") or {}).get("events", [])),
+        "stats_plays": sum(1 for e in (data.get("stats") or {}).get("events", []) if isinstance(e, dict) and e.get("counted")),
         "exported_at": data.get("exported_at", 0),
         "device_id": data.get("device_id", ""),
     }
@@ -102,7 +113,7 @@ def _same(a: dict, b: dict) -> bool:
 
 
 
-def import_data(store, data: dict, mode: str = "merge") -> dict:
+def import_data(store, data: dict, mode: str = "merge", stats=None) -> dict:
     """Apply a validated backup. mode 'replace' (after a safety copy) or 'merge'. Returns counts and the safety copy."""
     if mode not in ("merge", "replace"):
         raise ValueError("invalid mode")
@@ -145,4 +156,7 @@ def import_data(store, data: dict, mode: str = "merge") -> dict:
                 if key == "search_history":
                     store.settings[key] = store.settings[key][:20]
     store.save()
-    return {"playlists_added": new_pl, "favorites_added": new_fav, "safety_copy": safety, "mode": mode}
+    new_ev = 0
+    if stats is not None and "stats" in data:
+        new_ev = stats.import_events(data["stats"].get("events", []), mode)
+    return {"playlists_added": new_pl, "favorites_added": new_fav, "stats_added": new_ev, "safety_copy": safety, "mode": mode}

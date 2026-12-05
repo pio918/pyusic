@@ -1396,11 +1396,13 @@ def backup_cli(args: list[str], store: Store | None = None) -> int:
     if len(args) < 2 or args[0] not in ("export", "import"):
         print(usage)
         return 2
+    from pyusic.core.stats import Stats
     store = store or Store()
+    stats = Stats(Path(store.config_dir) / "stats")
     path = Path(args[1]).expanduser()
     try:
         if args[0] == "export":
-            data = bk.export_data(store)
+            data = bk.export_data(store, stats=stats)
             path.write_text(bk.dumps(data), encoding="utf-8")
             store.settings["last_backup"] = data["exported_at"]
             store.save()
@@ -1408,11 +1410,11 @@ def backup_cli(args: list[str], store: Store | None = None) -> int:
             print(f"saved {path}: {sm['playlists']} playlists, {sm['favorites']} favorites")
             return 0
         data = bk.parse(path.read_text(encoding="utf-8"))
-        r = bk.import_data(store, data, "replace" if "--replace" in args[2:] else "merge")
+        r = bk.import_data(store, data, "replace" if "--replace" in args[2:] else "merge", stats=stats)
     except (OSError, ValueError) as e:
         print(f"backup failed: {e}")
         return 1
-    print(f"imported ({r['mode']}): {r['playlists_added']} playlists, {r['favorites_added']} favorites added"
+    print(f"imported ({r['mode']}): {r['playlists_added']} playlists, {r['favorites_added']} favorites, {r['stats_added']} listening events added"
           + (f"; previous library kept in {r['safety_copy']}" if r["safety_copy"] else ""))
     return 0
 

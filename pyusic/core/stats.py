@@ -43,6 +43,19 @@ def _empty() -> dict:
             "hours": [0] * 24, "days": {}, "tracks": {}}
 
 
+def _ekey(e: dict) -> tuple:
+    return (round(float(e["ts"]), 3), e["id"], e["play_id"])
+
+
+def _valid_event(e) -> bool:
+    return (isinstance(e, dict) and isinstance(e.get("ts"), (int, float)) and not isinstance(e.get("ts"), bool)
+            and isinstance(e.get("day"), str) and len(e["day"]) == 10
+            and isinstance(e.get("hour"), int) and not isinstance(e.get("hour"), bool)
+            and isinstance(e.get("id"), str) and e["id"] and isinstance(e.get("title"), str)
+            and isinstance(e.get("artist"), str) and isinstance(e.get("play_id"), str)
+            and isinstance(e.get("ms"), int) and not isinstance(e.get("ms"), bool) and 0 < e["ms"] <= MAX_SLICE_MS)
+
+
 class Stats:
     def __init__(self, folder: str | Path, clock=time.time) -> None:
         self.dir = Path(folder)
@@ -136,6 +149,54 @@ class Stats:
             cell[0] += ms
             cell[1] += plays
         a["tracks"][ev["id"]] = [ev["title"], ev["artist"]]
+
+    # ---- backup support ----
+    def export_events(self) -> list[dict]:
+        """Every logged event, oldest first (what a backup stores)."""
+        self.flush()
+        out = []
+        try:
+            raw = self.events.read_bytes()
+        except OSError:
+            return out
+        for line in raw[: raw.rfind(b"\n") + 1].splitlines():
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            if _valid_event(ev):
+                out.append(ev)
+        return out
+
+    def import_events(self, events: list, mode: str = "merge") -> int:
+        """Merge (add unseen events, keyed by ts+id+play_id) or replace the log with [events]; returns how many were added.
+        Invalid events are skipped. A replace keeps a copy of the old log (`events.before-import-*.jsonl`, newest 3)."""
+        if mode not in ("merge", "replace"):
+            raise ValueError("invalid mode")
+        good = [e for e in events if _valid_event(e)]
+        if mode == "replace":
+            if self.events.exists():
+                self.events.replace(self.dir / f"events.before-import-{int(self.clock())}.jsonl")
+                for old in sorted(self.dir.glob("events.before-import-*.jsonl"))[:-3]:
+                    old.unlink(missing_ok=True)
+            self.file.unlink(missing_ok=True)
+            self.agg, self._cum, self._dirty = _empty(), {}, 0
+            seen: set = set()
+        else:
+            seen = {_ekey(e) for e in self.export_events()}
+        fresh = []
+        for e in sorted(good, key=lambda e: e["ts"]):
+            k = _ekey(e)
+            if k not in seen:
+                seen.add(k)
+                fresh.append(e)
+        with open(self.events, "a", encoding="utf-8") as f:
+            for e in fresh:
+                f.write(json.dumps(e, ensure_ascii=False, separators=(",", ":")) + "\n")
+                self._apply(e)
+        self._dirty += 1
+        self.flush()
+        return len(fresh)
 
     def clear(self) -> None:
         self.events.unlink(missing_ok=True)

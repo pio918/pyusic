@@ -40,9 +40,9 @@ data class DownloadedTrack(val track: Track, val bytes: Long)
 data class PlaylistContent(val title: String, val tracks: List<Track>, val stale: Boolean = false)
 
 /** What a backup file holds (shown before importing). */
-data class BackupSummary(val playlists: Int, val localPlaylists: Int, val tracks: Int, val favorites: Int, val exportedAt: Double)
+data class BackupSummary(val playlists: Int, val localPlaylists: Int, val tracks: Int, val favorites: Int, val exportedAt: Double, val statsPlays: Int = 0)
 data class BackupFile(val name: String, val text: String, val summary: BackupSummary)
-data class BackupResult(val playlistsAdded: Int, val favoritesAdded: Int, val safetyCopy: String)
+data class BackupResult(val playlistsAdded: Int, val favoritesAdded: Int, val safetyCopy: String, val statsAdded: Int = 0)
 
 data class StatGenre(val name: String?, val ms: Long, val plays: Int)
 data class GenreSync(val resolved: Int, val notFound: Int, val pending: Int, val stopped: Boolean)

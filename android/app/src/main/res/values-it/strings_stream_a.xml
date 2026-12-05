@@ -130,7 +130,7 @@
     <string name="set_about_repo">Codice sorgente</string>
     <string name="set_about_repo_url">https://github.com/example/pyusic</string>
     <string name="set_panel_backup">Backup</string>
-    <string name="bk_explain">Salva playlist, preferiti, cronologia e impostazioni in un solo file, e ripristinali qui o su un altro dispositivo. I brani scaricati non sono inclusi.</string>
+    <string name="bk_explain">Salva playlist, preferiti, cronologia, impostazioni e statistiche di ascolto in un solo file, e ripristinali qui o su un altro dispositivo. I brani scaricati non sono inclusi.</string>
     <string name="bk_last">Ultimo backup</string>
     <string name="bk_never">mai</string>
     <string name="bk_overdue">È passato un po\' di tempo dall\'ultimo backup.</string>
@@ -142,13 +142,13 @@
     <string name="bk_share">Condividi</string>
     <string name="bk_done">Fatto</string>
     <string name="bk_import_title">Importa backup</string>
-    <string name="bk_import_summary">%1$d playlist, %2$d brani nelle playlist locali, %3$d preferiti. Salvato il %4$s.</string>
+    <string name="bk_import_summary">%1$d playlist, %2$d brani nelle playlist locali, %3$d preferiti, %5$d ascolti nelle statistiche. Salvato il %4$s.</string>
     <string name="bk_merge_hint">Unisci aggiunge ciò che manca e tiene ciò che hai. Sostituisci scambia la tua libreria con il file (resta una copia di sicurezza).</string>
     <string name="bk_merge">Unisci</string>
     <string name="bk_replace">Sostituisci</string>
     <string name="bk_replace_title">Sostituire la libreria?</string>
-    <string name="bk_replace_message">Le tue playlist e i preferiti attuali saranno sostituiti da quelli del file. Su questo dispositivo resta una copia di sicurezza della libreria attuale.</string>
-    <string name="bk_imported">Importato: %1$d playlist e %2$d preferiti aggiunti.</string>
+    <string name="bk_replace_message">Le tue playlist, i preferiti e le statistiche (se il file le contiene) saranno sostituiti da quelli del file. Su questo dispositivo resta una copia di sicurezza della libreria attuale.</string>
+    <string name="bk_imported">Importato: %1$d playlist, %2$d preferiti e %3$d ascolti aggiunti.</string>
     <string name="bk_failed">Impossibile salvare il backup.</string>
     <string name="bk_unreadable">Impossibile leggere quel file.</string>
     <string name="bk_invalid">Questo non è un backup valido di Pyusic.</string>
