@@ -222,6 +222,18 @@ class AppViewModel : ViewModel(), TrackActions {
         }
     }
 
+    /** After "Delete all data": stop playing, forget the app's own files and preferences, show the empty app on Home. */
+    fun afterWipe() {
+        player.stopAndClear()
+        DownloadService.cancel(AppGraph.appContext)
+        java.io.File(AppGraph.appContext.filesDir, "covers").deleteRecursively()
+        AppGraph.appContext.getSharedPreferences("ui", 0).edit().clear().apply()
+        AppGraph.softStyle.value = false
+        clearDownloadStates()
+        reloadAfterImport()
+        tab.value = Tab.Home
+    }
+
     /** After a backup import: forget cached favorites/overrides, apply the restored theme and stream mode, reload the library. */
     fun reloadAfterImport() {
         _fav.value = emptyMap()

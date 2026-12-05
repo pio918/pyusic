@@ -185,6 +185,23 @@ class SettingsViewModel : ViewModel() {
         }
     }
 
+    // ---- delete all data: two confirmations (step 1 = "are you sure", step 2 = "really everything?") ----
+    private val _wipeStep = MutableStateFlow(0)
+    val wipeStep: StateFlow<Int> = _wipeStep.asStateFlow()
+    fun askWipe() { _wipeStep.value = 1 }
+    fun nextWipe() { _wipeStep.value = 2 }
+    fun dismissWipe() { _wipeStep.value = 0 }
+
+    /** Deletes everything; [onDone] gets whether it worked. */
+    fun wipe(onDone: (Boolean) -> Unit) {
+        _wipeStep.value = 0
+        viewModelScope.launch {
+            val ok = runCatching { repo.wipeAll() }.getOrNull()?.isSuccess == true
+            if (ok) refresh()
+            onDone(ok)
+        }
+    }
+
     fun askRemoveAll() { _confirmRemoveAll.value = true }
     fun dismissRemoveAll() { _confirmRemoveAll.value = false }
 

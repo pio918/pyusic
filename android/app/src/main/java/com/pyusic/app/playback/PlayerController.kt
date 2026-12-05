@@ -30,6 +30,8 @@ interface PlayerController {
     fun seekTo(positionMs: Long)
     fun skipTo(queueIndex: Int)
     fun enqueue(track: Track, playNext: Boolean)
+    /** Stops playback and empties the queue completely. */
+    fun stopAndClear()
     /** Empties the queue except the track that is playing (it keeps playing). */
     fun clearUpcoming()
     fun removeFromQueue(queueIndex: Int)

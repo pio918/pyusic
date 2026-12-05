@@ -89,7 +89,7 @@ private fun CoverForm(s: LibrarySheet.Cover, vm: LibraryViewModel, app: AppViewM
     val list = songs
     if (list == null) Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
         TuiButton(stringResource(R.string.lib_cover_shuffle), { vm.setCover(s.index, "collage") }, Modifier.fillMaxWidth())
-        TuiButton(stringResource(R.string.lib_cover_song), { scope.launch { songs = vm.songsOf(s.index) } }, Modifier.fillMaxWidth())
+        TuiButton(stringResource(R.string.lib_cover_song), { scope.launch { songs = vm.songsOf(s.index, s.url) } }, Modifier.fillMaxWidth())
         TuiButton(stringResource(R.string.lib_cover_gallery), {
             gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
         }, Modifier.fillMaxWidth())

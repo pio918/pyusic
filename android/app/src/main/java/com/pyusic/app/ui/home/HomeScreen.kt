@@ -1,6 +1,7 @@
 package com.pyusic.app.ui.home
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -9,6 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -27,6 +31,7 @@ import com.pyusic.app.ui.Detail
 import com.pyusic.app.ui.components.CoverImage
 import com.pyusic.app.ui.components.PlaylistCoverView
 import com.pyusic.app.ui.components.StatusKind
+import com.pyusic.app.ui.components.TrackMenu
 import com.pyusic.app.ui.components.StatusView
 import com.pyusic.app.ui.components.TrackMenuContext
 import com.pyusic.app.ui.components.TrackRow
@@ -103,15 +108,28 @@ private fun SongSection(
                 TrackRow(t, app, onClick = { app.play(tracks, i) }, isCurrent = currentId == t.id, isPlaying = playing, context = context)
             }
         } else LazyRow(contentPadding = PaddingValues(horizontal = Dimens.ScreenMargin), horizontalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
-            itemsIndexed(tracks, key = { _, t -> t.id }) { i, t -> SongTile(t) { app.play(tracks, i) } }
+            itemsIndexed(tracks, key = { _, t -> t.id }) { i, t -> SongTile(t, app, context) { app.play(tracks, i) } }
         }
     }
 }
 
 @Composable
-private fun SongTile(track: Track, onClick: () -> Unit) {
-    Column(Modifier.width(TILE).clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null, onClick = onClick)) {
-        CoverImage(track, TILE)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun SongTile(track: Track, app: AppViewModel, context: TrackMenuContext, onClick: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val more = stringResource(R.string.home_track_menu, track.title)
+    Column(
+        Modifier.width(TILE)
+            .combinedClickable(
+                role = Role.Button, indication = rememberTuiIndication(), interactionSource = null,
+                onClickLabel = null, onLongClickLabel = more, onLongClick = { menu = true }, onClick = onClick,
+            ),
+    ) {
+        Box {
+            CoverImage(track, TILE)
+            // the same menu as the `⋮` of a row, opened by a long press
+            TrackMenu(track, menu, { menu = false }, app, onClick, context = context)
+        }
         Spacer(Modifier.height(Dimens.Space4))
         Text(track.title, style = MaterialTheme.pyusicText.rowTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(track.channel, style = MaterialTheme.pyusicText.rowSub, color = MaterialTheme.pyusic.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -472,6 +472,20 @@ class Store:
         except (OSError, ValueError, TypeError, AttributeError):
             pass
 
+    def reset(self) -> None:
+        """Forget everything the user made: playlists, favorites, dead marks, settings, cached lists and thumbnails, safety
+        copies. The device id changes (it is a new, empty library). Used by "Delete all data"."""
+        self.playlists, self.favorites, self.dead, self.extra = [], [], {}, {}
+        self.settings = {"volume": 70, "shuffle": False, "repeat": "off", "viz_mode": "bars", "viz_color": "theme", "viz_gain": 1.0}
+        self.device_id = uuid.uuid4().hex
+        self.file.unlink(missing_ok=True)
+        for p in self.config_dir.glob("library.before-import-*.json"):
+            p.unlink(missing_ok=True)
+        for sub in ("lists", "thumbs"):
+            for f in (self.cache_dir / sub).glob("*"):
+                if f.is_file():
+                    f.unlink(missing_ok=True)
+
     def is_fav(self, track_id: str) -> bool:
         return any(t.id == track_id for t in self.favorites)
 

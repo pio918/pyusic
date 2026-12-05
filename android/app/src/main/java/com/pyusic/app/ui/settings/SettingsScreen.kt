@@ -166,6 +166,12 @@ fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Setting
                     TuiCheckbox(reminder, vm::setReminder, stringResource(R.string.bk_reminder))
                 }
             }
+            TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_data)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space8), modifier = Modifier.padding(horizontal = Dimens.Space8)) {
+                    Text(stringResource(R.string.set_wipe_note), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                    TuiButton(stringResource(R.string.set_wipe), vm::askWipe, Modifier.fillMaxWidth())
+                }
+            }
             TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_about)) {
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
@@ -268,6 +274,25 @@ fun SettingsDialogs(app: AppViewModel, vm: SettingsViewModel = viewModel()) {
             }
         }
     }
+    val wipeStep by vm.wipeStep.collectAsStateWithLifecycle()
+    TuiDialog(
+        visible = wipeStep == 1,
+        title = stringResource(R.string.set_wipe_title),
+        message = stringResource(R.string.set_wipe_message),
+        confirmLabel = stringResource(R.string.set_wipe_continue),
+        cancelLabel = stringResource(R.string.set_cancel),
+        onConfirm = vm::nextWipe,
+        onDismiss = vm::dismissWipe,
+    )
+    TuiDialog(
+        visible = wipeStep == 2,
+        title = stringResource(R.string.set_wipe_final_title),
+        message = stringResource(R.string.set_wipe_final_message),
+        confirmLabel = stringResource(R.string.set_wipe_confirm),
+        cancelLabel = stringResource(R.string.set_cancel),
+        onConfirm = { vm.wipe { ok -> if (ok) { app.afterWipe(); app.notify(ctx.getString(R.string.set_wipe_done)) } else app.notify(ctx.getString(R.string.set_wipe_failed)) } },
+        onDismiss = vm::dismissWipe,
+    )
     TuiDialog(
         visible = askReplace,
         title = stringResource(R.string.bk_replace_title),

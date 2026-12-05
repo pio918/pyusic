@@ -141,6 +141,12 @@ def forget_stream(track_id: str) -> None:
 
 # ---- library ----
 
+def _cached_tracks(p: dict) -> list[dict]:
+    """The songs last seen in a YouTube playlist (its disk cache), as dicts; [] if it was never opened."""
+    c = _s().load_cached(p.get("url", "")) if p.get("url") else None
+    return [asdict(t) for t in c[0]] if c else []
+
+
 def playlists() -> str:
     """Every playlist: remote ones have a url, local ones (made in the app) have kind "local" and a track count."""
     out = []
@@ -148,7 +154,7 @@ def playlists() -> str:
         local = lp.is_local(p)
         out.append({"index": i, "name": p["name"], "url": p.get("url", ""), "kind": "local" if local else "remote",
                     "count": len(p.get("tracks", [])) if local else None,
-                    "cover": lp.cover_of(p) if local else None})
+                    "cover": lp.cover_of(p) if local else lp.cover_of(p, _cached_tracks(p))})
     return _ok(playlists=out)
 
 
@@ -198,7 +204,9 @@ def local_playlist(index: int) -> str:
 def playlist_cover_set(index: int, kind: str, ref: str = "") -> str:
     """Cover of a local playlist: kind collage (re-roll) | track (ref = track id) | file (ref = file name) | none."""
     try:
-        lp.set_cover(_s(), index, kind, ref)
+        s = _s()
+        pl = s.playlists[index] if isinstance(index, int) and 0 <= index < len(s.playlists) else None
+        lp.set_cover(s, index, kind, ref, None if pl is None or lp.is_local(pl) else _cached_tracks(pl))
         return _ok()
     except ValueError as e:
         return _err(e)
@@ -355,6 +363,22 @@ def downloads_list() -> str:
                       "dead": False, "size": int(m.get("size") or 0), "added": int(m.get("added") or 0)})
     items.sort(key=lambda x: (-x["added"], x["title"].lower()))
     return _ok(tracks=items)
+
+
+# ---- delete everything ----
+
+def wipe_all() -> str:
+    """Deletes ALL user data: library (playlists, favorites, settings), downloaded songs, statistics, genres and caches.
+    The downloaded yt-dlp update is not user data and stays. The front-end deletes what it keeps itself (cover images...)."""
+    d = _d()
+    n = d.remove_all()
+    _st().clear()
+    for f in _st().dir.glob("events.before-import-*.jsonl"):
+        f.unlink(missing_ok=True)
+    if _genres is not None:
+        _genres.clear()
+    _s().reset()
+    return _ok(downloads_removed=n)
 
 
 # ---- backup ----

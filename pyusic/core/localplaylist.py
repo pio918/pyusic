@@ -139,13 +139,14 @@ def get_tracks(store, index: int) -> list:
 COVER_KINDS = ("collage", "track", "file", "none")
 
 
-def set_cover(store, index: int, kind: str, ref: str = "") -> dict | None:
-    """Sets the cover of local playlist [index]. 'collage' with no ref re-rolls the random pick (new seed). Returns the cover."""
+def set_cover(store, index: int, kind: str, ref: str = "", tracks: list | None = None) -> dict | None:
+    """Sets the cover of playlist [index] (local, or a YouTube one: then [tracks] are its cached songs). 'collage' re-rolls
+    the random pick (new seed). Returns the cover."""
     import random
-    p = _check(store, index, local=True)
+    p = _check(store, index)
     if kind not in COVER_KINDS:
         raise ValueError(f"invalid cover kind: {kind!r}")
-    if kind == "track" and not any(t.get("id") == ref for t in p.get("tracks", [])):
+    if kind == "track" and not any(t.get("id") == ref for t in (p.get("tracks", []) if tracks is None else tracks)):
         raise ValueError("track not in the playlist")
     if kind == "file" and not (isinstance(ref, str) and ref and "/" not in ref and ".." not in ref):
         raise ValueError("invalid file name")
@@ -156,14 +157,14 @@ def set_cover(store, index: int, kind: str, ref: str = "") -> dict | None:
     return cover
 
 
-def cover_of(p: dict) -> dict:
+def cover_of(p: dict, tracks: list | None = None) -> dict:
     """What to draw for a local playlist: {"kind": "none"|"file"|"tracks", "file": str, "tracks": [{id, topic}]}.
     For kind "file", 'tracks' is what to draw if the file is gone (a backup restores the playlist, not the image).
     'tracks' holds 1 track (single cover) or 4 (2x2 grid); with fewer than 4 distinct tracks a collage is just the first one."""
     import random
     c = p.get("cover") if isinstance(p.get("cover"), dict) else {}
     kind = c.get("kind", "collage")
-    tracks = [t for t in p.get("tracks", []) if isinstance(t, dict) and t.get("id")]
+    tracks = [t for t in (p.get("tracks", []) if tracks is None else tracks) if isinstance(t, dict) and t.get("id")]
     pick = lambda t: {"id": t["id"], "topic": bool(t.get("topic"))}
     if kind == "none" or not tracks:
         return {"kind": "none", "file": "", "tracks": []}

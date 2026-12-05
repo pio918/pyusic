@@ -20,7 +20,13 @@ object DebugIntents {
         intent.getStringExtra("style")?.let { AppGraph.setSoftStyle(it == "soft") }
         intent.getStringExtra("theme")?.let { Log.i("PYUSIC", "theme -> $it"); AppGraph.setTheme(it) }
         intent.getStringExtra("dl")?.let { ids ->     // --es dl id1,id2 : download for offline
-            com.pyusic.app.playback.DownloadService.start(app, ids.split(",").map { com.pyusic.app.data.Track(id = it, title = it) })
+            // debug only: look the titles up (a search for an id finds that video) so the list shows names, not ids
+            CoroutineScope(Dispatchers.Main).launch {
+                val tracks = ids.split(",").map { id ->
+                    AppGraph.repository.search(id).getOrNull()?.firstOrNull { it.id == id } ?: com.pyusic.app.data.Track(id = id, title = id)
+                }
+                com.pyusic.app.playback.DownloadService.start(app, tracks)
+            }
         }
         if (intent.getBooleanExtra("ytdlp", false)) CoroutineScope(Dispatchers.Main).launch {
             Log.i("PYUSIC", "ytdlp status: " + AppGraph.repository.ytdlpStatus())

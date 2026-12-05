@@ -187,7 +187,7 @@ private fun PlaylistRow(ref: PlaylistRef, onClick: () -> Unit, vm: LibraryViewMo
                     add(MenuItem(ctx.getString(R.string.lib_menu_download), {
                         vm.tracksOf(ref) { t -> if (t.isNullOrEmpty()) app.notify(ctx.getString(R.string.lib_playlist_failed)) else app.downloadPlaylist(t) }
                     }, glyph = Glyphs.DOWNLOADING))
-                    if (ref.isLocal) add(MenuItem(ctx.getString(R.string.lib_menu_cover), { vm.showSheet(LibrarySheet.Cover(ref.index, ref.name)) }))
+                    add(MenuItem(ctx.getString(R.string.lib_menu_cover), { vm.showSheet(LibrarySheet.Cover(ref.index, ref.name, ref.url.takeIf { !ref.isLocal })) }))
                     if (ref.isLocal) add(MenuItem(ctx.getString(R.string.lib_menu_rename), { vm.showSheet(LibrarySheet.Rename(ref.index, ref.name)) }))
                     add(MenuItem(ctx.getString(if (ref.isLocal) R.string.lib_menu_delete else R.string.lib_menu_remove), {
                         vm.remove(ref) { restore ->

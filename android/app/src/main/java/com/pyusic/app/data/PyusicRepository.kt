@@ -47,6 +47,8 @@ interface PyusicRepository {
     suspend fun statsSummary(period: String): Result<StatsSummary>
     /** Sets the user's own genre for [artist]; an empty [genre] removes the correction. */
     suspend fun genreSet(artist: String, genre: String): Result<Unit>
+    /** Deletes ALL user data (library, downloads, statistics, genres, caches). */
+    suspend fun wipeAll(): Result<Unit>
     suspend fun statsClear()
     suspend fun genresOnline(): Boolean
     suspend fun setGenresOnline(enabled: Boolean)

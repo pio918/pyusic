@@ -2,6 +2,7 @@
 <resources>
     <!-- Navigation (prefix nav_) -->
     <string name="nav_home">Home</string>
+    <string name="home_track_menu">Altre azioni per %1$s</string>
     <string name="home_title">Home</string>
     <string name="home_top">I più ascoltati</string>
     <string name="home_recommended">Da provare</string>
@@ -91,6 +92,17 @@
     <string name="set_panel_playback">Riproduzione</string>
     <string name="set_panel_ytdlp">yt-dlp</string>
     <string name="set_panel_downloads">Download</string>
+    <string name="set_panel_data">Dati</string>
+    <string name="set_wipe_note">Elimina tutto ciò che l\'app conserva sul telefono: playlist, preferiti, brani scaricati, statistiche, impostazioni. Esporta prima un backup se vuoi tenere qualcosa.</string>
+    <string name="set_wipe">Elimina tutti i dati</string>
+    <string name="set_wipe_title">Eliminare tutti i dati?</string>
+    <string name="set_wipe_message">Playlist, preferiti, brani scaricati, statistiche di ascolto e impostazioni saranno eliminati da questo dispositivo. I file di backup che hai esportato non vengono toccati.</string>
+    <string name="set_wipe_continue">Continua</string>
+    <string name="set_wipe_final_title">Sei davvero sicuro?</string>
+    <string name="set_wipe_final_message">Non si può annullare. Tutto verrà eliminato adesso e l\'app ripartirà vuota.</string>
+    <string name="set_wipe_confirm">Elimina tutto</string>
+    <string name="set_wipe_done">Tutti i dati sono stati eliminati.</string>
+    <string name="set_wipe_failed">Impossibile eliminare i dati.</string>
     <string name="set_panel_about">Informazioni</string>
     <string name="set_lang_en">English</string>
     <string name="set_lang_it">Italiano</string>

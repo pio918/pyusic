@@ -106,3 +106,16 @@ def test_ytdlp_status_and_update_gating(monkeypatch):
     api.set_setting("ytdlp_auto", "false")
     api.ytdlp_update._save_state(api._ytdlp_dir, {"checked_at": 0})
     assert json.loads(api.ytdlp_update_now())["skipped"] is True                            # auto-update off
+
+
+def test_youtube_playlist_cover_comes_from_its_cached_songs():
+    from pyusic.core.youtube import Track
+    s = api._s()
+    i = s.add("YT", "https://youtube.com/playlist?list=PLx")
+    assert json.loads(api.playlists())["playlists"][i]["cover"]["kind"] == "none"          # never opened: nothing to draw
+    s.save_cached("https://youtube.com/playlist?list=PLx", [Track(id=f"y{k}", title=f"Y{k}", channel="c", duration=9) for k in range(6)])
+    c = json.loads(api.playlists())["playlists"][i]["cover"]
+    assert c["kind"] == "tracks" and len(c["tracks"]) == 4
+    assert json.loads(api.playlist_cover_set(i, "track", "y3"))["ok"]
+    assert json.loads(api.playlists())["playlists"][i]["cover"]["tracks"] == [{"id": "y3", "topic": False}]
+    assert json.loads(api.playlist_cover_set(i, "track", "nope"))["ok"] is False

@@ -205,3 +205,28 @@ def test_stats_cli(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "2 min" in out and "Band" in out and "X - Band" in out
     assert stats_cli(["nope"], s) == 2
+
+
+def test_wipe_all(tmp_path, monkeypatch):
+    monkeypatch.setattr(api.ytdlp_api, "version", lambda: "b")
+    api.init(str(tmp_path / "files" / "config"), str(tmp_path / "cache"))
+    s = api._s()
+    s.favorites = [T("a")]
+    s.add("Remote", "https://youtube.com/playlist?list=PL1")
+    s.save_cached("https://youtube.com/playlist?list=PL1", [T("z")])
+    s.settings.update(theme="nord", genres_online=True)
+    s.save()
+    api._stats.record({"id": "x", "title": "X", "channel": "B", "duration": 200}, 60_000, "p")
+    api._genres.set_manual("B", "Rock")
+    old_id = s.device_id
+    (s.config_dir / "library.before-import-1.json").write_text("{}")
+    r = json.loads(api.wipe_all())
+    assert r["ok"]
+    assert s.playlists == [] and s.favorites == [] and s.settings["volume"] == 70 and "theme" not in s.settings and s.device_id != old_id
+    assert json.loads(api.stats_summary("all"))["total_plays"] == 0 and api._genres.get("B") is None
+    assert not (s.config_dir / "library.json").exists() and not list(s.config_dir.glob("library.before-import-*"))
+    assert not list((s.cache_dir / "lists").glob("*"))
+    again = Store(s.config_dir, s.cache_dir)             # a restart sees an empty library
+    assert again.playlists == [] and again.favorites == []
+    api.set_setting("theme", '"mocha"')                   # and the core keeps working afterwards
+    assert json.loads(api.playlists())["playlists"] == []

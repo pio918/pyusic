@@ -153,6 +153,7 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
     override suspend fun genreSet(artist: String, genre: String): Result<Unit> = call("genres_set", artist, genre).let {
         if (it.optBoolean("ok")) Result.success(Unit) else it.failure()
     }
+    override suspend fun wipeAll(): Result<Unit> = call("wipe_all").let { if (it.optBoolean("ok")) Result.success(Unit) else it.failure() }
     override suspend fun statsClear() { call("stats_clear") }
 
     override suspend fun genresOnline(): Boolean = withContext(io) {

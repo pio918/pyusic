@@ -2,6 +2,7 @@
 <resources>
     <!-- Navigation (prefix nav_) -->
     <string name="nav_home">Home</string>
+    <string name="home_track_menu">More actions for %1$s</string>
     <string name="home_title">Home</string>
     <string name="home_top">Most played</string>
     <string name="home_recommended">Try next</string>
@@ -91,6 +92,17 @@
     <string name="set_panel_playback">Playback</string>
     <string name="set_panel_ytdlp">yt-dlp</string>
     <string name="set_panel_downloads">Downloads</string>
+    <string name="set_panel_data">Data</string>
+    <string name="set_wipe_note">Delete everything this app keeps on the phone: playlists, favorites, downloaded songs, statistics, settings. Export a backup first if you want to keep any of it.</string>
+    <string name="set_wipe">Delete all data</string>
+    <string name="set_wipe_title">Delete all data?</string>
+    <string name="set_wipe_message">Your playlists, favorites, downloaded songs, listening statistics and settings will be deleted from this device. Your exported backup files are not touched.</string>
+    <string name="set_wipe_continue">Continue</string>
+    <string name="set_wipe_final_title">Are you absolutely sure?</string>
+    <string name="set_wipe_final_message">This cannot be undone. Everything will be deleted now and the app will start empty.</string>
+    <string name="set_wipe_confirm">Delete all</string>
+    <string name="set_wipe_done">All data deleted.</string>
+    <string name="set_wipe_failed">Could not delete the data.</string>
     <string name="set_panel_about">About</string>
     <string name="set_lang_en">English</string>
     <string name="set_lang_it">Italiano</string>

@@ -37,7 +37,7 @@ sealed interface LibrarySheet {
     data object NewPlaylist : LibrarySheet
     data object AddLink : LibrarySheet
     data class Rename(val index: Int, val name: String) : LibrarySheet
-    data class Cover(val index: Int, val name: String) : LibrarySheet
+    data class Cover(val index: Int, val name: String, val url: String? = null) : LibrarySheet
 }
 
 sealed interface AddResult {
@@ -130,8 +130,9 @@ class LibraryViewModel : ViewModel() {
         }
     }
 
-    /** Songs of local playlist [index], to pick a cover from. */
-    suspend fun songsOf(index: Int): List<Track> = repo.localPlaylist(index).getOrDefault(emptyList())
+    /** Songs of playlist [index] (a YouTube one: [url], its cached songs), to pick a cover from. */
+    suspend fun songsOf(index: Int, url: String? = null): List<Track> =
+        if (url != null) repo.cachedPlaylist(url) else repo.localPlaylist(index).getOrDefault(emptyList())
 
     /** Playlist URL -> saved (name proposed from the title when blank); a single video -> returned to play. */
     fun add(url: String, name: String, onDone: (AddResult) -> Unit) {
