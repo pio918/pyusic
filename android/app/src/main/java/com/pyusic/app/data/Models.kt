@@ -17,6 +17,21 @@ data class Track(
     val coverFallbackUrl: String get() = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
 }
 
-data class PlaylistRef(val name: String, val url: String)
+/** A library playlist: remote (YouTube [url]) or local (made in the app: [kind] "local", [url] empty, [count] tracks). */
+data class PlaylistRef(val name: String, val url: String, val kind: String = "remote", val index: Int = -1, val count: Int? = null) {
+    val isLocal: Boolean get() = kind == "local"
+}
+
+/** Result of asking for suggestions: [reason] explains an empty list ("no_seeds", "network", "all_known"). */
+data class DiscoverResult(val tracks: List<Track>, val reason: String? = null, val fromCache: Boolean = false)
+
+/** State of the downloaded yt-dlp: [active] is the downloaded version, [bundled] the one inside the APK. */
+data class YtdlpStatus(
+    val bundled: String, val active: String?, val inUse: String?, val auto: Boolean,
+    val restartNeeded: Boolean, val checkedAt: Double?, val lastError: String?,
+)
+
+data class DownloadProgress(val done: Int, val failed: Int, val total: Int, val running: Boolean)
+data class DownloadsInfo(val bytes: Long, val count: Int)
 
 data class PlaylistContent(val title: String, val tracks: List<Track>, val stale: Boolean = false)

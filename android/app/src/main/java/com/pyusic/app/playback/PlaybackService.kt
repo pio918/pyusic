@@ -59,7 +59,8 @@ class PlaybackService : MediaSessionService() {
             val r = resolveJson(id, want)
             if (!r.optBoolean("ok")) throw IOException(r.optString("error", "unavailable"))
             val kind = r.getString("kind")
-            if ((kind == "hls") != (want == "hls")) throw WrongKind(kind)
+            if (kind == "file") android.util.Log.i("PYUSIC", "offline: playing the downloaded copy of $id")
+            if (kind != "file" && (kind == "hls") != (want == "hls")) throw WrongKind(kind)   // "file" = downloaded copy
             spec.withUri(Uri.parse(r.getString("url")))
         })
         player = ExoPlayer.Builder(this)
@@ -202,7 +203,16 @@ class PlaybackService : MediaSessionService() {
             if (!isPlaying) { saveResume(); return }
             errorsInARow = 0
             val id = player.currentMediaItem?.mediaId ?: return
-            worker.execute { runCatching { api.callAttr("report_played", id) } }   // a "dead" track that plays is alive
+            val m = player.currentMediaItem
+            worker.execute {
+                runCatching { api.callAttr("report_played", id) }   // a "dead" track that plays is alive
+                if (m != null) runCatching {                         // feeds Discover's seeds
+                    val x = m.mediaMetadata.extras
+                    api.callAttr("record_played", JSONObject().put("id", id).put("title", m.mediaMetadata.title?.toString().orEmpty())
+                        .put("channel", x?.getString("channel").orEmpty()).put("duration", x?.getInt("duration") ?: 0)
+                        .put("topic", x?.getBoolean("topic") ?: false).toString())
+                }
+            }
         }
 
         override fun onPlayerError(e: PlaybackException) {

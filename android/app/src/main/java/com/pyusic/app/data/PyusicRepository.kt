@@ -16,6 +16,28 @@ interface PyusicRepository {
     suspend fun cachedPlaylist(url: String): List<Track>             // instant, may be empty
     suspend fun playlists(): List<PlaylistRef>
     suspend fun addPlaylist(name: String, url: String)
+
+    // ---- local playlists (made in the app) ----
+    suspend fun createPlaylist(name: String): Result<Int>
+    suspend fun renamePlaylist(index: Int, name: String): Result<Unit>
+    suspend fun addToPlaylist(index: Int, tracks: List<Track>): Result<Int>     // returns how many were new
+    suspend fun removeFromPlaylist(index: Int, position: Int): Result<Unit>
+    suspend fun moveInPlaylist(index: Int, from: Int, to: Int): Result<Unit>
+    suspend fun localPlaylist(index: Int): Result<List<Track>>
+
+    // ---- discovery ----
+    suspend fun discover(refresh: Boolean = false, nowPlayingId: String? = null): Result<DiscoverResult>
+
+    // ---- yt-dlp self-update ----
+    suspend fun ytdlpStatus(): YtdlpStatus
+    suspend fun ytdlpUpdate(force: Boolean): Result<Boolean>                    // true when a newer version was installed
+    suspend fun setYtdlpAuto(enabled: Boolean)
+
+    // ---- offline downloads ----
+    suspend fun downloadStates(ids: List<String>): Map<String, String>          // absent|queued|downloading|done|error
+    suspend fun downloadsInfo(): DownloadsInfo
+    suspend fun removeDownload(id: String)
+    suspend fun removeAllDownloads()
     suspend fun removePlaylist(index: Int)
     suspend fun favorites(): List<Track>
     suspend fun toggleFavorite(track: Track): Boolean                // returns true when it is now a favorite

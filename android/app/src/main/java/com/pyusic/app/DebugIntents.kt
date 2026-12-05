@@ -16,6 +16,14 @@ object DebugIntents {
     fun handle(app: android.app.Activity, intent: Intent) {
         if (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
         intent.getStringExtra("lang")?.let { Log.i("PYUSIC", "lang -> $it (was ${AppLanguage.current()})"); AppLanguage.set(it); Log.i("PYUSIC", "lang now ${AppLanguage.current()}") }
+        intent.getStringExtra("dl")?.let { ids ->     // --es dl id1,id2 : download for offline
+            com.pyusic.app.playback.DownloadService.start(app, ids.split(",").map { com.pyusic.app.data.Track(id = it, title = it) })
+        }
+        if (intent.getBooleanExtra("ytdlp", false)) CoroutineScope(Dispatchers.Main).launch {
+            Log.i("PYUSIC", "ytdlp status: " + AppGraph.repository.ytdlpStatus())
+            Log.i("PYUSIC", "ytdlp update(force): " + AppGraph.repository.ytdlpUpdate(true))
+            Log.i("PYUSIC", "ytdlp status: " + AppGraph.repository.ytdlpStatus())
+        }
         val q = intent.getStringExtra("search") ?: return
         CoroutineScope(Dispatchers.Main).launch {
             val r = AppGraph.repository.search(q)

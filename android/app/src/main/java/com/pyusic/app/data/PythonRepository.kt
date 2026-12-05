@@ -58,11 +58,65 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
 
     override suspend fun playlists(): List<PlaylistRef> {
         val a = call("playlists").getJSONArray("playlists")
-        return List(a.length()) { PlaylistRef(a.getJSONObject(it).getString("name"), a.getJSONObject(it).getString("url")) }
+        return List(a.length()) {
+            val p = a.getJSONObject(it)
+            PlaylistRef(p.getString("name"), p.optString("url"), p.optString("kind", "remote"), p.optInt("index", it),
+                if (p.isNull("count")) null else p.optInt("count"))
+        }
     }
 
     override suspend fun addPlaylist(name: String, url: String) { call("add_playlist", name, url) }
     override suspend fun removePlaylist(index: Int) { call("remove_playlist", index) }
+
+    private fun tracksJson(tracks: List<Track>) = JSONArray().also { a ->
+        tracks.forEach { a.put(JSONObject().put("id", it.id).put("title", it.title).put("channel", it.channel)
+            .put("duration", it.durationSec).put("topic", it.topic)) }
+    }.toString()
+
+    /** JSON null (or missing) -> Kotlin null; org.json would otherwise return the text "null". */
+    private fun JSONObject.nullable(key: String): String? = if (isNull(key)) null else optString(key).ifEmpty { null }
+
+    private fun <T> JSONObject.toResult(read: JSONObject.() -> T): Result<T> = if (optBoolean("ok")) Result.success(read()) else failure()
+
+    override suspend fun createPlaylist(name: String) = call("create_playlist", name).toResult { getInt("result") }
+    override suspend fun renamePlaylist(index: Int, name: String) = call("rename_playlist", index, name).toResult { }
+    override suspend fun addToPlaylist(index: Int, tracks: List<Track>) =
+        call("add_to_playlist", index, tracksJson(tracks)).toResult { getInt("result") }
+    override suspend fun removeFromPlaylist(index: Int, position: Int) = call("remove_from_playlist", index, position).toResult { }
+    override suspend fun moveInPlaylist(index: Int, from: Int, to: Int) = call("move_in_playlist", index, from, to).toResult { }
+    override suspend fun localPlaylist(index: Int) = call("local_playlist", index).toResult { getJSONArray("tracks").tracks() }
+
+    override suspend fun discover(refresh: Boolean, nowPlayingId: String?) =
+        call("discover", refresh, nowPlayingId.orEmpty()).toResult {
+            DiscoverResult(getJSONArray("tracks").tracks(), nullable("reason"), optBoolean("from_cache"))
+        }
+
+    override suspend fun ytdlpStatus(): YtdlpStatus = call("ytdlp_status").let {
+        YtdlpStatus(
+            bundled = it.optString("bundled"), active = it.nullable("active"),
+            inUse = it.nullable("in_use"), auto = it.optBoolean("auto", true),
+            restartNeeded = it.optBoolean("restart_needed"),
+            checkedAt = if (it.isNull("checked_at")) null else it.optDouble("checked_at"),
+            lastError = it.nullable("last_error"),
+        )
+    }
+
+    override suspend fun ytdlpUpdate(force: Boolean): Result<Boolean> = call("ytdlp_update_now", force).let {
+        if (it.optBoolean("skipped")) Result.success(false)
+        else if (it.optBoolean("ok")) Result.success(it.optBoolean("updated"))
+        else Result.failure(Exception(it.optString("error")))
+    }
+
+    override suspend fun setYtdlpAuto(enabled: Boolean) { withContext(io) { api.callAttr("set_setting", "ytdlp_auto", enabled.toString()) } }
+
+    override suspend fun downloadStates(ids: List<String>): Map<String, String> {
+        val s = call("download_states", JSONArray(ids).toString()).getJSONObject("states")
+        return ids.associateWith { s.optString(it, "absent") }
+    }
+
+    override suspend fun downloadsInfo() = call("downloads_info").let { DownloadsInfo(it.optLong("bytes"), it.optInt("count")) }
+    override suspend fun removeDownload(id: String) { withContext(io) { api.callAttr("download_remove", id) } }
+    override suspend fun removeAllDownloads() { withContext(io) { api.callAttr("download_remove_all") } }
     override suspend fun favorites(): List<Track> = call("favorites").getJSONArray("tracks").tracks()
 
     override suspend fun toggleFavorite(track: Track): Boolean {

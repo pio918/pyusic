@@ -27,4 +27,9 @@
     <string name="app_radio_unavailable">Radio non disponibile</string>
     <string name="common_network_error">Errore di rete</string>
     <string name="common_generic_error">Qualcosa è andato storto</string>
+    <string name="downloads_channel">Download</string>
+    <string name="downloads_title">Download per l\'ascolto offline</string>
+    <string name="downloads_progress">%1$d di %2$d brani</string>
+    <string name="downloads_starting">Avvio…</string>
+    <string name="downloads_cancel">Annulla</string>
 </resources>

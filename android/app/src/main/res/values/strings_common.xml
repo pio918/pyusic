@@ -27,4 +27,9 @@
     <string name="app_radio_unavailable">Radio unavailable</string>
     <string name="common_network_error">Network error</string>
     <string name="common_generic_error">Something went wrong</string>
+    <string name="downloads_channel">Downloads</string>
+    <string name="downloads_title">Downloading for offline</string>
+    <string name="downloads_progress">%1$d of %2$d tracks</string>
+    <string name="downloads_starting">Starting…</string>
+    <string name="downloads_cancel">Cancel</string>
 </resources>
