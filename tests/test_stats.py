@@ -1,0 +1,163 @@
+"""Listening statistics (core/stats.py): pure, offline, with a fake clock."""
+import json
+import time
+from datetime import datetime
+
+import pytest
+
+import pyusic.core.api as api
+from pyusic.core.stats import Stats, artist_of
+
+
+def ts(y, m, d, h=12):
+    return datetime(y, m, d, h).timestamp()
+
+
+class Clock:
+    def __init__(self, t):
+        self.t = t
+
+    def __call__(self):
+        return self.t
+
+
+def T(i, ch="Band", dur=200, **kw):
+    return {"id": i, "title": f"t{i}", "channel": ch, "duration": dur, **kw}
+
+
+@pytest.fixture
+def clock():
+    return Clock(ts(2026, 12, 9))          # a Wednesday
+
+
+@pytest.fixture
+def st(tmp_path, clock):
+    return Stats(tmp_path / "stats", clock)
+
+
+def test_artist_of():
+    assert artist_of("Oasis - Topic") == "Oasis" and artist_of("AdeleVEVO") == "Adele" and artist_of("") == "?"
+    assert artist_of("Plain") == "Plain" and artist_of(" - Topic") == "- Topic"
+
+
+def test_play_counts_after_30s_or_half_of_a_short_track(st):
+    assert st.record(T("a"), 20_000, "p1") and st.agg["total_plays"] == 0
+    st.record(T("a"), 15_000, "p1")                            # 35 s cumulative -> counted once
+    st.record(T("a"), 60_000, "p1")
+    assert st.agg["total_plays"] == 1 and st.agg["total_ms"] == 95_000
+    st.record(T("s", dur=20), 9_000, "p2")                     # 20 s track: half = 10 s
+    assert st.agg["total_plays"] == 1
+    st.record(T("s", dur=20), 1_500, "p2")
+    assert st.agg["total_plays"] == 2
+
+
+def test_rejects_bad_input(st):
+    with pytest.raises(ValueError):
+        st.record({"title": "x"}, 1000, "p")
+    assert st.record(T("a"), 0, "p") is False and st.record(T("a"), -5, "p") is False
+    assert st.record(T("a"), 10**9, "p") is False and st.record(T("a"), 1000, "") is False
+    assert st.agg["total_ms"] == 0
+
+
+def test_periods_and_top(tmp_path, clock):
+    st = Stats(tmp_path / "s", clock)
+    for t, i, ch, ms, pid in [(ts(2026, 12, 9), "a", "Oasis - Topic", 240_000, "1"), (ts(2026, 12, 9), "b", "Kings", 60_000, "2"),
+                              (ts(2026, 12, 7), "a", "Oasis - Topic", 240_000, "3"),     # Monday of the same week
+                              (ts(2026, 12, 6), "c", "Kings", 300_000, "4"),             # Sunday: previous week, same month
+                              (ts(2026, 3, 1), "c", "Kings", 300_000, "5")]:             # same year
+        clock.t = t
+        st.record(T(i, ch), ms, pid)
+    clock.t = ts(2026, 12, 9, 20)
+    assert st.summary("today")["ms"] == 300_000 and st.summary("today")["plays"] == 2
+    assert st.summary("week")["ms"] == 540_000
+    assert st.summary("month")["ms"] == 840_000
+    assert st.summary("year")["ms"] == 1_140_000 and st.summary("all")["ms"] == 1_140_000
+    top = st.summary("week")["top_artists"]
+    assert [x["name"] for x in top] == ["Oasis", "Kings"] and top[0]["ms"] == 480_000
+    tt = st.summary("all")["top_tracks"]
+    assert [x["id"] for x in tt] == ["c", "a", "b"]          # c and a: 2 plays each, c has more minutes
+    assert tt[0]["plays"] == 2 and tt[0]["title"] == "tc" and tt[0]["artist"] == "Kings"
+    with pytest.raises(ValueError):
+        st.summary("decade")
+    assert st.summary("all")["genres"] is None
+
+
+def test_series_streak_and_best_hour(tmp_path, clock):
+    st = Stats(tmp_path / "s", clock)
+    for d in (7, 8, 9):
+        clock.t = ts(2026, 12, d, 21)
+        st.record(T("a"), 100_000, f"p{d}")
+    s = st.summary("week")
+    assert s["streak"] == 3 and s["best_hour"] == 21
+    assert len(s["series"]) == 14 and s["series"][-1] == {"day": "2026-12-09", "ms": 100_000}
+    assert s["series"][0]["ms"] == 0
+    clock.t = ts(2026, 12, 11)                                 # two days with nothing: streak broken
+    assert st.summary("week")["streak"] == 0
+    clock.t = ts(2026, 12, 10)                                 # today empty, yesterday not over: still 3
+    assert st.summary("week")["streak"] == 3
+
+
+def test_persistence_and_replay_after_crash(tmp_path, clock):
+    f = tmp_path / "s"
+    st = Stats(f, clock)
+    st.record(T("a"), 40_000, "p1")                            # counted -> flushed
+    st.record(T("a"), 10_000, "p1")                            # not flushed yet (dirty)
+    assert json.loads((f / "stats.json").read_text())["total_ms"] == 40_000
+    again = Stats(f, clock)                                    # replays the unflushed tail from the log
+    assert again.agg["total_ms"] == 50_000 and again.agg["total_plays"] == 1
+    again.record(T("b"), 5_000, "p2")
+    again.flush()
+    assert Stats(f, clock).agg["total_ms"] == 55_000
+
+
+def test_torn_last_line_is_dropped_and_log_stays_usable(tmp_path, clock):
+    f = tmp_path / "s"
+    st = Stats(f, clock)
+    st.record(T("a"), 40_000, "p1")
+    with open(f / "events.jsonl", "ab") as fh:
+        fh.write(b'{"ts": 1, "da')                              # crash in the middle of a write
+    s2 = Stats(f, clock)
+    assert s2.agg["total_ms"] == 40_000
+    s2.record(T("b"), 31_000, "p2")
+    s3 = Stats(f, clock)
+    assert s3.agg["total_ms"] == 71_000 and s3.agg["total_plays"] == 2
+
+
+def test_aggregates_rebuild_from_the_log(tmp_path, clock):
+    f = tmp_path / "s"
+    st = Stats(f, clock)
+    for i in range(5):
+        st.record(T(f"v{i}"), 31_000, f"p{i}")
+    want = st.summary("all")
+    (f / "stats.json").unlink()
+    assert Stats(f, clock).summary("all") == want
+
+
+def test_log_replaced_or_truncated_restarts(tmp_path, clock):
+    f = tmp_path / "s"
+    st = Stats(f, clock)
+    st.record(T("a"), 40_000, "p1")
+    (f / "events.jsonl").write_text("")                          # offset now beyond the log
+    assert Stats(f, clock).agg["total_ms"] == 0
+
+
+def test_clear(st):
+    st.record(T("a"), 40_000, "p1")
+    st.clear()
+    assert st.agg["total_ms"] == 0 and not st.events.exists() and not st.file.exists()
+    st.record(T("a"), 1_000, "p9")
+    assert st.agg["total_ms"] == 1_000
+
+
+def test_facade(tmp_path, monkeypatch):
+    monkeypatch.setattr(api.ytdlp_api, "version", lambda: "b")
+    api.init(str(tmp_path / "files" / "config"), str(tmp_path / "cache"))
+    r = json.loads(api.stats_record(json.dumps(T("a", "X - Topic")), 45_000, "pp"))
+    assert r["ok"] and r["stored"] is True
+    s = json.loads(api.stats_summary("all"))
+    assert s["ok"] and s["plays"] == 1 and s["top_artists"][0]["name"] == "X" and s["genres"] is None
+    assert json.loads(api.stats_summary("nope"))["ok"] is False
+    assert json.loads(api.stats_record("{}", 1, "p"))["ok"] is False
+    api.stats_flush()
+    assert (tmp_path / "files" / "config" / "stats" / "stats.json").exists()
+    assert json.loads(api.stats_clear())["ok"] and json.loads(api.stats_summary("all"))["plays"] == 0

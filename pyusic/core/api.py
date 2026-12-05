@@ -14,6 +14,7 @@ from pathlib import Path
 from . import backup as bk
 from . import discover as disc
 from . import localplaylist as lp
+from . import stats as st
 from . import youtube as yt
 from . import ytdlp_api
 from . import ytdlp_update
@@ -22,6 +23,7 @@ from .reasons import describe_error, is_permanent
 from .youtube import ResolveCache, Store, Track, YtError
 
 _store: Store | None = None
+_stats: st.Stats | None = None
 _downloads: Downloads | None = None
 _ytdlp_dir = ""
 _dl_progress = {"done": 0, "failed": 0, "total": 0, "running": False}
@@ -30,13 +32,14 @@ _cache = ResolveCache()
 
 def init(config_dir: str, cache_dir: str) -> str:
     """Prepare the core with the app's own folders. Returns the yt-dlp version."""
-    global _store, _downloads, _ytdlp_dir
+    global _store, _downloads, _ytdlp_dir, _stats
     base = Path(config_dir).parent
     _ytdlp_dir = str(base / "ytdlp")
     ytdlp_update.activate(_ytdlp_dir)        # a downloaded yt-dlp, if valid, takes the place of the bundled one
     yt.set_extractor(ytdlp_api.extract)
     _store = Store(Path(config_dir), Path(cache_dir))
     _downloads = Downloads(base / "offline")
+    _stats = st.Stats(Path(config_dir) / "stats")
     return ytdlp_api.version()
 
 
@@ -365,3 +368,35 @@ def backup_import(text: str, mode: str = "merge") -> str:
         return _ok(**bk.import_data(_s(), bk.parse(text), mode))
     except ValueError as e:
         return _err(e)
+
+
+# ---- listening statistics ----
+
+def _st() -> st.Stats:
+    if _stats is None:
+        raise RuntimeError("pyusic.core.api.init() was not called")
+    return _stats
+
+
+def stats_record(track_json: str, ms: int, play_id: str, source: str = "") -> str:
+    """Add [ms] of listening time to a track; [play_id] groups the slices of one play of one track."""
+    try:
+        return _ok(stored=_st().record(json.loads(track_json), int(ms), str(play_id), source))
+    except (ValueError, TypeError) as e:
+        return _err(e)
+
+
+def stats_summary(period: str = "week", n: int = 10) -> str:
+    try:
+        return _ok(**_st().summary(period, int(n)))
+    except ValueError as e:
+        return _err(e)
+
+
+def stats_flush() -> None:
+    _st().flush()
+
+
+def stats_clear() -> str:
+    _st().clear()
+    return _ok()

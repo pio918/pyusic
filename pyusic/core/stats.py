@@ -1,0 +1,203 @@
+"""Listening statistics: an append-only event log plus incremental aggregates.
+
+Files (in one folder): `events.jsonl` (one JSON line per slice of listening, never rewritten) and `stats.json`
+(aggregates + `offset`, the byte position in the log they already include). Loading replays the log from `offset`,
+so a crash between two flushes loses nothing, and the aggregates can always be rebuilt from the log.
+
+An event is a slice of listening time on one track: `{ts, day, hour, id, title, artist, duration, ms, play_id,
+counted}`. A track "counts" as a play (Last.fm style) once the slices of one `play_id` add up to 30 s or half the
+track, whichever is less; the slice that crosses the line carries `counted: true`. Pauses never count as listening.
+
+Genres are not collected: yt-dlp does not give them (checked on real tracks: `genre` empty, `categories` always
+"Music"). The summary says so with `genres: null`.
+
+Pure core, no UI. Days and hours are local time and are stored in the event, so a later time-zone change does not
+move old listening. All errors are ValueError.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+from datetime import date, timedelta
+from pathlib import Path
+
+PLAY_MIN_MS = 30_000
+MAX_SLICE_MS = 6 * 3600 * 1000          # a single slice longer than this is a bug upstream: ignored
+SERIES_DAYS = 14
+PERIODS = ("today", "week", "month", "year", "all")
+
+
+def artist_of(channel: str, topic: bool = False) -> str:
+    """Artist name from a YouTube channel name ('Artist - Topic' and '...VEVO' lose their suffix)."""
+    a = (channel or "").strip()
+    for suf in (" - Topic", "VEVO", "Vevo"):
+        if a.endswith(suf) and len(a) > len(suf):
+            a = a[: -len(suf)].strip()
+    return a or "?"
+
+
+def _empty() -> dict:
+    return {"version": 1, "offset": 0, "total_ms": 0, "total_plays": 0, "first_ts": 0.0,
+            "hours": [0] * 24, "days": {}, "tracks": {}}
+
+
+class Stats:
+    def __init__(self, folder: str | Path, clock=time.time) -> None:
+        self.dir = Path(folder)
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.events = self.dir / "events.jsonl"
+        self.file = self.dir / "stats.json"
+        self.clock = clock
+        self._cum: dict[str, int] = {}        # play_id -> ms so far (only recent ones)
+        self._dirty = 0
+        self.agg = _empty()
+        self._load()
+
+    # ---- load / save ----
+    def _load(self) -> None:
+        try:
+            a = json.loads(self.file.read_text())
+            if isinstance(a, dict) and a.get("version") == 1 and isinstance(a.get("days"), dict):
+                self.agg = {**_empty(), **a}
+        except (OSError, ValueError):
+            pass
+        try:
+            raw = self.events.read_bytes()
+        except OSError:
+            raw = b""
+        off = int(self.agg.get("offset", 0) or 0)
+        if off > len(raw):                                   # log was replaced or truncated: start over
+            self.agg, off = _empty(), 0
+        end = raw.rfind(b"\n") + 1                           # a torn last line is dropped
+        if end < len(raw):
+            with open(self.events, "r+b") as f:
+                f.truncate(end)
+        for line in raw[off:end].splitlines():
+            try:
+                self._apply(json.loads(line))
+            except (ValueError, KeyError, TypeError):
+                continue
+        self.agg["offset"] = end
+
+    def flush(self) -> None:
+        if not self._dirty:
+            return
+        self.agg["offset"] = self.events.stat().st_size if self.events.exists() else 0
+        tmp = self.file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.agg, separators=(",", ":")))
+        os.replace(tmp, self.file)
+        self._dirty = 0
+
+    # ---- recording ----
+    def record(self, track: dict, ms: int, play_id: str, source: str = "") -> bool:
+        """Add [ms] of listening to [track] ({id, title, channel, duration, topic}). Returns whether it was stored."""
+        if not isinstance(track, dict) or not isinstance(track.get("id"), str) or not track["id"]:
+            raise ValueError("invalid track")
+        if not isinstance(ms, int) or isinstance(ms, bool) or ms <= 0 or ms > MAX_SLICE_MS or not play_id:
+            return False
+        now = self.clock()
+        lt = time.localtime(now)
+        dur = max(int(track.get("duration") or 0), 0)
+        need = min(PLAY_MIN_MS, dur * 500) if dur else PLAY_MIN_MS      # half the track (ms) or 30 s
+        before = self._cum.get(play_id, 0)
+        after = before + ms
+        self._cum[play_id] = after
+        if len(self._cum) > 64:
+            del self._cum[next(iter(self._cum))]
+        ev = {"ts": round(now, 3), "day": time.strftime("%Y-%m-%d", lt), "hour": lt.tm_hour, "id": track["id"],
+              "title": str(track.get("title", ""))[:200],
+              "artist": artist_of(str(track.get("channel", "")), bool(track.get("topic"))),
+              "duration": dur, "ms": ms, "play_id": str(play_id), "counted": before < need <= after}
+        if source:
+            ev["source"] = str(source)[:20]
+        with open(self.events, "a", encoding="utf-8") as f:
+            f.write(json.dumps(ev, ensure_ascii=False, separators=(",", ":")) + "\n")
+        self._apply(ev)
+        self._dirty += 1
+        if self._dirty >= 20 or ev["counted"]:
+            self.flush()
+        return True
+
+    def _apply(self, ev: dict) -> None:
+        a, ms, day = self.agg, int(ev["ms"]), str(ev["day"])
+        plays = 1 if ev.get("counted") else 0
+        a["total_ms"] += ms
+        a["total_plays"] += plays
+        if not a["first_ts"] or ev["ts"] < a["first_ts"]:
+            a["first_ts"] = ev["ts"]
+        a["hours"][int(ev["hour"]) % 24] += ms
+        d = a["days"].setdefault(day, {"ms": 0, "plays": 0, "artists": {}, "tracks": {}})
+        d["ms"] += ms
+        d["plays"] += plays
+        for bucket, key in ((d["artists"], ev["artist"]), (d["tracks"], ev["id"])):
+            cell = bucket.setdefault(key, [0, 0])
+            cell[0] += ms
+            cell[1] += plays
+        a["tracks"][ev["id"]] = [ev["title"], ev["artist"]]
+
+    def clear(self) -> None:
+        self.events.unlink(missing_ok=True)
+        self.file.unlink(missing_ok=True)
+        self.agg, self._cum, self._dirty = _empty(), {}, 0
+
+    # ---- queries ----
+    def _days_in(self, period: str, today: date) -> list[str]:
+        if period == "today":
+            lo = today
+        elif period == "week":
+            lo = today - timedelta(days=today.weekday())
+        elif period == "month":
+            lo = today.replace(day=1)
+        elif period == "year":
+            lo = today.replace(month=1, day=1)
+        elif period == "all":
+            return sorted(self.agg["days"])
+        else:
+            raise ValueError(f"invalid period: {period!r}")
+        return [k for k in sorted(self.agg["days"]) if k >= lo.isoformat()]
+
+    def summary(self, period: str = "week", n: int = 10) -> dict:
+        today = date.fromtimestamp(self.clock())
+        keys = self._days_in(period, today)
+        days = [self.agg["days"][k] for k in keys]
+        artists: dict[str, list[int]] = {}
+        tracks: dict[str, list[int]] = {}
+        for d in days:
+            for src, dst in ((d["artists"], artists), (d["tracks"], tracks)):
+                for k, (ms, pl) in src.items():
+                    cell = dst.setdefault(k, [0, 0])
+                    cell[0] += ms
+                    cell[1] += pl
+        top_artists = sorted(artists.items(), key=lambda kv: (-kv[1][0], kv[0]))[:n]
+        top_tracks = sorted(tracks.items(), key=lambda kv: (-kv[1][1], -kv[1][0], kv[0]))[:n]
+        series = []
+        for i in range(SERIES_DAYS - 1, -1, -1):
+            k = (today - timedelta(days=i)).isoformat()
+            series.append({"day": k, "ms": self.agg["days"].get(k, {}).get("ms", 0)})
+        a = self.agg
+        hours = a["hours"]
+        return {
+            "period": period,
+            "ms": sum(d["ms"] for d in days),
+            "plays": sum(d["plays"] for d in days),
+            "days_active": len([d for d in days if d["ms"] > 0]),
+            "top_artists": [{"name": k, "ms": v[0], "plays": v[1]} for k, v in top_artists],
+            "top_tracks": [{"id": k, "title": a["tracks"].get(k, ["", ""])[0], "artist": a["tracks"].get(k, ["", ""])[1],
+                            "ms": v[0], "plays": v[1]} for k, v in top_tracks],
+            "series": series,
+            "total_ms": a["total_ms"], "total_plays": a["total_plays"], "first_ts": a["first_ts"],
+            "streak": self._streak(today),
+            "best_hour": hours.index(max(hours)) if max(hours) > 0 else None,
+            "genres": None,
+        }
+
+    def _streak(self, today: date) -> int:
+        """Consecutive days with listening, ending today (or yesterday: the day is not over yet)."""
+        have = {k for k, d in self.agg["days"].items() if d["ms"] > 0}
+        day = today if today.isoformat() in have else today - timedelta(days=1)
+        n = 0
+        while day.isoformat() in have:
+            n += 1
+            day -= timedelta(days=1)
+        return n
