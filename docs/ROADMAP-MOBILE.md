@@ -1,0 +1,92 @@
+# Roadmap mobile — idee future, feedback sulla UI e proposte di architettura
+
+Data: 2026-12-05. Stato: **solo idee categorizzate, nessuna decisione presa**. Le voci dell'utente sono marcate [U]; le proposte
+tecniche aggiunte da Claude sono marcate [C]. Il lavoro in corso resta in `PLAN-FASE-3B.md`.
+
+## 1. Feedback sulla UI nuova (primo uso, 2026-12-05)
+
+| # | Nota dell'utente | Stato / causa verificata | Proposta |
+|---|---|---|---|
+| F1 | [U] "Non mi piace la UI, non è molto user friendly: smussarla un po'" | Lo stile TUI è fedele ma rigido: pannelli con bordo su tutto, titoli di pannello, righe fitte, parole come `[x]`/`( )` al posto di controlli familiari, barra di navigazione solo testuale | **Ammorbidire senza perdere l'identità**: angoli leggermente arrotondati (4-8 dp), bordi a bassa intensità (colore `outlineVariant`) o pannelli a riempimento al posto del contorno, più respiro tra le righe (padding verticale +4 dp), meno titoli di pannello ridondanti (es. "Preferiti" dentro il pannello "Preferiti"), toggle e radio come controlli reali (interruttori) ma in colori del tema, barra di navigazione con etichette più grandi e area attiva evidente. Va deciso con un confronto a vista (2 varianti sullo schermo: "TUI puro" e "TUI morbido") prima di toccare il codice: chiedere all'utente quale preferisce |
+| F2 | [U] Scorrendo giù il player, "la finestra si rialza per un attimo e poi va giù" | **Causa trovata e corretta**: al rilascio il codice azzerava subito l'offset del trascinamento mentre partiva l'animazione di uscita, quindi il pannello "saltava" su. Ora al rilascio scorre fino in fondo e poi si chiude, oppure torna al posto con una breve animazione (`NowPlayingScreen.kt`). L'effetto visivo va confermato dall'utente (non misurabile con gli screenshot) | confermare con l'utente; se resta incerta, usare un unico contenitore animato (`AnchoredDraggable`) per trascinamento + uscita |
+| F3 | (trovato in verifica) Il titolo del brano in Now Playing era nero su sfondo scuro | **Corretto**: mancava il colore del testo (`onBackground`) | — |
+| F4 | (trovato in verifica) La schermata Cerca ha una testata diversa dalle altre (senza `┌ ┐`) | Da uniformare con `ScreenHeader` | piccolo |
+| F5 | (trovato in verifica) Download: i brani di prova mostrano l'id al posto del titolo | Solo per i download di debug (titolo = id); da verificare con un download vero da una playlist | verificare |
+
+## 2. Nuove funzioni proposte dall'utente, categorizzate
+
+Dipendenze: `Statistiche → Home con caroselli`; `Collage copertine → Home`; `Backup` è indipendente e prepara la Fase 4 (sync).
+
+### 2.1 Statistiche di ascolto (S) — [U] richiesta, [C] architettura
+
+Obiettivo [U]: artista più ascoltato, canzone più ascoltata, minuti ascoltati (giorno, settimana, mese, anno, da sempre), top 10 artisti
+e brani, generi più ascoltati, schermata con immagini, raccolta continua su JSON.
+
+**Cosa raccogliere** [C]: per ogni ascolto un evento `{ts, id, title, artist, album?, duration, played_ms, source, device_id}` dove
+`source` ∈ {playlist, search, discover, radio, download}. `played_ms` si calcola dai delta di posizione del player (non dalla durata
+del brano); un ascolto "conta" oltre 30 s o 50 % (regola tipo Last.fm); le pause non contano; i salti sì ma pesano il tempo reale.
+Altro da memorizzare che ha senso: ora del giorno (per "ascolti serali"), numero di salti per brano (segnale di gradimento),
+completamento (%), da quale lista è partito, brani riascoltati, serie di giorni consecutivi.
+
+**Genere** [C]: yt-dlp espone `genre`/`categories`/`tags` solo in parte (per i canali "Topic" spesso c'è `artist`/`album`/`track` ma non il
+genere; le `categories` di YouTube sono quasi sempre solo "Music"). Quindi: usare il campo se c'è; ripiego 1 = tag dell'utente sulle
+playlist ("rock", "studio"); ripiego 2 (opzionale, rete) = servizio esterno gratuito tipo MusicBrainz/Last.fm per artista, con cache
+locale e disattivabile; ripiego 3 = mostrare "n/d". **Da verificare con una prova** prima di promettere la schermata dei generi.
+
+**Architettura** (efficiente e comoda per chi vive di JSON) [C]:
+1. `events.jsonl` append-only (una riga per ascolto): scrittura O(1), nessuna riscrittura del file intero, robusto ai crash.
+2. `stats.json` = **aggregati incrementali** aggiornati a ogni evento in memoria e salvati a intervalli (es. ogni 5 min e allo
+   stop del servizio): bucket giornalieri `{day: {minutes, plays, by_artist: {...}, by_track: {...}}}`, totali da sempre, top-N pre-calcolati.
+   Le schermate leggono solo `stats.json` (veloce); gli eventi grezzi servono a ricostruire gli aggregati e si archiviano oltre N mesi.
+3. Dimensioni: ~100 ascolti/giorno × ~120 byte ≈ 4 MB/anno di eventi: nessun problema. SQLite solo se un giorno servono query ad hoc;
+   per ora JSON (coerente con `library.json`, versionato con `schema_version`, `device_id` per la futura sincronizzazione: eventi con id
+   univoco `device_id+seq` si fondono senza conflitti).
+4. Modulo `pyusic/core/stats.py` condiviso con la TUI (test Python: aggregazione, fusi orari, scadenza dei bucket, ricostruzione da eventi).
+5. Raccolta nel `PlaybackService` (già c'è `record_played`): invia `start`/`progress`/`end` al core.
+**Schermata Stats**: totali (oggi/settimana/mese/anno/sempre) con barre a blocchi in stile TUI (`▁▂▃▅▇`), top 10 artisti e brani con
+copertine, "artista del mese", serie di giorni, generi (se disponibili). Privacy: tutto locale, nessun invio; "Cancella statistiche".
+
+### 2.2 Backup e importazione dati (B) — [U] richiesta, [C] dettagli
+
+- File unico `pyusic-backup-AAAAMMGG.json` con `schema_version`, `device_id`, `exported_at`, playlist (locali e remote), preferiti, "dead",
+  cronologia di ricerca, impostazioni (tema, lingua, stream), statistiche (aggregati ed eventi opzionali), non i file scaricati (troppo
+  grandi; opzione a parte).
+- **Esporta**: Storage Access Framework (`ACTION_CREATE_DOCUMENT`) e menu Condividi (`ACTION_SEND`): da lì l'utente sceglie Drive,
+  Mega, email. Nessuna integrazione diretta con servizi cloud [U: preferito]; dopo l'esportazione un invito a caricarlo ("Save it
+  somewhere safe") con link ai servizi più comuni. Promemoria di backup se l'ultimo ha più di N giorni (impostabile).
+- **Importa**: `ACTION_OPEN_DOCUMENT`, con anteprima ("12 playlist, 340 brani, 2 mesi di statistiche") e due modi: *Sostituisci* o *Unisci*
+  (per `modified` di ciascuna playlist, unione dei preferiti, somma degli eventi senza duplicati): è il primo mattone della Fase 4 (sync).
+- Validazione dello schema, copia di sicurezza automatica prima di importare, test Python sul formato (`pyusic/core/backup.py`), uguale per TUI.
+
+### 2.3 Info app / About (A) — [U] richiesta
+
+Nelle Impostazioni: origine del progetto, scopo non commerciale, link al repository (**da fornire**), dichiarazione "uso personale e di
+test; se altri la usano non è responsabilità dell'autore", versione e build, licenze di terze parti (yt-dlp, Media3, Coil, Chaquopy,
+JetBrains Mono OFL: `android/THIRD_PARTY.md`). Piccola, indipendente; testo EN+IT. Da definire: URL del repo, il testo esatto del disclaimer.
+
+### 2.4 Copertine delle playlist (C) — [U] richiesta
+
+- Immagine da galleria (Photo Picker di sistema, nessun permesso; si copia nello spazio dell'app, ridimensionata) oppure da un brano
+  della playlist, oppure **collage automatico** fino a 4 copertine in griglia 2×2 scelte a caso tra i brani (stabile: seme salvato).
+- Dati: campo `cover` nella playlist (`{type: none|track|file|collage, ref, seed}`), retrocompatibile. Il collage si disegna a runtime
+  (Compose), senza generare file. Test Python sul formato; la TUI ignora il campo.
+
+### 2.5 Home con caroselli (H) — [U] richiesta, dipende da S, C e Discover
+
+Caroselli: brani più ascoltati; consigliati in base ai dati raccolti; playlist (con interruttore **carosello ⇄ righe**, le righe sono la
+vista attuale, vale anche per i brani); brani dei tuoi artisti preferiti (scoperta a partire dagli artisti top: `radio`/ricerca per artista,
+senza duplicati, usando il filtro di Discover già fatto). **Decisione aperta**: la Home sostituisce Library come prima voce, oppure Library
+resta e la Home è una quinta voce? (la barra a 4 voci è già al limite di larghezza in italiano: "Opzioni" invece di "Impostazioni").
+
+## 3. Ordine proposto (da confermare)
+
+1. Rifinire la UI (F1: confronto a vista tra "TUI puro" e "TUI morbido" → scelta → applicare; F4, F5).
+2. **A** Info app (piccola, subito).
+3. **B** Backup/importazione (indipendente, utile prima di accumulare dati).
+4. **S** Raccolta statistiche nel core + test, poi schermata Stats. Prova preliminare sui generi.
+5. **C** Copertine playlist (collage).
+6. **H** Home con caroselli (usa S, C, Discover).
+7. Poi: Fase 4 (sincronizzazione tra dispositivi) sul formato di backup/eventi.
+
+Punti da decidere con l'utente: aspetto della UI (F1), URL del repository e testo del disclaimer (A), Home al posto di Library oppure quinta voce (H),
+fonte esterna per i generi sì/no (S), esportare anche gli eventi grezzi nel backup (B).

@@ -9,7 +9,7 @@ codice, identificatori e commit in inglese; l'interfaccia dell'app è in inglese
 - `pyusic/linux/` — mpv, visualizzatore PipeWire, controllo. `pyusic/tui/` — app Textual, copertine, aiuto.
 - `android/` — app Kotlin/Compose. `stagePython` copia `pyusic/core` nell'APK in fase di build (non duplicare il codice).
 - `tests/` — pytest (145 test). `docs/` — piani e design: `PLAN-ANDROID.md` (fonte di verità del lavoro mobile, vedi "Fase 3b"),
-  `PLAN-FASE-3B.md` (piano di esecuzione con onde e agenti), `DESIGN-ANDROID.md` (UI), `PLAN.md` e `PLAN-403.md` (storico TUI).
+  `PLAN-FASE-3B.md` (piano di esecuzione con onde e agenti), `ROADMAP-MOBILE.md` (feedback UI e idee future: statistiche, backup, home), `DESIGN-ANDROID.md` (UI), `PLAN.md` e `PLAN-403.md` (storico TUI).
 
 ## Regole
 - Il repo è la fonte di verità: verifica i rischi tecnici con una prova prima di costruire, e aggiorna `docs/PLAN-ANDROID.md`

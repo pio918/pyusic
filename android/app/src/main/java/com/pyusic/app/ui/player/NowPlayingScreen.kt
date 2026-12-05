@@ -12,6 +12,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,8 +70,13 @@ fun NowPlayingScreen(
     var showTimer by remember { mutableStateOf(false) }
     var showStream by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
-    var dragY by remember { mutableFloatStateOf(0f) }
+    // Dragging down follows the finger; on release it either slides the rest of the way out and THEN collapses, or
+    // springs back. (Resetting the offset to 0 at release made the sheet jump up before the exit animation.)
+    val dragY = remember { androidx.compose.animation.core.Animatable(0f) }
+    val dragScope = rememberCoroutineScope()
+    val reduceMotion = com.pyusic.app.ui.components.rememberReduceMotion()
     val closeAt = with(LocalDensity.current) { 120.dp.toPx() }
+    val screenHeightPx = with(LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
     if (track == null) { LaunchedEffect(Unit) { onCollapse() }; return }
     LaunchedEffect(track.id) { actions.watchDownloads(listOf(track.id)) }
     val isFav = track.isFav(favs)
@@ -78,12 +84,21 @@ fun NowPlayingScreen(
     val durationMs = state.durationMs.takeIf { it > 0 } ?: (track.durationSec * 1000L)
     val known = durationMs > 0
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).offset { IntOffset(0, dragY.roundToInt().coerceAtLeast(0)) }) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).offset { IntOffset(0, dragY.value.roundToInt().coerceAtLeast(0)) }) {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = Dimens.Space24).draggable(
                 orientation = Orientation.Vertical,
-                state = rememberDraggableState { dragY += it },
-                onDragStopped = { if (dragY > closeAt || it > 1800f) onCollapse(); dragY = 0f },
+                state = rememberDraggableState { d -> dragScope.launch { dragY.snapTo((dragY.value + d).coerceAtLeast(0f)) } },
+                onDragStopped = { velocity ->
+                    dragScope.launch {
+                        if (dragY.value > closeAt || velocity > 1800f) {
+                            dragY.animateTo(screenHeightPx, androidx.compose.animation.core.tween(if (reduceMotion) 0 else 140))
+                            onCollapse()
+                        } else {
+                            dragY.animateTo(0f, androidx.compose.animation.core.tween(if (reduceMotion) 0 else 160))
+                        }
+                    }
+                },
             ),
         ) {
             // header: panel title, menu, collapse
@@ -115,7 +130,7 @@ fun NowPlayingScreen(
             Spacer(Modifier.height(Dimens.Space12))
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f).padding(top = Dimens.Space8)) {
-                    Text(track.title, style = MaterialTheme.pyusicText.nowTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(track.title, style = MaterialTheme.pyusicText.nowTitle, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(track.channel, style = MaterialTheme.pyusicText.nowSub, color = colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 TuiGlyphButton(
