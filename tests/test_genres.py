@@ -145,3 +145,22 @@ def test_facade_manual_genre(tmp_path, monkeypatch):
     api.stats_clear()                                         # clearing statistics keeps the user's own corrections
     assert api._genres.get("Oasis") == "Britpop"
     assert json.loads(api.genres_set("?", "x"))["ok"] is False
+
+
+def test_genre_priority_manual_then_title_then_online(tmp_path, monkeypatch):
+    monkeypatch.setattr(api.ytdlp_api, "version", lambda: "b")
+    api.init(str(tmp_path / "files" / "config"), str(tmp_path / "cache"))
+    ncs = "Janji - Heroes Tonight | Progressive House | NCS - Copyright Free Music"
+    api._stats.record({"id": "a", "title": ncs, "channel": "NoCopyrightSounds", "duration": 200}, 60_000, "p")
+    api._stats.record({"id": "b", "title": "x", "channel": "Oasis - Topic", "duration": 200}, 30_000, "q")
+    calls = []
+    monkeypatch.setattr(gn, "_fetch", make_fetch(it=itunes(("Oasis", "Rock")), calls=calls))
+    monkeypatch.setattr(gn.time, "sleep", nosleep)
+    api.set_setting("genres_online", "true")
+    json.loads(api.genres_resolve())
+    assert all("Janji" not in c for c in map(str, calls))                      # the title already says it: no lookup
+    g = {x["name"]: x["ms"] for x in json.loads(api.stats_summary("all"))["genres"]}
+    assert g == {"Progressive House": 60_000, "Rock": 30_000}
+    api.genres_set("Janji", "My Genre")
+    g = {x["name"] for x in json.loads(api.stats_summary("all"))["genres"]}
+    assert "My Genre" in g and "Progressive House" not in g

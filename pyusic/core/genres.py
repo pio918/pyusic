@@ -77,6 +77,10 @@ class GenreCache:
         e = self.data.get(key(artist))
         return e.get("genre") if isinstance(e, dict) else None
 
+    def manual(self, artist: str) -> str | None:
+        e = self.data.get(key(artist))
+        return e.get("genre") if isinstance(e, dict) and e.get("source") == "manual" else None
+
     def set_manual(self, artist: str, genre: str) -> str | None:
         """The user's own genre for [artist] (kept until changed; survives `clear(keep_manual=True)`).
         An empty [genre] removes the correction, so the artist is looked up again. Returns the stored genre."""

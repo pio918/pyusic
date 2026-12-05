@@ -173,3 +173,43 @@ def test_artist_of_the_month(tmp_path, clock):
     st.record(T("b", "Bob"), 90_000, "p2")
     clock.t = ts(2026, 12, 9)
     assert st.summary("today")["artist_month"] == {"name": "Bob", "ms": 90_000}
+
+
+NCS = "Janji - Heroes Tonight (feat. Johnning) | Progressive House | NCS - Copyright Free Music"
+
+
+def test_title_parts_and_label_channels():
+    from pyusic.core.stats import title_parts
+    assert title_parts(NCS) == ("Janji", "Progressive House")
+    assert title_parts("Diviners feat. Contacreast - Tropic Love | Tropical House | NCS - Copyright Free Music") == ("Diviners", "Tropical House")
+    assert title_parts("Jim Yosef & Anna Yvette - Linked | House | NCS - Copyright Free Music") == ("Jim Yosef", "House")
+    assert title_parts("Axol x Alex Skrindo - You | Electro House | NCS - Copyright Free Music")[0] == "Axol"
+    assert title_parts("Just a title") == ("", None)
+    assert artist_of("NoCopyrightSounds", title=NCS) == "Janji"
+    assert artist_of("NoCopyrightSounds", title="no dash here") == "NoCopyrightSounds"      # nothing to go on: keep the label
+    assert artist_of("Walking On Rivers OFFICIAL") == "Walking On Rivers"
+    assert artist_of("Some Band", title="Other - Song") == "Some Band"                       # normal channels are left alone
+
+
+def test_label_plays_count_for_the_artist_and_carry_a_genre(st):
+    st.record({"id": "n1", "title": NCS, "channel": "NoCopyrightSounds", "duration": 200}, 60_000, "p")
+    s = st.summary("all")
+    assert s["top_artists"][0]["name"] == "Janji" and st.tag_genre("Janji") == "Progressive House"
+    assert st.tag_genre("Nobody") is None
+
+
+def test_old_aggregates_are_rebuilt_with_the_new_rules(tmp_path, clock):
+    st = Stats(tmp_path / "s", clock)
+    st.record(T("x", "Band"), 60_000, "p0")
+    # an event written by an older version: the label's name as artist, aggregates with version 1
+    ev = {"ts": clock.t, "day": "2026-12-09", "hour": 12, "id": "n1", "title": NCS, "artist": "NoCopyrightSounds",
+          "duration": 200, "ms": 60_000, "play_id": "old", "counted": True}
+    with open(st.events, "a") as f:
+        f.write(json.dumps(ev) + "\n")
+    st.flush()
+    agg = json.loads(st.file.read_text())
+    agg["version"] = 1
+    st.file.write_text(json.dumps(agg))
+    again = Stats(tmp_path / "s", clock)
+    assert {a["name"] for a in again.summary("all")["top_artists"]} == {"Band", "Janji"}
+    assert again.tag_genre("Janji") == "Progressive House" and again.agg["total_ms"] == 120_000

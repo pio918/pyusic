@@ -402,7 +402,10 @@ def stats_record(track_json: str, ms: int, play_id: str, source: str = "") -> st
 def stats_summary(period: str = "week", n: int = 10) -> str:
     try:
         online = bool(_s().settings.get("genres_online", False)) and _genres is not None
-        return _ok(**_st().summary(period, int(n), _genres.get if online else None), genres_online=online)
+        stats = _st()
+        # your own choice first, then what the song titles say, then the online lookup
+        genre_of = (lambda a: _genres.manual(a) or stats.tag_genre(a) or _genres.get(a)) if online else None
+        return _ok(**stats.summary(period, int(n), genre_of), genres_online=online)
     except ValueError as e:
         return _err(e)
 
@@ -421,7 +424,8 @@ def genres_resolve(limit: int = 8) -> str:
     """Looks up the genre of up to [limit] heard artists that are not cached yet (needs the network; no-op when switched off)."""
     if not _s().settings.get("genres_online", False) or _genres is None:
         return _ok(resolved=0, not_found=0, pending=0, stopped=False, enabled=False)
-    return _ok(**_genres.resolve(_st().artists(), int(limit)), enabled=True)
+    stats = _st()
+    return _ok(**_genres.resolve([x for x in stats.artists() if not stats.tag_genre(x)], int(limit)), enabled=True)
 
 
 def genres_clear() -> None:

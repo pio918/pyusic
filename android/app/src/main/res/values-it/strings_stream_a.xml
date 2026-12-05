@@ -153,7 +153,7 @@
     <string name="set_about_disclaimer">Solo per uso personale e di test. Se qualcun altro oltre all\'autore la usa, lo fa a proprio rischio e l\'autore non ne è responsabile.</string>
     <string name="set_about_credits">Realizzata con yt-dlp, Media3, Coil, Chaquopy e JetBrains Mono (OFL).</string>
     <string name="set_about_repo">Codice sorgente</string>
-    <string name="set_about_repo_url">https://github.com/example/pyusic</string>
+    <string name="set_about_repo_url">https://github.com/pio918/pyusic</string>
     <string name="set_panel_backup">Backup</string>
     <string name="bk_explain">Salva playlist, preferiti, cronologia, impostazioni e statistiche di ascolto in un solo file, e ripristinali qui o su un altro dispositivo. I brani scaricati non sono inclusi.</string>
     <string name="bk_last">Ultimo backup</string>

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from datetime import date, timedelta
 from pathlib import Path
@@ -26,21 +27,43 @@ from pathlib import Path
 PLAY_MIN_MS = 30_000
 MAX_SLICE_MS = 6 * 3600 * 1000          # a single slice longer than this is a bug upstream: ignored
 SERIES_DAYS = 14
+VERSION = 2          # 2: label channels resolved to artists, genres read from titles (older aggregates are rebuilt from the log)
 PERIODS = ("today", "week", "month", "year", "all")
 
 
-def artist_of(channel: str, topic: bool = False) -> str:
-    """Artist name from a YouTube channel name ('Artist - Topic' and '...VEVO' lose their suffix)."""
+# Channels of labels and compilation uploaders: the channel is not the artist, the title ("Artist - Song | Genre | NCS ...") is.
+LABELS = {"nocopyrightsounds", "ncs", "monstercat", "monstercat uncaged", "monstercat instinct", "trap nation", "proximity",
+          "chill nation", "majestic casual", "the sound you need", "selected", "mrsuicidesheep", "lyrical lemonade", "colors"}
+_FEAT = re.compile(r"\s+(?:feat\.?|ft\.?|featuring|with)\s+|\s+&\s+|\s+x\s+|\s+vs\.?\s+|,\s*", re.I)
+_TAG_GENRE = re.compile(r"\|\s*([^|]{2,40}?)\s*\|\s*(?:NCS|Monstercat|Copyright Free)", re.I)
+
+
+def title_parts(title: str) -> tuple[str, str | None]:
+    """('first artist', genre or None) from a title like 'A & B - Song (feat. C) | Progressive House | NCS ...'; ('', None) if none."""
+    t = title or ""
+    m = _TAG_GENRE.search(t)
+    head = t.split(" | ")[0]
+    artist = _FEAT.split(head.split(" - ")[0].strip())[0].strip() if " - " in head else ""
+    return artist, (m.group(1).strip() if m else None)
+
+
+def artist_of(channel: str, topic: bool = False, title: str = "") -> str:
+    """Artist name from a YouTube channel name: ' - Topic', 'VEVO' and 'OFFICIAL' lose their suffix; a label channel
+    (NoCopyrightSounds...) gives way to the artist named in [title]."""
     a = (channel or "").strip()
-    for suf in (" - Topic", "VEVO", "Vevo"):
+    for suf in (" - Topic", "VEVO", "Vevo", " OFFICIAL", " Official"):
         if a.endswith(suf) and len(a) > len(suf):
             a = a[: -len(suf)].strip()
+    if a.casefold() in LABELS:
+        named = title_parts(title)[0]
+        if named:
+            a = named
     return a or "?"
 
 
 def _empty() -> dict:
-    return {"version": 1, "offset": 0, "total_ms": 0, "total_plays": 0, "first_ts": 0.0,
-            "hours": [0] * 24, "days": {}, "tracks": {}}
+    return {"version": VERSION, "offset": 0, "total_ms": 0, "total_plays": 0, "first_ts": 0.0,
+            "hours": [0] * 24, "days": {}, "tracks": {}, "tag_genres": {}}
 
 
 def _ekey(e: dict) -> tuple:
@@ -72,7 +95,7 @@ class Stats:
     def _load(self) -> None:
         try:
             a = json.loads(self.file.read_text())
-            if isinstance(a, dict) and a.get("version") == 1 and isinstance(a.get("days"), dict):
+            if isinstance(a, dict) and a.get("version") == VERSION and isinstance(a.get("days"), dict):
                 self.agg = {**_empty(), **a}
         except (OSError, ValueError):
             pass
@@ -121,7 +144,7 @@ class Stats:
             del self._cum[next(iter(self._cum))]
         ev = {"ts": round(now, 3), "day": time.strftime("%Y-%m-%d", lt), "hour": lt.tm_hour, "id": track["id"],
               "title": str(track.get("title", ""))[:200],
-              "artist": artist_of(str(track.get("channel", "")), bool(track.get("topic"))),
+              "artist": artist_of(str(track.get("channel", "")), bool(track.get("topic")), str(track.get("title", ""))),
               "duration": dur, "ms": ms, "play_id": str(play_id), "counted": before < need <= after}
         if source:
             ev["source"] = str(source)[:20]
@@ -135,6 +158,10 @@ class Stats:
 
     def _apply(self, ev: dict) -> None:
         a, ms, day = self.agg, int(ev["ms"]), str(ev["day"])
+        ev = {**ev, "artist": artist_of(ev["artist"], title=ev["title"])}      # older events kept the label's name
+        tag = title_parts(ev["title"])[1]
+        if tag:
+            a["tag_genres"][ev["artist"]] = tag
         plays = 1 if ev.get("counted") else 0
         a["total_ms"] += ms
         a["total_plays"] += plays
@@ -218,6 +245,10 @@ class Stats:
         else:
             raise ValueError(f"invalid period: {period!r}")
         return [k for k in sorted(self.agg["days"]) if k >= lo.isoformat()]
+
+    def tag_genre(self, artist: str) -> str | None:
+        """The genre a title named for [artist] (e.g. NCS uploads say it in the title), or None."""
+        return self.agg["tag_genres"].get(artist)
 
     def artists(self) -> list[str]:
         """Every artist heard so far, most listened first (what genre lookups should cover)."""

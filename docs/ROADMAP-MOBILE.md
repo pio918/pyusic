@@ -102,3 +102,10 @@ finiva sotto la barra di stato.
 Ancora aperto: URL GitHub vero per About; Last.fm come terza fonte dei generi; copertine per le playlist YouTube; menu del brano nei caroselli
 della Home; F5 (titoli dei download di debug: solo build di debug); prove non fatte sul telefono (Sostituisci, tasto Condividi, TalkBack, pannello
 di avanzamento dei download perché finiscono troppo presto, TUI con mpv reale); test unitari Kotlin; `/code-review` finale e decisione su merge/push.
+
+### Generi: perché per l'uso reale non bastava (2026-12-05, sera)
+La ricerca online funzionava, ma nella playlist dell'utente l'artista più frequente era **NoCopyrightSounds (91 brani su ~140)**: un'etichetta, quindi
+"Sconosciuto". Soluzione: i canali di etichette (`LABELS` in `stats.py`: NCS, Monstercat, Trap Nation...) cedono il posto all'artista scritto nel titolo
+("Artista - Brano | Genere | NCS ..."), e se il titolo dice anche il genere si usa quello senza rete. Priorità: scelta manuale, poi titolo, poi ricerca
+online. Gli aggregati hanno `version` 2: quelli vecchi si ricalcolano dal registro. Limite: la ricerca online resta spenta di default e parte solo su rete
+non a consumo (con dati mobili non parte da sola: si vede "Sconosciuto" finché non si è in Wi-Fi).
