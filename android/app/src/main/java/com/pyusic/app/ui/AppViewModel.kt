@@ -170,6 +170,14 @@ class AppViewModel : ViewModel(), TrackActions {
             ?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
     }
 
+    /** Cancels the running downloads (and the waiting ones); the rows update on the next refresh. */
+    fun cancelDownloads() {
+        DownloadService.cancel(AppGraph.appContext)
+        graceUntil.clear()
+        notify(AppGraph.string(R.string.dls_cancelled))
+        scheduleDownloadRefresh(1_500)
+    }
+
     /** After "Remove all": every row we already watched is no longer downloaded. */
     fun clearDownloadStates() { graceUntil.clear(); _dl.update { m -> m.mapValues { "absent" } } }
 

@@ -10,6 +10,9 @@
     <string name="home_show_rows">Mostra come elenco</string>
     <string name="home_show_carousel">Mostra come carosello</string>
     <string name="home_empty">Ascolta un po\' di musica e qui compariranno i brani più ascoltati.</string>
+    <string name="dls_cancel">Annulla download</string>
+    <string name="dls_cancelled">Download annullati.</string>
+    <string name="dls_batch_count">%1$d di %2$d</string>
     <string name="nav_downloads">Download</string>
     <string name="nav_settings">Opzioni</string>
     <string name="nav_downloads_badge">Download, %1$d in corso</string>

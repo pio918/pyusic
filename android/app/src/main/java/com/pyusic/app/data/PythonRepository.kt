@@ -119,6 +119,7 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
         return ids.associateWith { s.optString(it, "absent") }
     }
 
+    override suspend fun downloadProgress() = call("download_progress").let { DownloadProgress(it.optInt("done"), it.optInt("failed"), it.optInt("total"), it.optBoolean("running")) }
     override suspend fun downloadsInfo() = call("downloads_info").let { DownloadsInfo(it.optLong("bytes"), it.optInt("count")) }
     override suspend fun downloadsList(): List<DownloadedTrack> {
         val a = call("downloads_list").getJSONArray("tracks")

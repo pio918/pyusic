@@ -104,6 +104,11 @@ class DownloadService : Service() {
         private const val EXTRA_TRACKS = "tracks"
         private const val ACTION_CANCEL = "com.pyusic.app.DOWNLOAD_CANCEL"
 
+        /** Stops the batch being downloaded and forgets the ones waiting (what the notification's Cancel does). */
+        fun cancel(context: Context) {
+            context.startService(Intent(context, DownloadService::class.java).setAction(ACTION_CANCEL))
+        }
+
         /** Queue [tracks] for download. Call while the app is visible (foreground services may not start from the background). */
         fun start(context: Context, tracks: List<Track>) {
             if (tracks.isEmpty()) return

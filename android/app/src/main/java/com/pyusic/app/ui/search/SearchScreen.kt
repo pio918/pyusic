@@ -68,11 +68,8 @@ fun SearchScreen(actions: TrackActions, modifier: Modifier = Modifier, vm: Searc
 
     fun submit(q: String = query) { query = q; focus.clearFocus(); keyboard?.hide(); vm.search(q) }
 
-    Column(modifier.fillMaxSize().statusBarsPadding()) {
-        Text(
-            stringResource(R.string.sc_title), style = MaterialTheme.pyusicText.screenTitle, color = colors.accent,
-            modifier = Modifier.padding(horizontal = Dimens.ScreenMargin).heightIn(min = Dimens.HeaderHeight).semantics { heading() },
-        )
+    Column(modifier.fillMaxSize()) {
+        com.pyusic.app.ui.library.ScreenHeader(stringResource(R.string.sc_title))
         TuiTextField(
             query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenMargin),
             prefix = Glyphs.SEARCH, placeholder = stringResource(R.string.sc_placeholder),

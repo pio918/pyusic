@@ -37,6 +37,7 @@ interface PyusicRepository {
 
     // ---- offline downloads ----
     suspend fun downloadStates(ids: List<String>): Map<String, String>          // absent|queued|downloading|done|error
+    suspend fun downloadProgress(): DownloadProgress
     suspend fun downloadsInfo(): DownloadsInfo
     /** Tracks kept offline (newest first) with their file size. */
     suspend fun downloadsList(): List<DownloadedTrack>

@@ -10,6 +10,9 @@
     <string name="home_show_rows">Show as list</string>
     <string name="home_show_carousel">Show as carousel</string>
     <string name="home_empty">Play some music and your most played songs will appear here.</string>
+    <string name="dls_cancel">Cancel downloads</string>
+    <string name="dls_cancelled">Downloads cancelled.</string>
+    <string name="dls_batch_count">%1$d of %2$d</string>
     <string name="nav_downloads">Downloads</string>
     <string name="nav_settings">Settings</string>
     <string name="nav_downloads_badge">Downloads, %1$d in progress</string>

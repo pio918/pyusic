@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pyusic.app.AppGraph
+import com.pyusic.app.ui.tui.TuiButton
 import com.pyusic.app.R
 import com.pyusic.app.ui.AppViewModel
 import com.pyusic.app.ui.Tab
@@ -62,11 +63,26 @@ fun DownloadsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Downlo
         }
         if (running > 0) item(key = "progress") {
             TuiPanel(Modifier.padding(horizontal = Dimens.ScreenMargin).padding(bottom = Dimens.PanelGap), title = stringResource(R.string.dls_panel_progress), subtitle = "$running") {
-                Text(
-                    Glyphs.DOWNLOADING + " " + pluralStringResource(R.plurals.dls_progress_count, running, running),
-                    style = MaterialTheme.pyusicText.body, color = colors.downloading,
-                    modifier = Modifier.padding(horizontal = Dimens.Space8, vertical = Dimens.Space8).semantics { liveRegion = LiveRegionMode.Polite },
-                )
+                var progress by remember { mutableStateOf<com.pyusic.app.data.DownloadProgress?>(null) }
+                LaunchedEffect(Unit) {
+                    while (true) { progress = runCatching { AppGraph.repository.downloadProgress() }.getOrNull(); kotlinx.coroutines.delay(1_000) }
+                }
+                Column(Modifier.padding(horizontal = Dimens.Space8, vertical = Dimens.Space8), verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                    Text(
+                        Glyphs.DOWNLOADING + " " + pluralStringResource(R.plurals.dls_progress_count, running, running),
+                        style = MaterialTheme.pyusicText.body, color = colors.downloading,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    progress?.takeIf { it.total > 0 }?.let { p ->
+                        val cells = 24
+                        val filled = ((p.done + p.failed) * cells / p.total).coerceIn(0, cells)
+                        Text(
+                            Glyphs.BAR_FILL.repeat(filled) + Glyphs.BAR_EMPTY.repeat(cells - filled) + "  " + stringResource(R.string.dls_batch_count, p.done + p.failed, p.total),
+                            style = MaterialTheme.pyusicText.rowSub, color = colors.downloading, maxLines = 1,
+                        )
+                    }
+                    TuiButton(stringResource(R.string.dls_cancel), { app.cancelDownloads() })
+                }
             }
         }
         when {
