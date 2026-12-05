@@ -177,6 +177,8 @@ La libreria reale del PC è `~/.config/pyusic/library.json`: una sola playlist r
 12 impostazioni, nessun preferito. Per i test sul telefono si copia quel file nella cartella dati dell'app debug
 (`adb run-as`), così si usa la stessa playlist del PC. Il file originale non si modifica.
 
+Piano di esecuzione dettagliato (onde, agenti, parallelismo, criteri di accettazione): `docs/PLAN-FASE-3B.md`.
+
 ### Ordine di lavoro (aggiornato 2026-12-05: prove di fattibilità prima)
 0. **Prove di fattibilità, FATTE** (esito qui sotto: entrambe riuscite, si può costruire):
    - P1 Download: il downloader di yt-dlp (libreria) scarica m4a senza 403 con gli URL `spc`? Prima sul PC, poi dentro Chaquopy sul telefono. Ripiego: HLS.
