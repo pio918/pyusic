@@ -113,3 +113,15 @@ def test_modified_updates(store):
     p0 = store.playlists[0]["modified"]
     lp.add_tracks(store, 0, [T("a")])
     assert store.modified >= m and store.playlists[0]["modified"] >= p0
+
+
+def test_store_add_remove_tolerate_local_playlists(tmp_path):
+    """Store.add/remove used to KeyError on playlists without a url (local ones)."""
+    from pyusic.core import localplaylist as lp
+    from pyusic.core.youtube import Store
+    s = Store(config_dir=tmp_path / "c", cache_dir=tmp_path / "k") if "config_dir" in Store.__init__.__code__.co_varnames else Store(tmp_path / "c", tmp_path / "k")
+    i = lp.create(s, "mine")
+    j = s.add("remote", "https://youtu.be/x")
+    assert s.add("remote2", "https://youtu.be/x") == j      # no KeyError on the local one
+    s.remove(i)                                              # no KeyError, nothing to unlink
+    assert [p["name"] for p in s.playlists] == ["remote2"]

@@ -192,4 +192,12 @@ Costo atteso: basso, i compiti sono piccoli; il rischio è la qualità, mitigata
 
 ## 9. Stato
 - [x] Prove P1/P2, icona, `CLAUDE.md` + agenti + skill, piano Fase 3b (commit dd72f2c)
-- [ ] Onda 0 · [ ] Onda 1 · [ ] Onda 2 · [ ] Onda 3 · [ ] Onda 4 · [ ] Onda 5 · [ ] Onda 6 · [ ] Onda 7
+- [ ] Onda 0 (manca: copia della libreria sul telefono, dipendenze appcompat/work) · [~] Onda 1: voci 1, 2, 8 FATTE e verificate sul telefono (5a7c504), guardie lint pronte, design in corso · [x] Onda 2 (moduli core + test, 200 test verdi; da collegare ad `api.py` nell'onda 4) · [ ] Onda 3 · [ ] Onda 4 · [ ] Onda 5 · [ ] Onda 6 · [ ] Onda 7
+
+## 10. Note di esecuzione (2026-12-05)
+- **Voce 1 verificata**: rimozione del task (`am stack remove <task>`, sul POCO F5 lo swipe con `input` non funziona) → processo terminato, nessuna sessione media, nessuna notifica. Il solo `stopSelf()` non bastava: il `MediaController` della UI tiene il servizio legato (stesso processo), quindi `onTaskRemoved` salva la ripresa in modo sincrono, mette in pausa, toglie il foreground e termina il processo. La ripresa funziona (riapertura: stesso brano e posizione, in pausa).
+- **Voce 2 verificata**: il tocco sulla notifica apre Now Playing.
+- **Voce 8**: copertine nitide a vista (maxresdefault); l'artwork della notifica usa `hqdefault` (esiste sempre).
+- **Worktree**: gli agenti `core-python` sono partiti da un commit vecchio (05960ea); hanno letto il codice dal checkout principale e i file nuovi sono stati copiati a mano. Prossima volta: avviare le worktree dal branch corrente.
+- **Core**: playlist locali senza `url` ora tollerate da `Store.add/remove` e dalla TUI (si apre da `tracks`, niente refresh). Discover: la cronologia di ascolto non esiste ancora (`history.py` ha solo le ricerche): il wiring deve chiamare `discover.push_recent` a ogni brano avviato (`settings["recent_tracks"]`).
+- **Aggiornatore yt-dlp**: rifiuta i downgrade, limite di 64 MB, `activate` rifà la verifica SHA-256 salvata; non ripiega sulla versione precedente se quella attiva è corrotta (resta quella dell'APK).

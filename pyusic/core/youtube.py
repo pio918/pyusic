@@ -515,7 +515,7 @@ class Store:
 
     def add(self, name: str, url: str) -> int:
         for i, p in enumerate(self.playlists):
-            if p["url"] == url:
+            if p.get("url") == url:
                 p["name"] = name
                 self.save()
                 return i
@@ -525,7 +525,8 @@ class Store:
 
     def remove(self, index: int) -> None:
         p = self.playlists.pop(index)
-        self._list_file(p["url"]).unlink(missing_ok=True)
+        if p.get("url"):  # local playlists have no cache file
+            self._list_file(p["url"]).unlink(missing_ok=True)
         self.save()
 
     def _list_file(self, url: str) -> Path:

@@ -625,7 +625,7 @@ class Pyusic(Session, App):
         elif not self.store.playlists and self.store.favorites:
             self.open_entry("fav")
         elif self.store.playlists:
-            urls = [p["url"] for p in self.store.playlists]
+            urls = [p.get("url") for p in self.store.playlists]
             self.open_entry(f"pl:{urls.index(self.resume['url'])}" if self.resume and self.resume.get("url") in urls else "pl:0")
         else:
             self.show_empty()
@@ -732,6 +732,9 @@ class Pyusic(Session, App):
             return
         idx = int(entry_id.split(":")[1])
         pl = self.store.playlists[idx]
+        if "url" not in pl:  # local playlist (created in the Android app): the tracks live in library.json
+            self.set_tracks(pl["name"], [Track(**{k: v for k, v in t.items() if k in Track.__dataclass_fields__}) for t in pl.get("tracks", [])])
+            return
         cached = self.store.load_cached(pl["url"])
         if cached:
             self.set_tracks(pl["name"], cached[0])
@@ -878,6 +881,8 @@ class Pyusic(Session, App):
 
     async def reload_playlist(self, idx: int, quiet: bool = False) -> None:
         pl = self.store.playlists[idx]
+        if "url" not in pl:
+            return
         if not quiet:
             self.notify("Refreshing…", timeout=2)
         try:
@@ -1075,7 +1080,7 @@ class Pyusic(Session, App):
     async def play_queue(self, tracks: list[Track], start: int, at: float = 0) -> None:
         self.queue.load(tracks, start, self.shuffle)
         src = self.opened
-        self.queue_src = self.store.playlists[int(src.split(":")[1])]["url"] if (src or "").startswith("pl:") else None
+        self.queue_src = self.store.playlists[int(src.split(":")[1])].get("url") if (src or "").startswith("pl:") else None
         self.resume = None
         await self.play_track(self.queue.select(self.queue.pos), at)
 
