@@ -1,6 +1,6 @@
 # pyusic
 
-A friendly terminal music player for YouTube playlists, with real cover art.
+A friendly terminal music player for YouTube playlists, with real cover art. It also comes as an [Android app](#android-app).
 
 - Paste a YouTube playlist URL (or search YouTube) and play it: audio streams through `mpv`.
 - Cover art rendered as an actual image (sixel, kitty graphics, or half-blocks as a fallback).
@@ -15,7 +15,39 @@ Tested on Arch/Omarchy with the `foot` terminal (sixel).
 
 ![pyusic](docs/panel.png)
 
-## Install
+## Android app
+
+The same player on your phone, built with Kotlin and Jetpack Compose. The Python core of this repo (`pyusic/core`: playlists, queue,
+library, statistics, backup) runs inside the app through [Chaquopy](https://chaquo.com/chaquopy/), so the terminal and the phone share one
+code base and one `library.json` format. Hobby project for personal use: not for profit, no ads, no tracking.
+
+![Home, Library, Statistics, Now playing and the queue](docs/screens/android-overview.png)
+
+- **Home** with carousels: most played, songs to try next, more from your top artist, your playlists. Each carousel can be switched to a plain list.
+- **Library**: favorites, YouTube and local playlists (random 2x2 collage covers, a song's cover or an image from your gallery), Discover suggestions.
+- **Search** YouTube, **Now playing** with a draggable queue ("Save as playlist", "Clear queue"), sleep timer, media notification.
+- **Downloads** for offline listening, Wi-Fi only by default.
+- **Statistics** on your own device: time per day, week, month, year; top artists and songs, artist of the month, listening streak, genres.
+  Genres come from the song titles when they say it, from your own choice, or (opt-in, off by default) from an online lookup that sends only artist names.
+- **Backup**: export or import everything (playlists, favorites, settings, statistics) as one JSON file, then keep it wherever you like. "Delete all data" wipes the app, with two confirmations.
+- Two looks, **Pure** (sharp TUI) and **Soft** (rounded, filled), six themes, English and Italian.
+
+![Pure and Soft styles, Latte theme, Search, Settings, Statistics](docs/screens/android-more.png)
+
+**Install**: download `pyusic-*.apk` from the [Releases](https://github.com/pio918/pyusic/releases) page and open it on the phone
+(Android 8.0 or newer; you must allow installing from your browser or file manager). The APK is signed with a debug key: it is for personal use and testing.
+
+**Build** (needs the Android SDK; `adb` and the SDK location are your own):
+
+```sh
+cd android
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+```
+
+Your data stays on the phone, in the app's private folder. Third-party components and licences: `android/THIRD_PARTY.md`.
+Design and plans: `docs/DESIGN-ANDROID.md`, `docs/PLAN-ANDROID.md`, `docs/ROADMAP-MOBILE.md`.
+
+## Install (terminal)
 
 Requires `python3`, `mpv`, `yt-dlp`, `ffmpeg` (and `socat` for the bar widget's fallback path).
 The visualizer needs PipeWire's `pw-cat` and `pw-link` (without them pyusic works, just without it).
@@ -80,6 +112,8 @@ The capture stream is only open while the visualizer is on and music is playing,
 - Library: `~/.config/pyusic/library.json`
 - Cache: `~/.cache/pyusic/`
 - Downloads: `~/Music/pyusic/<playlist>/` (`$XDG_MUSIC_DIR` is respected)
+- Listening statistics: `~/.config/pyusic/stats/` (an append-only log, nothing leaves your machine). `pyusic stats [today|week|month|year|all]` prints a summary.
+- Backup: `pyusic backup export FILE` / `pyusic backup import FILE [--replace]` (the same file format as the Android app).
 
 ## Remote control
 
