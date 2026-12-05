@@ -18,7 +18,13 @@ class PyusicApp : Application() {
             .callAttr("init", filesDir.resolve("config").path, cacheDir.resolve("pyusic").path)
         AppGraph.repository = PythonRepository()
         AppGraph.player = MediaControllerPlayer(this)
+        loadTheme()
         checkYtdlpUpdate()
+    }
+
+    private fun loadTheme() {
+        // a plain read of one setting: fast, and avoids a flash of the default theme
+        AppGraph.themeId.value = kotlinx.coroutines.runBlocking { AppGraph.repository.theme() }
     }
 
     /** At most once a day (the core decides), only on an unmetered network: fetch a newer yt-dlp. Applies at the next start. */

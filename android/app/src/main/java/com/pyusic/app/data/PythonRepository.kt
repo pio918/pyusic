@@ -132,4 +132,12 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
     override suspend fun setStreamMode(mode: String) {
         withContext(io) { api.callAttr("set_setting", "stream", JSONObject.quote(mode)) }
     }
+
+    override suspend fun theme(): String = withContext(io) {
+        JSONArray("[" + api.callAttr("setting", "theme", "mocha").toString() + "]").getString(0)
+    }
+
+    override suspend fun setTheme(id: String) {
+        withContext(io) { api.callAttr("set_setting", "theme", JSONObject.quote(id)) }
+    }
 }

@@ -45,4 +45,8 @@ interface PyusicRepository {
     /** "auto" and "hls" play HLS (AAC); "opus" prefers the direct Opus file. Applies from tracks queued afterwards. */
     suspend fun streamMode(): String
     suspend fun setStreamMode(mode: String)
+
+    /** Theme id (`mocha`, `tokyo-night`, `gruvbox`, `nord`, `rose-pine`, `latte`), setting key `theme`. */
+    suspend fun theme(): String
+    suspend fun setTheme(id: String)
 }
