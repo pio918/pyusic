@@ -71,6 +71,8 @@ fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Setting
     val reminder by vm.reminder.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val genresOnline by vm.genresOnline.collectAsStateWithLifecycle()
+    val exportDl by vm.exportDl.collectAsStateWithLifecycle()
+    val appUpdate by vm.appUpdate.collectAsStateWithLifecycle()
     val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
     ) { uri -> vm.onExportUri(uri, app::notify) }
@@ -142,6 +144,9 @@ fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Setting
                         stringResource(R.string.set_used) + "  " + stringResource(R.string.set_used_value, Formatter.formatShortFileSize(ctx, info.bytes), info.count, Formatter.formatShortFileSize(ctx, free)),
                         style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.padding(horizontal = Dimens.Space8),
                     )
+                    TuiCheckbox(exportDl, vm::setExportDl, stringResource(R.string.set_export_auto))
+                    Text(stringResource(R.string.set_export_note), style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.padding(horizontal = Dimens.Space8))
+                    TuiButton(stringResource(R.string.set_export_now), { vm.exportNow(app::notify) }, enabled = info.count > 0)
                     TuiButton(stringResource(R.string.set_remove_all), vm::askRemoveAll, enabled = info.count > 0)
                 }
             }
@@ -177,6 +182,22 @@ fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Setting
                 val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
                     Text(stringResource(R.string.set_about_version, version), style = MaterialTheme.pyusicText.rowTitle)
+                    val upText = when (val u = appUpdate) {
+                        is SettingsViewModel.AppUpdateUi.Available -> stringResource(R.string.set_app_available, u.info.version)
+                        is SettingsViewModel.AppUpdateUi.Downloading -> stringResource(R.string.set_app_downloading, u.percent)
+                        SettingsViewModel.AppUpdateUi.UpToDate -> stringResource(R.string.set_app_uptodate)
+                        SettingsViewModel.AppUpdateUi.Failed -> stringResource(R.string.set_app_failed)
+                        SettingsViewModel.AppUpdateUi.Checking -> stringResource(R.string.set_app_checking)
+                        SettingsViewModel.AppUpdateUi.Idle -> null
+                    }
+                    if (upText != null) Text(upText, style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                    if (appUpdate is SettingsViewModel.AppUpdateUi.Available) {
+                        TuiButton(stringResource(R.string.set_app_install), { vm.installApp(app::notify) }, Modifier.fillMaxWidth(), primary = true)
+                        Text(stringResource(R.string.set_app_note), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                    } else {
+                        TuiButton(stringResource(R.string.set_app_check), vm::checkApp, Modifier.fillMaxWidth(),
+                            loading = appUpdate is SettingsViewModel.AppUpdateUi.Checking || appUpdate is SettingsViewModel.AppUpdateUi.Downloading)
+                    }
                     Text(stringResource(R.string.set_about_purpose), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
                     Text(stringResource(R.string.set_about_disclaimer), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
                     Text(stringResource(R.string.set_about_credits), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)

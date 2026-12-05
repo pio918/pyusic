@@ -8,7 +8,11 @@ import com.pyusic.app.AppGraph
 import android.net.Uri
 import com.pyusic.app.R
 import com.pyusic.app.data.BackupSummary
+import com.pyusic.app.data.AppUpdater
+import com.pyusic.app.data.DownloadExport
 import com.pyusic.app.data.DownloadsInfo
+import com.pyusic.app.data.PublicFiles
+import com.pyusic.app.data.UpdateInfo
 import com.pyusic.app.data.YtdlpStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -150,6 +154,7 @@ class SettingsViewModel : ViewModel() {
             runCatching { repo.ytdlpStatus() }.onSuccess { _ytdlp.value = it }
             _wifiOnly.value = runCatching { repo.downloadsWifiOnly() }.getOrDefault(true)
             _genres.value = runCatching { repo.genresOnline() }.getOrDefault(false)
+            _exportDl.value = runCatching { repo.exportDownloads() }.getOrDefault(true)
             _lastBackup.value = runCatching { repo.lastBackup() }.getOrDefault(0.0)
             _reminder.value = runCatching { repo.backupReminder() }.getOrDefault(true)
             refreshDownloads()
@@ -164,6 +169,66 @@ class SettingsViewModel : ViewModel() {
     fun setWifiOnly(on: Boolean) {
         _wifiOnly.value = on
         viewModelScope.launch { repo.setDownloadsWifiOnly(on) }
+    }
+
+    // ---- copies in the public Download folder ----
+    private val _exportDl = MutableStateFlow(true)
+    val exportDl: StateFlow<Boolean> = _exportDl.asStateFlow()
+
+    fun setExportDl(on: Boolean) {
+        _exportDl.value = on
+        viewModelScope.launch { repo.setExportDownloads(on) }
+    }
+
+    fun exportNow(notify: (String) -> Unit) {
+        if (!PublicFiles.available) { notify(AppGraph.string(R.string.set_export_old_android)); return }
+        viewModelScope.launch {
+            val n = runCatching { withContext(Dispatchers.IO) { DownloadExport.run(AppGraph.appContext, repo) } }.getOrNull()
+            notify(if (n == null) AppGraph.string(R.string.set_export_failed) else AppGraph.string(R.string.set_export_done, n))
+        }
+    }
+
+    // ---- update of the app itself (GitHub Releases) ----
+    sealed interface AppUpdateUi {
+        data object Idle : AppUpdateUi
+        data object Checking : AppUpdateUi
+        data object UpToDate : AppUpdateUi
+        data class Available(val info: UpdateInfo) : AppUpdateUi
+        data class Downloading(val info: UpdateInfo, val percent: Int) : AppUpdateUi
+        data object Failed : AppUpdateUi
+    }
+    private val _appUpdate = MutableStateFlow<AppUpdateUi>(AppUpdateUi.Idle)
+    val appUpdate: StateFlow<AppUpdateUi> = _appUpdate.asStateFlow()
+
+    fun checkApp() {
+        if (_appUpdate.value is AppUpdateUi.Checking || _appUpdate.value is AppUpdateUi.Downloading) return
+        _appUpdate.value = AppUpdateUi.Checking
+        viewModelScope.launch {
+            val ctx = AppGraph.appContext
+            val r = runCatching { withContext(Dispatchers.IO) { AppUpdater.latest(ctx.getString(R.string.set_about_repo_url)) } }
+            _appUpdate.value = r.fold(
+                onSuccess = { i -> if (i != null && AppUpdater.isNewer(i.version, AppUpdater.installedVersion(ctx))) AppUpdateUi.Available(i) else AppUpdateUi.UpToDate },
+                onFailure = { AppUpdateUi.Failed },
+            )
+        }
+    }
+
+    /** Backup into Download/Pyusic first (insurance), then download and open the system installer. */
+    fun installApp(notify: (String) -> Unit) {
+        val info = (_appUpdate.value as? AppUpdateUi.Available)?.info ?: return
+        val ctx = AppGraph.appContext
+        if (!AppUpdater.canInstall(ctx)) { notify(AppGraph.string(R.string.set_app_allow_install)); AppUpdater.askPermission(ctx); return }
+        _appUpdate.value = AppUpdateUi.Downloading(info, 0)
+        viewModelScope.launch {
+            val ok = runCatching {
+                withContext(Dispatchers.IO) {
+                    runCatching { repo.backupExport().getOrNull()?.let { PublicFiles.exportText(ctx, "pyusic-before-update-${info.version}.json", it.text) } }
+                    val apk = AppUpdater.download(ctx, info) { p -> _appUpdate.value = AppUpdateUi.Downloading(info, p) }
+                    AppUpdater.install(ctx, apk)
+                }
+            }.isSuccess
+            _appUpdate.value = if (ok) AppUpdateUi.Available(info) else AppUpdateUi.Failed
+        }
     }
 
     fun setAuto(on: Boolean) {

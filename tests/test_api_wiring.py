@@ -132,3 +132,15 @@ def test_resolve_failure_reports_the_real_reason_and_marks_dead(monkeypatch):
     monkeypatch.setattr(api.yt, "_extractor", lambda *a: None)                # nothing at all: the generic message, not dead
     r = json.loads(api.resolve("quiet1", "hls"))
     assert "no playable" in r["error"] and json.loads(api.report_error("quiet1", r["error"]))["dead"] is False
+
+
+def test_download_file_gives_the_path_and_title(tmp_path, monkeypatch):
+    monkeypatch.setattr(api.ytdlp_api, "version", lambda: "b")
+    api.init(str(tmp_path / "files" / "config"), str(tmp_path / "cache"))
+    assert json.loads(api.download_file("nope"))["ok"] is False
+    d = api._d()
+    f = d.folder / "abc.m4a"
+    f.write_bytes(b"x" * 10)
+    d._meta["abc"] = {"title": "Song", "channel": "Band", "size": 10, "added": 1}
+    r = json.loads(api.download_file("abc"))
+    assert r["ok"] and r["path"].endswith("abc.m4a") and r["title"] == "Song"

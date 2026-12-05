@@ -44,6 +44,10 @@ cd android
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
 ```
 
+**Updating**: Settings > About > "Check for app updates" downloads the newest APK from the Releases page and opens the system installer
+(first time: allow Pyusic to install apps). Updating keeps all your data, as long as the new APK is signed with the same key. A backup is
+saved in `Download/Pyusic` before each update. Downloaded songs can also be copied to `Download/Pyusic` (Settings > Downloads).
+
 Your data stays on the phone, in the app's private folder. Third-party components and licences: `android/THIRD_PARTY.md`.
 Design and plans: `docs/DESIGN-ANDROID.md`, `docs/PLAN-ANDROID.md`, `docs/ROADMAP-MOBILE.md`.
 

@@ -16,6 +16,7 @@ import com.chaquo.python.Python
 import com.pyusic.app.AppGraph
 import com.pyusic.app.MainActivity
 import com.pyusic.app.R
+import com.pyusic.app.data.DownloadExport
 import com.pyusic.app.data.Track
 import org.json.JSONArray
 import org.json.JSONObject
@@ -89,6 +90,11 @@ class DownloadService : Service() {
         main.post(poll)
         thread {
             runCatching { api.callAttr("download", json, 3) }
+            runCatching {                                   // also keep a copy in Download/Pyusic when the user wants it
+                kotlinx.coroutines.runBlocking {
+                    if (AppGraph.repository.exportDownloads()) DownloadExport.run(applicationContext, AppGraph.repository)
+                }
+            }
             main.post { running = false; main.removeCallbacks(poll); runNext() }
         }
     }

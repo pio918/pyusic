@@ -44,6 +44,11 @@ interface PyusicRepository {
     /** Setting `downloads_wifi_only` (default true): the download service should wait for Wi-Fi. */
     suspend fun downloadsWifiOnly(): Boolean
     suspend fun setDownloadsWifiOnly(enabled: Boolean)
+    /** Copy every finished download to the public Download folder too. */
+    suspend fun exportDownloads(): Boolean
+    suspend fun setExportDownloads(enabled: Boolean)
+    /** Where a downloaded track is on disk and its title, or null. */
+    suspend fun downloadFile(id: String): Pair<String, String>?
     suspend fun statsSummary(period: String): Result<StatsSummary>
     /** Sets the user's own genre for [artist]; an empty [genre] removes the correction. */
     suspend fun genreSet(artist: String, genre: String): Result<Unit>

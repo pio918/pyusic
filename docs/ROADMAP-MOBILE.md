@@ -117,3 +117,13 @@ non cancellava la cache di Discover e scriveva la coda vecchia dopo la pulizia (
 modalità HLS (sorgente dati che apre anche file, elemento sostituito con uno senza tipo HLS); motivo dell'errore perso quando un video è rimosso o
 privato (ora i brani morti vengono segnati); ripetizione "una volta" che non si riarmava; convalida dei backup rovinati; prova del nuovo yt-dlp che
 poteva sovrapporsi a un'estrazione in corso; stringhe italiane delle notifiche di salto. Test aggiunti per ciascuno (320 in tutto).
+
+### Aggiornamento dell'app, export in Download (2026-12-05)
+- Impostazioni > Informazioni > "Cerca aggiornamenti": legge le release di GitHub (anche le pre-release), scarica l'APK in cache, controlla dimensione e
+  SHA-256, apre l'installer di sistema. Prima salva un backup in `Download/Pyusic`. Serve il permesso "installa app sconosciute" (richiesto al primo uso).
+- **I dati si conservano solo se la firma è la stessa.** Le build di debug sono firmate con `~/.config/.android/debug.keystore` (non in `~/.android`):
+  fai una copia di quel file. Su un altro PC la firma sarebbe diversa e Android rifiuterebbe l'aggiornamento (si dovrebbe disinstallare, perdendo i dati:
+  per questo esiste il backup in Download). `versionCode` va aumentato a ogni release (ora 2, versione 0.2).
+- Download: opzione "Salva i download anche nella cartella Download" (attiva di default) e pulsante per copiare quelli già presenti, in `Download/Pyusic/<titolo>.<ext>`
+  via MediaStore (Android 10+). La riproduzione usa sempre la copia privata.
+- Non provato sul telefono (non collegato): export, controllo aggiornamenti e installazione. Da fare con `/android-verify`.

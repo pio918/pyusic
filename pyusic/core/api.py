@@ -366,6 +366,16 @@ def downloads_list() -> str:
     return _ok(tracks=items)
 
 
+def download_file(track_id: str) -> str:
+    """Where a downloaded song is on disk, with its title: {path, title}. The front-end copies it to a public folder."""
+    d = _d()
+    p = d.path_for(track_id)
+    if p is None:
+        return _err(YtError("not downloaded"))
+    m = d.meta(track_id) or {}
+    return _ok(path=str(Path(p).resolve()), title=m.get("title") or track_id, channel=m.get("channel", ""))
+
+
 # ---- delete everything ----
 
 def wipe_all() -> str:

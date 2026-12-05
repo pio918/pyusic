@@ -131,6 +131,18 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
         JSONArray("[" + api.callAttr("setting", "downloads_wifi_only", "true").toString() + "]").getBoolean(0)
     }
 
+    override suspend fun exportDownloads(): Boolean = withContext(io) {
+        JSONArray("[" + api.callAttr("setting", "export_downloads", "true").toString() + "]").getBoolean(0)
+    }
+
+    override suspend fun setExportDownloads(enabled: Boolean) {
+        withContext(io) { api.callAttr("set_setting", "export_downloads", enabled.toString()) }
+    }
+
+    override suspend fun downloadFile(id: String): Pair<String, String>? = call("download_file", id).let {
+        if (it.optBoolean("ok")) it.getString("path") to it.optString("title", id) else null
+    }
+
     override suspend fun setDownloadsWifiOnly(enabled: Boolean) {
         withContext(io) { api.callAttr("set_setting", "downloads_wifi_only", enabled.toString()) }
     }
