@@ -42,6 +42,8 @@ interface PyusicRepository {
     suspend fun downloadsWifiOnly(): Boolean
     suspend fun setDownloadsWifiOnly(enabled: Boolean)
     suspend fun statsSummary(period: String): Result<StatsSummary>
+    /** Sets the user's own genre for [artist]; an empty [genre] removes the correction. */
+    suspend fun genreSet(artist: String, genre: String): Result<Unit>
     suspend fun statsClear()
     suspend fun genresOnline(): Boolean
     suspend fun setGenresOnline(enabled: Boolean)

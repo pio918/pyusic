@@ -170,6 +170,12 @@
     <string name="stats_total_line">In totale: %1$s · Ascolti: %2$d · Dal %3$s</string>
     <string name="stats_streak">%1$d giorni di fila</string>
     <string name="stats_artist_month">Artista del mese: %1$s (%2$s)</string>
+    <string name="stats_genre_none">nessun genere</string>
+    <string name="stats_genre_edit">Genere di %1$s</string>
+    <string name="stats_genre_hint">Scrivi un genere. Lascia vuoto per cercarlo di nuovo. La tua scelta non viene mai sostituita.</string>
+    <string name="stats_genre_placeholder">Genere</string>
+    <string name="stats_genre_save">Salva</string>
+    <string name="stats_genre_failed">Impossibile salvare il genere.</string>
     <string name="stats_best_hour">Ascolti di più verso le %1$02d:00</string>
     <string name="stats_panel_days">Ultimi 14 giorni</string>
     <string name="stats_days_cd">Ascolti in %1$d degli ultimi 14 giorni</string>

@@ -131,7 +131,7 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
 
     override suspend fun statsSummary(period: String): Result<StatsSummary> = call("stats_summary", period, 10).let { j ->
         if (!j.optBoolean("ok")) return@let j.failure()
-        val arts = j.getJSONArray("top_artists").let { a -> List(a.length()) { a.getJSONObject(it).let { o -> StatArtist(o.getString("name"), o.optLong("ms"), o.optInt("plays")) } } }
+        val arts = j.getJSONArray("top_artists").let { a -> List(a.length()) { a.getJSONObject(it).let { o -> StatArtist(o.getString("name"), o.optLong("ms"), o.optInt("plays"), if (o.isNull("genre")) null else o.getString("genre")) } } }
         val trs = j.getJSONArray("top_tracks").let { a -> List(a.length()) { a.getJSONObject(it).let { o ->
             StatTrack(Track(id = o.getString("id"), title = o.optString("title"), channel = o.optString("artist")), o.optLong("ms"), o.optInt("plays")) } } }
         val ser = j.getJSONArray("series").let { a -> List(a.length()) { a.getJSONObject(it).optLong("ms") } }
@@ -144,6 +144,9 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
             if (j.isNull("artist_month")) null else j.getJSONObject("artist_month").let { StatArtist(it.getString("name"), it.optLong("ms"), 0) }))
     }
 
+    override suspend fun genreSet(artist: String, genre: String): Result<Unit> = call("genres_set", artist, genre).let {
+        if (it.optBoolean("ok")) Result.success(Unit) else it.failure()
+    }
     override suspend fun statsClear() { call("stats_clear") }
 
     override suspend fun genresOnline(): Boolean = withContext(io) {

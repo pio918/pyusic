@@ -46,7 +46,7 @@ data class BackupResult(val playlistsAdded: Int, val favoritesAdded: Int, val sa
 
 data class StatGenre(val name: String?, val ms: Long, val plays: Int)
 data class GenreSync(val resolved: Int, val notFound: Int, val pending: Int, val stopped: Boolean)
-data class StatArtist(val name: String, val ms: Long, val plays: Int)
+data class StatArtist(val name: String, val ms: Long, val plays: Int, val genre: String? = null)
 data class StatTrack(val track: Track, val ms: Long, val plays: Int)
 /** Listening statistics for one period ("today", "week", "month", "year", "all"); the totals are all-time. */
 data class StatsSummary(

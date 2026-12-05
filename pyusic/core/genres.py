@@ -77,10 +77,26 @@ class GenreCache:
         e = self.data.get(key(artist))
         return e.get("genre") if isinstance(e, dict) else None
 
+    def set_manual(self, artist: str, genre: str) -> str | None:
+        """The user's own genre for [artist] (kept until changed; survives `clear(keep_manual=True)`).
+        An empty [genre] removes the correction, so the artist is looked up again. Returns the stored genre."""
+        k = key(artist)
+        g = " ".join(str(genre or "").split())[:40]
+        if not k or k == key("?"):
+            raise ValueError("invalid artist")
+        if g:
+            self.data[k] = {"genre": g, "source": "manual", "ts": self.clock()}
+        else:
+            self.data.pop(k, None)
+        self.save()
+        return g or None
+
     def known(self, artist: str) -> bool:
         e = self.data.get(key(artist))
         if not isinstance(e, dict):
             return False
+        if e.get("source") == "manual":
+            return True
         return bool(e.get("genre")) or self.clock() - float(e.get("ts", 0)) < RETRY_NOT_FOUND_S
 
     def pending(self, artists) -> list[str]:
@@ -109,6 +125,9 @@ class GenreCache:
         tmp.write_text(json.dumps(self.data, ensure_ascii=False, separators=(",", ":")))
         os.replace(tmp, self.file)
 
-    def clear(self) -> None:
-        self.data = {}
-        self.file.unlink(missing_ok=True)
+    def clear(self, keep_manual: bool = False) -> None:
+        self.data = {k: v for k, v in self.data.items() if keep_manual and isinstance(v, dict) and v.get("source") == "manual"}
+        if self.data:
+            self.save()
+        else:
+            self.file.unlink(missing_ok=True)

@@ -116,3 +116,32 @@ def test_facade_opt_in_flow(tmp_path, monkeypatch):
     assert json.loads(api.stats_summary("all"))["genres"] == [{"name": "Rock", "ms": 60_000, "plays": 1}]
     api.stats_clear()
     assert not (tmp_path / "files" / "config" / "stats" / "genres.json").exists()
+
+
+def test_manual_genre_wins_and_survives_clear(tmp_path):
+    c = gn.GenreCache(tmp_path, clock=lambda: 1000.0)
+    c.data[gn.key("Band")] = {"genre": "Pop", "source": "itunes", "ts": 0}
+    assert c.set_manual("Band", "  Math   Rock ") == "Math Rock"
+    assert c.get("Band") == "Math Rock" and c.known("Band")
+    calls = []
+    c.resolve(["Band"], fetch=lambda a: calls.append(a), sleep=lambda s: None)
+    assert calls == [] and c.get("Band") == "Math Rock"        # never looked up again
+    c.data[gn.key("Other")] = {"genre": "Rock", "source": "itunes", "ts": 1}
+    c.clear(keep_manual=True)
+    assert gn.GenreCache(tmp_path).get("Band") == "Math Rock" and gn.GenreCache(tmp_path).get("Other") is None
+    assert c.set_manual("Band", "") is None and c.get("Band") is None      # empty removes it
+    with pytest.raises(ValueError):
+        c.set_manual("?", "x")
+
+
+def test_facade_manual_genre(tmp_path, monkeypatch):
+    monkeypatch.setattr(api.ytdlp_api, "version", lambda: "b")
+    api.init(str(tmp_path / "files" / "config"), str(tmp_path / "cache"))
+    api._stats.record({"id": "a", "title": "t", "channel": "Oasis - Topic", "duration": 200}, 60_000, "p")
+    api.set_setting("genres_online", "true")
+    assert json.loads(api.genres_set("Oasis", "Britpop")) == {"ok": True, "genre": "Britpop"}
+    s = json.loads(api.stats_summary("all"))
+    assert s["top_artists"][0]["genre"] == "Britpop" and s["genres"][0]["name"] == "Britpop"
+    api.stats_clear()                                         # clearing statistics keeps the user's own corrections
+    assert api._genres.get("Oasis") == "Britpop"
+    assert json.loads(api.genres_set("?", "x"))["ok"] is False

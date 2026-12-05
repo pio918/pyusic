@@ -252,7 +252,8 @@ class Stats:
             "ms": sum(d["ms"] for d in days),
             "plays": sum(d["plays"] for d in days),
             "days_active": len([d for d in days if d["ms"] > 0]),
-            "top_artists": [{"name": k, "ms": v[0], "plays": v[1]} for k, v in top_artists],
+            "top_artists": [{"name": k, "ms": v[0], "plays": v[1], **({"genre": genre_of(k)} if genre_of else {})}
+                            for k, v in top_artists],
             "top_tracks": [{"id": k, "title": a["tracks"].get(k, ["", ""])[0], "artist": a["tracks"].get(k, ["", ""])[1],
                             "ms": v[0], "plays": v[1]} for k, v in top_tracks],
             "series": series,

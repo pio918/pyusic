@@ -37,6 +37,7 @@ import com.pyusic.app.ui.tui.Glyphs
 import com.pyusic.app.ui.tui.TuiButton
 import com.pyusic.app.ui.tui.TuiGlyphButton
 import com.pyusic.app.ui.tui.TuiPanel
+import com.pyusic.app.ui.tui.TuiTextField
 import com.pyusic.app.ui.tui.rememberTuiIndication
 
 private const val BLOCKS = "▁▂▃▄▅▆▇█"
@@ -62,6 +63,7 @@ fun StatsScreen(app: AppViewModel, onBack: () -> Unit, modifier: Modifier = Modi
     val colors = MaterialTheme.pyusic
     val ctx = LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
+    var editGenre by remember { mutableStateOf<com.pyusic.app.data.StatArtist?>(null) }
     BackHandler(true) { onBack() }
     LaunchedEffect(Unit) { vm.load() }
 
@@ -125,10 +127,16 @@ fun StatsScreen(app: AppViewModel, onBack: () -> Unit, modifier: Modifier = Modi
                             else Column {
                                 val top = s.topArtists.first().ms.coerceAtLeast(1L)
                                 s.topArtists.forEachIndexed { i, a ->
-                                    Row(Modifier.fillMaxWidth().heightIn(min = Dimens.MinTouch).padding(horizontal = Dimens.Space8), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        Modifier.fillMaxWidth().heightIn(min = Dimens.MinTouch)
+                                            .then(if (s.genresOnline) Modifier.clickable(role = Role.Button) { editGenre = a } else Modifier)
+                                            .padding(horizontal = Dimens.Space8),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
                                         Text("${i + 1}", style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.width(28.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text(a.name, style = MaterialTheme.pyusicText.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            if (s.genresOnline) Text(a.genre ?: stringResource(R.string.stats_genre_none), style = MaterialTheme.pyusicText.rowSub, color = colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             val n = ((a.ms * 12) / top).toInt().coerceIn(1, 12)
                                             Text("█".repeat(n), style = MaterialTheme.pyusicText.rowSub, color = colors.accent, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
                                         }
@@ -179,6 +187,20 @@ fun StatsScreen(app: AppViewModel, onBack: () -> Unit, modifier: Modifier = Modi
                             }
                         }
                         TuiButton(stringResource(R.string.stats_clear), { confirmClear = true }, Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+        PyusicSheet(visible = editGenre != null, onDismiss = { editGenre = null }, title = stringResource(R.string.stats_genre_edit, editGenre?.name.orEmpty())) {
+            editGenre?.let { artist ->
+                var text by remember(artist.name) { mutableStateOf(artist.genre.orEmpty()) }
+                val failed = stringResource(R.string.stats_genre_failed)
+                fun save() { vm.setGenre(artist.name, text) { ok -> if (ok) editGenre = null else app.notify(failed) } }
+                Column(Modifier.padding(Dimens.Space16), verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+                    Text(stringResource(R.string.stats_genre_hint), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                    TuiTextField(text, { text = it.take(40) }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.stats_genre_placeholder), onImeAction = ::save)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TuiButton(stringResource(R.string.stats_genre_save), ::save, primary = true)
                     }
                 }
             }

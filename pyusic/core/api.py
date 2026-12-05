@@ -415,5 +415,16 @@ def genres_resolve(limit: int = 8) -> str:
 
 
 def genres_clear() -> None:
+    """Forgets the looked-up genres (the user's own corrections stay)."""
     if _genres is not None:
-        _genres.clear()
+        _genres.clear(keep_manual=True)
+
+
+def genres_set(artist: str, genre: str) -> str:
+    """The user's own genre for an artist ('' removes the correction)."""
+    if _genres is None:
+        return _err(ValueError("not ready"))
+    try:
+        return _ok(genre=_genres.set_manual(artist, genre))
+    except ValueError as e:
+        return _err(e)

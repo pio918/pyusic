@@ -36,6 +36,15 @@ class StatsViewModel : ViewModel() {
         }
     }
 
+    /** Saves the user's own genre for [artist] (empty = look it up again), then refreshes. */
+    fun setGenre(artist: String, genre: String, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = repo.genreSet(artist, genre).isSuccess
+            if (ok) load()
+            onDone(ok)
+        }
+    }
+
     fun clear(onDone: () -> Unit) {
         viewModelScope.launch {
             runCatching { repo.statsClear() }
