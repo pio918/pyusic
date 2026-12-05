@@ -106,6 +106,12 @@ class MediaControllerPlayer(context: Context) : PlayerController {
         c.addMediaItem(at, track.toMediaItem())
     }
 
+    override fun clearUpcoming() = withController { c ->
+        val cur = c.currentMediaItemIndex
+        if (cur < 0) { c.clearMediaItems(); return@withController }
+        if (cur + 1 < c.mediaItemCount) c.removeMediaItems(cur + 1, c.mediaItemCount)
+        if (cur > 0) c.removeMediaItems(0, cur)
+    }
     override fun removeFromQueue(queueIndex: Int) = withController { it.removeMediaItem(queueIndex) }
     override fun moveInQueue(from: Int, to: Int) = withController { it.moveMediaItem(from, to) }
     override fun toggleShuffle() = withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }

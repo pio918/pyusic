@@ -13,6 +13,12 @@
     <string name="dls_cancel">Annulla download</string>
     <string name="dls_cancelled">Download annullati.</string>
     <string name="dls_batch_count">%1$d di %2$d</string>
+    <string name="queue_save_as">Salva come playlist</string>
+    <string name="queue_clear">Svuota coda</string>
+    <string name="queue_cleared">Coda svuotata. Il brano in corso continua.</string>
+    <string name="queue_save">Salva</string>
+    <string name="queue_default_name">Coda %1$s</string>
+    <string name="queue_saved">Coda salvata come “%1$s”.</string>
     <string name="nav_downloads">Download</string>
     <string name="nav_settings">Opzioni</string>
     <string name="nav_downloads_badge">Download, %1$d in corso</string>

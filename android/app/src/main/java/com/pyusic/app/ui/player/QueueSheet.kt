@@ -50,6 +50,7 @@ import com.pyusic.app.ui.theme.pyusicText
 import com.pyusic.app.ui.tui.Glyphs
 import com.pyusic.app.ui.tui.TuiGlyphButton
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val ARROW_UP = "↑"
 private const val ARROW_DOWN = "↓"
@@ -84,7 +85,47 @@ fun QueueSheet(visible: Boolean, state: PlayerState, player: PlayerController, a
         scrollable = false,
     ) {
         if (state.queue.isEmpty()) StatusView(StatusKind.Empty, stringResource(R.string.player_queue_empty))
-        else QueueList(state, player, actions)
+        else Column(Modifier.fillMaxWidth()) {
+            QueueTools(state, player, actions)
+            Box(Modifier.weight(1f, fill = false)) { QueueList(state, player, actions) }
+        }
+    }
+}
+
+/** "Clear queue" (keeps the playing track) and "Save as playlist" (asks for a name, then makes a local playlist of the queue). */
+@Composable
+private fun QueueTools(state: PlayerState, player: PlayerController, actions: TrackActions) {
+    val scope = rememberCoroutineScope()
+    var naming by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf(false) }
+    val defaultName = stringResource(R.string.queue_default_name, android.text.format.DateFormat.getMediumDateFormat(androidx.compose.ui.platform.LocalContext.current).format(java.util.Date()))
+    val cleared = stringResource(R.string.queue_cleared)
+    fun save() {
+        val n = name.trim().ifEmpty { defaultName }
+        scope.launch {
+            val repo = com.pyusic.app.AppGraph.repository
+            val idx = repo.createPlaylist(n).getOrNull()
+            if (idx == null) { error = true; return@launch }
+            repo.addToPlaylist(idx, state.queue)
+            naming = false; error = false
+            actions.notify(com.pyusic.app.AppGraph.string(R.string.queue_saved, n))
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.Space16, vertical = Dimens.Space8), verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+        if (naming) {
+            com.pyusic.app.ui.tui.TuiTextField(
+                name, { name = it; error = false }, Modifier.fillMaxWidth(), placeholder = defaultName,
+                error = if (error) stringResource(R.string.lib_name_error) else null, onImeAction = ::save,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                com.pyusic.app.ui.tui.TuiButton(stringResource(R.string.queue_save), ::save, primary = true)
+                com.pyusic.app.ui.tui.TuiButton(stringResource(R.string.set_cancel), { naming = false; error = false })
+            }
+        } else Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+            com.pyusic.app.ui.tui.TuiButton(stringResource(R.string.queue_save_as), { name = ""; naming = true })
+            if (state.queue.size > 1) com.pyusic.app.ui.tui.TuiButton(stringResource(R.string.queue_clear), { player.clearUpcoming(); actions.notify(cleared) })
+        }
     }
 }
 
