@@ -100,7 +100,7 @@
     <string name="set_wipe_continue">Continua</string>
     <string name="set_wipe_final_title">Sei davvero sicuro?</string>
     <string name="set_wipe_final_message">Non si può annullare. Tutto verrà eliminato adesso e l\'app ripartirà vuota.</string>
-    <string name="set_wipe_confirm">Elimina tutto</string>
+    <string name="set_wipe_confirm">Elimina</string>
     <string name="set_wipe_done">Tutti i dati sono stati eliminati.</string>
     <string name="set_wipe_failed">Impossibile eliminare i dati.</string>
     <string name="set_panel_about">Informazioni</string>
