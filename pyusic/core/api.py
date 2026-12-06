@@ -119,9 +119,10 @@ async def _albums(query: str, n: int, blocked) -> list[dict]:
     try:
         entries = await yt.search_entries(query, 30)
         artist = infer_artist(entries, query) or infer_artist_weak(entries, query)
-        url = yt.channel_url(artist) if artist else ""
-        if url:
+        for url in (yt.channel_urls(artist) if artist else []):          # the Topic channel first, then the artist's own
             out = official_albums(await yt.channel_releases(url), query, artist, n)
+            if out:
+                break
     except YtError:
         pass
     if len(out) < n:

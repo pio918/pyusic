@@ -18,13 +18,28 @@ from .youtube import Track
 SUFFIXES = (" - Topic", "VEVO", "Vevo", " OFFICIAL", " Official")
 # Versions people rarely mean (moved down unless the query asks for them): word -> penalty
 PENALTY = {"karaoke": 3, "slowed": 3, "reverb": 3, "nightcore": 3, "8d": 3, "sped up": 3, "speed up": 3, "tutorial": 3,
-           "reaction": 3, "mashup": 3, "cover": 2, "remix": 2, "instrumental": 2, "bass boosted": 3, "live": 2,
+           "reaction": 3, "mashup": 3, "cover": 2, "remix": 2, "instrumental": 2, "bass boosted": 3, "live": 3, "tour": 2, "concert": 2, "acoustic": 2, "unplugged": 2, "session": 2,
            "full album": 3, "compilation": 3, "best of": 3, "playlist": 3, "1 hour": 3, "mix": 1,
            "interview": 3, "intervista": 3, "trailer": 3, "documentary": 3, "documentario": 3, "news": 2, "behind the scenes": 2,
            "making of": 2, "unboxing": 3, "gameplay": 3, "radio edit": 1, "review": 3, "how to": 3, "lesson": 3,
            "lezione": 3, "recensione": 3}
 LONG_S = 20 * 60
+_NOISE = {"official", "video", "audio", "music", "hd", "hq", "4k", "remastered", "remaster", "explicit", "lyric", "lyrics", "clean",
+          "version", "upgrade", "uhd", "visualizer", "mv", "m", "v"}
+_BRACKET = re.compile(r"[\(\[][^\)\]]*[\)\]]")
 _GENERIC = re.compile(r"\s*(?:official|music|vevo|records|tv|channel)$", re.I)
+_DASH = re.compile(r"\s[-\u2013\u2014]\s")
+
+
+def _dupe_title(title: str, channel: str = "") -> str:
+    """A title reduced to what makes two uploads the same song: no '(Official Video)'-style noise, no channel name around it."""
+    def keep(m):
+        words = set(_tokens(m.group(0)))
+        return " " if words <= _NOISE else m.group(0)
+    t = _BRACKET.sub(keep, title)
+    chan = _flat(chan_name(channel))
+    parts = [p for p in _DASH.split(t) if _flat(p) and _flat(p) != chan]
+    return _flat(" ".join(parts)) or _flat(title)
 
 
 def chan_name(channel: str) -> str:
@@ -111,8 +126,8 @@ def rank(entries, query: str, canonical: tuple[str, str] | None = None, blocked=
             s += 2.5 if weak else 4
             if t.topic:
                 s += 1
-        elif art_f and art_f in _flat(title):
-            s -= 1                                     # someone else's upload of the artist's song
+        elif art_f:
+            s -= 1 + (1 if art_f in _flat(title) else 0)       # another channel: a cover, or someone else's upload of the artist's song
         if verified and not official:
             s += 0.5
         have = set(_tokens(title))
@@ -141,13 +156,13 @@ def rank(entries, query: str, canonical: tuple[str, str] | None = None, blocked=
         return s
 
     out: list[Track] = []
-    seen: set[tuple] = set()
+    seen: dict[tuple, list[int]] = {}
     for e in sorted(entries, key=lambda e: -score(e)):                 # sorted() is stable
         t = e[0]
-        k = (_flat(t.channel), t.duration, _flat(t.title))             # the same upload twice (two ids): keep the first
-        if k in seen:
+        key = (_flat(t.channel), t.topic, _dupe_title(t.title, t.channel))      # the same song uploaded twice by a channel
+        if any(abs(d - t.duration) <= 15 for d in seen.get(key, [])):
             continue
-        seen.add(k)
+        seen.setdefault(key, []).append(t.duration)
         out.append(t)
     return out
 
@@ -178,8 +193,7 @@ def rank_playlists(items: list[dict], query: str, n: int = 5) -> list[dict]:
         cover = len(q & toks) / len(q)
         name = chan_name(str(it.get("channel", "")))
         n_toks = set(_tokens(name))
-        official = str(it.get("id", "")).startswith("OLAK5uy") or str(it.get("channel", "")).endswith((" - Topic", "VEVO", "Vevo")) \
-            or (bool(n_toks) and n_toks <= q)
+        official = str(it.get("id", "")).startswith("OLAK5uy") or (bool(n_toks) and n_toks <= q and n_toks != q)
         cover_with_chan = len(q & (toks | n_toks)) / len(q)          # the artist may be the channel, not in the title
         if cover_with_chan < 0.6:
             continue
@@ -190,7 +204,13 @@ def rank_playlists(items: list[dict], query: str, n: int = 5) -> list[dict]:
         s -= min(pen, 4)
         scored.append((s, {**it, "official": official}))
     scored.sort(key=lambda x: -x[0])
-    return [x[1] for x in scored[:n]]
+    out, seen = [], set()
+    for _, it in scored:                                # "Kendrick Lamar Videos" from two channels: once
+        k = _flat(it.get("title", ""))
+        if k not in seen:
+            seen.add(k)
+            out.append(it)
+    return out[:n]
 
 
 def official_albums(releases: list[dict], query: str, artist: str, n: int = 3) -> list[dict]:
@@ -204,8 +224,17 @@ def official_albums(releases: list[dict], query: str, artist: str, n: int = 3) -
             out.append({**r, "official": True})
             continue
         toks = set(_tokens(r.get("title", "")))
+        ql = query.casefold()
+        if any(_has(r.get("title", "").casefold(), w) and not _has(ql, w) for w in ("remix", "live", "instrumental", "karaoke", "covers", "cover", "demo")):
+            continue
         cover = len(rest & toks) / len(rest)
         if cover >= 0.6 and len(toks) <= len(rest) + 4:      # the album is "Master of Puppets", not a long box-set title
             out.append({**r, "official": True, "_c": cover})
     out.sort(key=lambda r: (-r.get("_c", 0), len(r.get("title", ""))))
-    return [{k: v for k, v in r.items() if k != "_c"} for r in out[:n]]
+    final, seen = [], set()
+    for r in out:                                      # "Laundry Service" and its "(Expanded Edition)": the plain one only
+        base = _flat(_BRACKET.sub(" ", r.get("title", ""))) or _flat(r.get("title", ""))
+        if base not in seen:
+            seen.add(base)
+            final.append({k: v for k, v in r.items() if k != "_c"})
+    return final[:n]

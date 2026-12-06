@@ -8,7 +8,6 @@ import com.pyusic.app.R
 import com.pyusic.app.data.PlaylistHit
 import com.pyusic.app.data.Track
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,12 +56,11 @@ class SearchViewModel : ViewModel() {
         }
         _state.value = SearchState.Loading
         job = viewModelScope.launch {
-            // albums and playlists load alongside the songs; they only fill in a section, never hold the songs back
-            val albums = async { repo.searchPlaylists(q) }
+            // albums and playlists load right after the songs (they reuse the same search); they only fill in a section
             repo.search(q)
                 .onSuccess {
                     _state.value = SearchState.Results(q, it)
-                    val a = albums.await()
+                    val a = repo.searchPlaylists(q)
                     (_state.value as? SearchState.Results)?.let { cur -> if (cur.query == q) _state.value = cur.copy(albums = a) }
                 }
                 .onFailure { _state.value = SearchState.Error(q, it.message ?: AppGraph.string(R.string.common_network_error), offline = !online()) }

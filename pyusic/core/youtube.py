@@ -223,12 +223,14 @@ def _track(e: dict) -> Track | None:
     return Track(e["id"], title, channel, int(e.get("duration") or 0), raw.endswith(" - Topic"))
 
 
-_channel_urls: dict[str, str] = {}          # flat channel name -> channel url, from the latest searches
+_channel_urls: dict[str, dict[str, str]] = {}      # flat channel name -> {"main": url, "topic": url}, from the latest searches
 _recent_searches: dict[str, tuple[float, list]] = {}      # query -> (time, entries): the album lookup reuses the song search
 
 
-def channel_url(name: str) -> str:
-    return _channel_urls.get("".join(re.findall(r"\w+", name.casefold())), "")
+def channel_urls(name: str) -> list[str]:
+    """Channel urls known for an artist, the "- Topic" channel first (it has the albums), then the main channel."""
+    d = _channel_urls.get("".join(re.findall(r"\w+", name.casefold())), {})
+    return [u for u in (d.get("topic"), d.get("main")) if u]
 
 
 def _entries(data: dict) -> list[tuple[Track, bool, int]]:
@@ -239,7 +241,7 @@ def _entries(data: dict) -> list[tuple[Track, bool, int]]:
         if t:
             out.append((t, bool(e.get("channel_is_verified")), int(e.get("view_count") or 0)))
             if e.get("channel_url") and t.channel:
-                _channel_urls["".join(re.findall(r"\w+", t.channel.casefold()))] = str(e["channel_url"])
+                _channel_urls.setdefault("".join(re.findall(r"\w+", t.channel.casefold())), {})["topic" if t.topic else "main"] = str(e["channel_url"])
                 if len(_channel_urls) > 500:
                     _channel_urls.pop(next(iter(_channel_urls)))
     return out
