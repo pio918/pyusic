@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,14 +48,14 @@ fun TuiButton(
         primary -> colors.onAccent
         else -> MaterialTheme.colorScheme.onBackground
     }
-    var m = modifier.height(Dimens.ButtonHeight).defaultMinSize(minWidth = Dimens.ButtonMinWidth)
+    var m = modifier.heightIn(min = Dimens.ButtonHeight).defaultMinSize(minWidth = Dimens.ButtonMinWidth)
     m = if (primary && enabled) m.background(colors.accent, shape_)
     else m.border(Dimens.Border, if (enabled) colors.outline else colors.frame, shape_)
     val loadingText = stringResource(R.string.cd_loading)
     Row(
         m.clickable(enabled = active, role = Role.Button, indication = rememberTuiIndication(), interactionSource = null, onClick = onClick)
             .semantics { if (loading) stateDescription = loadingText }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
@@ -64,7 +65,7 @@ fun TuiButton(
             if (glyph != null) {
                 Text(glyph + " ", style = MaterialTheme.pyusicText.button, color = fg, maxLines = 1, softWrap = false, modifier = Modifier.clearAndSetSemantics { })
             }
-            Text(text, style = MaterialTheme.pyusicText.button, color = fg, maxLines = 1)
+            Text(text, style = MaterialTheme.pyusicText.button, color = fg, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }

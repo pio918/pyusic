@@ -172,3 +172,9 @@ Fatto e provato sul telefono: build `release` non debuggable (`run-as` rifiutato
 Provato anche: controllo aggiornamenti ("hai l'ultima versione") ed export automatico di un download in `Download/Pyusic/`.
 Da ricordare: copia di `~/.config/.android/debug.keystore` al sicuro (la perdita impedisce gli aggiornamenti), verifica in due passaggi su GitHub,
 cancellare i backup `pyusic-before-update-*.json` dopo un aggiornamento riuscito.
+
+## Stato v0.2 (2026-12-06)
+
+- A layout adattivo, B ricerca (canale ufficiale/verificato + brano esatto in prima o seconda posizione), C identita' artista nelle statistiche e "nascondi canale", D stile Classico: fatti, in un solo aggiornamento.
+- Collaudo ricerca con criterio rigoroso (canale ufficiale/verificato E brano giusto nei primi due): 23/27 su 9 artisti scelti a caso. Limiti noti: musica classica (il "canale ufficiale" e' di orchestre ed etichette, non del compositore) e titoli ambigui senza artista ("So What": prima P!nk, poi Miles Davis).
+- Matrice su telefono reale: larghezza 320 dp, testo al 200%, orizzontale con barra laterale e lettore a due colonne: nessuna sovrapposizione.

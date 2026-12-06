@@ -94,10 +94,12 @@ fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Setting
                 }
             }
             val soft by AppGraph.softStyle.collectAsState()
+            val classic by AppGraph.classicStyle.collectAsState()
             TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_style)) {
                 Column {
-                    TuiRadioRow(!soft, { AppGraph.setSoftStyle(false) }, stringResource(R.string.set_style_pure))
-                    TuiRadioRow(soft, { AppGraph.setSoftStyle(true) }, stringResource(R.string.set_style_soft))
+                    TuiRadioRow(!soft, { AppGraph.setStyle("pure") }, stringResource(R.string.set_style_pure))
+                    TuiRadioRow(soft && !classic, { AppGraph.setStyle("soft") }, stringResource(R.string.set_style_soft))
+                    TuiRadioRow(classic, { AppGraph.setStyle("classic") }, stringResource(R.string.set_style_classic))
                 }
             }
             TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_theme)) {

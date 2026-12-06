@@ -26,4 +26,7 @@ fun pyusicShape(radius: androidx.compose.ui.unit.Dp = 12.dp): androidx.compose.u
 }
 
 @androidx.compose.runtime.Composable
+fun isClassicStyle(): Boolean { val c by com.pyusic.app.AppGraph.classicStyle.collectAsState(); return c }
+
+@androidx.compose.runtime.Composable
 fun isSoftStyle(): Boolean { val soft by com.pyusic.app.AppGraph.softStyle.collectAsState(); return soft }

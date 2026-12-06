@@ -57,7 +57,7 @@ fun MiniPlayer(state: PlayerState, player: PlayerController, onOpen: () -> Unit,
             Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(colors.accent))
         }
         Row(
-            Modifier.fillMaxWidth().height(Dimens.MiniPlayerHeight)
+            Modifier.fillMaxWidth().heightIn(min = Dimens.MiniPlayerHeight).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
                 .pointerInput(Unit) {
                     var dx = 0f; var dy = 0f
                     detectDragGestures(

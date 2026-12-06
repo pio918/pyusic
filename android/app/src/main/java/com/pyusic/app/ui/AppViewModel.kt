@@ -240,6 +240,7 @@ class AppViewModel : ViewModel(), TrackActions {
         java.io.File(AppGraph.appContext.filesDir, "covers").deleteRecursively()
         AppGraph.appContext.getSharedPreferences("ui", 0).edit().clear().apply()
         AppGraph.softStyle.value = false
+        AppGraph.classicStyle.value = false
         clearDownloadStates()
         reloadAfterImport()
         tab.value = Tab.Home

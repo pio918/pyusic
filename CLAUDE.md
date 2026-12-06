@@ -18,7 +18,7 @@ codice, identificatori e commit in inglese; l'interfaccia dell'app è in inglese
   del core ha un test; la TUI deve restare funzionante.
 - `library.json` ha `schema_version`, `device_id`, `modified`; le chiavi sconosciute si preservano. Le modifiche al formato sono
   retrocompatibili.
-- Android: nessuna stringa visibile scritta nel codice (vanno in `res/values*/strings.xml`); nessuna emoji né icone Material
+- Android: nessuna stringa visibile scritta nel codice (vanno in `res/values*/strings.xml`); nessuna emoji né icone Material (eccezione voluta: lo stile "Classico", terzo stile opzionale con font di sistema e schede arrotondate; Pure e Soft restano TUI)
   "da emoticon": stile TUI (monospazio, glifi testuali, bordi sottili). Dimensione minima del bersaglio tocco 48 dp.
 - Mai `git push`, merge o rebase senza richiesta esplicita. Commit piccoli, uno per passo. Branch attuale: `feature/core-android-prep`.
 - Non toccare `~/.config/pyusic/library.json` (libreria reale del PC): per i test sul telefono si copia, non si modifica.

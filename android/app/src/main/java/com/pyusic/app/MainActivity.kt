@@ -22,7 +22,7 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val gallery by AppGraph.galleryThemes.collectAsState()
             val g = gallery
-            if (g != null) ComponentGalleryRoot(g) else PyusicTheme { PyusicRoot() }
+            if (g != null) ComponentGalleryRoot(g) else PyusicTheme { com.pyusic.app.ui.adaptive.AdaptiveProvider { PyusicRoot() } }
         }
     }
 

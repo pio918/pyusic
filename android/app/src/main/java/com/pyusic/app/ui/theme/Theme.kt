@@ -44,9 +44,11 @@ fun PyusicTheme(palette: PyusicPalette, content: @Composable () -> Unit) {
             controller.isAppearanceLightNavigationBars = !palette.isDark
         }
     }
+    val classic by AppGraph.classicStyle.collectAsState()
+    val texts = remember(classic) { if (classic) DefaultPyusicTextStyles.asSans() else DefaultPyusicTextStyles }
     CompositionLocalProvider(
         LocalPyusicColors provides colors,
-        LocalPyusicTextStyles provides DefaultPyusicTextStyles,
+        LocalPyusicTextStyles provides texts,
     ) {
         MaterialTheme(colorScheme = scheme, typography = PyusicTypography, shapes = PyusicShapes, content = content)
     }

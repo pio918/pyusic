@@ -30,7 +30,9 @@ code base and one `library.json` format. Hobby project for personal use: not for
 - **Statistics** on your own device: time per day, week, month, year; top artists and songs, artist of the month, listening streak, genres.
   Genres come from the song titles when they say it, from your own choice, or (opt-in, off by default) from an online lookup that sends only artist names.
 - **Backup**: export or import everything (playlists, favorites, settings, statistics) as one JSON file, then keep it wherever you like. "Delete all data" wipes the app, with two confirmations.
-- Two looks, **Pure** (sharp TUI) and **Soft** (rounded, filled), six themes, English and Italian.
+- Three looks, **Pure** (sharp TUI), **Soft** (rounded, filled) and **Classic** (traditional player: system font, plain headers), six themes, English and Italian.
+- Adaptive layout: side navigation and a two-column player on tablets and in landscape, large text sizes supported.
+- Search puts the artist's official channel and the exact song first, lists albums, and can hide channels you do not want.
 
 ![Pure and Soft styles, Latte theme, Search, Settings, Statistics](docs/screens/android-more.png)
 

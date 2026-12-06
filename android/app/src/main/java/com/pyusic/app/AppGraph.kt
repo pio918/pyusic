@@ -30,11 +30,20 @@ object AppGraph {
 
     /** Visual style: false = sharp "pure TUI", true = "soft TUI" (rounded, filled panels). Persisted in SharedPreferences. */
     val softStyle = MutableStateFlow(false)
-    fun setSoftStyle(on: Boolean) {
-        softStyle.value = on
-        appContext.getSharedPreferences("ui", 0).edit().putBoolean("soft", on).apply()
+
+    /** Third style: traditional player (system sans font, rounded cards, plain headers). Implies [softStyle] = true. */
+    val classicStyle = MutableStateFlow(false)
+    fun setStyle(mode: String) {
+        softStyle.value = mode != "pure"
+        classicStyle.value = mode == "classic"
+        appContext.getSharedPreferences("ui", 0).edit().putString("style", mode).putBoolean("soft", mode != "pure").apply()
     }
-    fun loadStyle() { softStyle.value = appContext.getSharedPreferences("ui", 0).getBoolean("soft", false) }
+    fun setSoftStyle(on: Boolean) = setStyle(if (on) "soft" else "pure")
+    fun loadStyle() {
+        val p = appContext.getSharedPreferences("ui", 0)
+        setStyleState(p.getString("style", null) ?: if (p.getBoolean("soft", false)) "soft" else "pure")
+    }
+    private fun setStyleState(mode: String) { softStyle.value = mode != "pure"; classicStyle.value = mode == "classic" }
 
     /** Bumped after a backup import so screens that cache the library reload it. */
     val libraryReloads = MutableStateFlow(0)

@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -85,6 +87,35 @@ fun NowPlayingScreen(
     val durationMs = state.durationMs.takeIf { it > 0 } ?: (track.durationSec * 1000L)
     val known = durationMs > 0
 
+    val win = com.pyusic.app.ui.adaptive.LocalWindowInfo.current
+    val controls: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f).padding(top = Dimens.Space8)) {
+                    Text(track.title, style = MaterialTheme.pyusicText.nowTitle, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(track.channel, style = MaterialTheme.pyusicText.nowSub, color = colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                TuiGlyphButton(
+                    if (isFav) Glyphs.FAV_ON else Glyphs.FAV_OFF,
+                    stringResource(if (isFav) R.string.cd_fav_on else R.string.cd_fav_off),
+                    onClick = { actions.toggleFav(track) }, active = isFav,
+                )
+                TuiGlyphButton(Glyphs.ADD, stringResource(R.string.track_add_to_playlist), onClick = { actions.addToPlaylist(track) })
+            }
+            Spacer(Modifier.height(Dimens.Space8))
+            SeekArea(state.positionMs, durationMs, known, player)
+            Spacer(Modifier.height(Dimens.Space4))
+            Controls(state, player)
+            Spacer(Modifier.height(Dimens.Space12))
+            Row(Modifier.fillMaxWidth().padding(bottom = Dimens.Space32), horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                TuiButton(stringResource(R.string.player_radio), { actions.radio(track) }, Modifier.weight(1f))
+                val timerText = if (state.sleepLeftMin > 0) stringResource(R.string.player_minutes, state.sleepLeftMin) else stringResource(R.string.player_off)
+                val timerCd = stringResource(R.string.sb_timer_cd, timerText)
+                TuiButton(timerText, { showTimer = true }, Modifier.weight(1f).semantics { contentDescription = timerCd }, glyph = Glyphs.SLEEP)
+                val queueCd = pluralStringResource(R.plurals.player_queue_count, state.queue.size, state.queue.size)
+                TuiButton(state.queue.size.toString(), { showQueue = true }, Modifier.weight(1f).semantics { contentDescription = queueCd }, glyph = Glyphs.QUEUE)
+            }
+            }
+
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).offset { IntOffset(0, dragY.value.roundToInt().coerceAtLeast(0)) }) {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = Dimens.Space24).draggable(
@@ -123,38 +154,24 @@ fun NowPlayingScreen(
                 }
                 TuiGlyphButton(Glyphs.COLLAPSE, stringResource(R.string.cd_collapse), onClick = onCollapse)
             }
-            // cover takes the flexible space: square, up to 360 dp, never below 200 dp
+            if (win.sideBySidePlayer) {
+                // landscape / wide: cover on the left, title, seek bar and controls on the right (scrolls if the window is short)
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.Space24)) {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        CoverImage(track, minOf(maxWidth, maxHeight, Dimens.NowPlayingMaxCover), dimmed = track.dead)
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) { controls() }
+                }
+            } else {
+                // cover takes the flexible space: square, up to 360 dp, never below 200 dp
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val side = minOf(maxWidth, maxHeight, Dimens.NowPlayingMaxCover).coerceAtLeast(minOf(200.dp, maxWidth))
                 CoverImage(track, side, dimmed = track.dead)
             }
-            Spacer(Modifier.height(Dimens.Space16))
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f).padding(top = Dimens.Space8)) {
-                    Text(track.title, style = MaterialTheme.pyusicText.nowTitle, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(track.channel, style = MaterialTheme.pyusicText.nowSub, color = colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                TuiGlyphButton(
-                    if (isFav) Glyphs.FAV_ON else Glyphs.FAV_OFF,
-                    stringResource(if (isFav) R.string.cd_fav_on else R.string.cd_fav_off),
-                    onClick = { actions.toggleFav(track) }, active = isFav,
-                )
-                TuiGlyphButton(Glyphs.ADD, stringResource(R.string.track_add_to_playlist), onClick = { actions.addToPlaylist(track) })
+                Spacer(Modifier.height(Dimens.Space16))
+                controls()
             }
-            Spacer(Modifier.height(Dimens.Space8))
-            SeekArea(state.positionMs, durationMs, known, player)
-            Spacer(Modifier.height(Dimens.Space4))
-            Controls(state, player)
-            Spacer(Modifier.height(Dimens.Space12))
-            Row(Modifier.fillMaxWidth().padding(bottom = Dimens.Space32), horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
-                TuiButton(stringResource(R.string.player_radio), { actions.radio(track) }, Modifier.weight(1f))
-                val timerText = if (state.sleepLeftMin > 0) stringResource(R.string.player_minutes, state.sleepLeftMin) else stringResource(R.string.player_off)
-                val timerCd = stringResource(R.string.sb_timer_cd, timerText)
-                TuiButton(timerText, { showTimer = true }, Modifier.weight(1f).semantics { contentDescription = timerCd }, glyph = Glyphs.SLEEP)
-                val queueCd = pluralStringResource(R.plurals.player_queue_count, state.queue.size, state.queue.size)
-                TuiButton(state.queue.size.toString(), { showQueue = true }, Modifier.weight(1f).semantics { contentDescription = queueCd }, glyph = Glyphs.QUEUE)
-            }
-        }
+}
         QueueSheet(showQueue, state, player, actions) { showQueue = false }
         TimerSheet(showTimer, state.sleepLeftMin, player::setSleepTimer) { showTimer = false }
         StreamModeSheet(showStream, streamMode, onStreamMode) { showStream = false }

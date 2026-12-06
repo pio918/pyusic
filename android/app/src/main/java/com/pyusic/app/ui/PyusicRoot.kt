@@ -5,7 +5,10 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
@@ -80,19 +83,24 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
     BackHandler(!open && tab == Tab.Library && detail != null) { app.detail.value = null }
     BackHandler(!open && tab != Tab.Home && !(tab == Tab.Library && detail != null)) { app.tab.value = Tab.Home }
 
+    val win = com.pyusic.app.ui.adaptive.LocalWindowInfo.current
     Box(Modifier.fillMaxSize()) {
+      Row(Modifier.fillMaxSize()) {
+        if (win.useRail) PyusicNavRail(tab, running, app::selectTab)      // wide or short windows: navigation on the side
         Scaffold(
+            modifier = Modifier.weight(1f),
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0),
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 Column {
                     MiniPlayer(state, player, onOpen = { app.nowPlayingOpen.value = true })
-                    PyusicNavBar(tab, running, app::selectTab)
+                    if (!win.useRail) PyusicNavBar(tab, running, app::selectTab)
                 }
             },
         ) { pad ->
-            Box(Modifier.padding(pad).consumeWindowInsets(pad)) {
+          Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = com.pyusic.app.ui.adaptive.ContentMaxWidth).fillMaxSize()) {   // readable column on wide screens
                 when (tab) {
                     Tab.Home -> com.pyusic.app.ui.home.HomeScreen(app, onOpen = { app.detail.value = it; app.tab.value = Tab.Library })
                     Tab.Library -> {
@@ -106,7 +114,9 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
                     Tab.Settings -> SettingsScreen(app)
                 }
             }
+          }
         }
+      }
         AnimatedVisibility(
             visible = open && state.current != null,
             enter = if (reduce) fadeIn(tween(200)) else slideInVertically(tween(300, easing = FastOutSlowInEasing)) { it },
@@ -129,8 +139,9 @@ private fun navLabelRes(t: Tab) = when (t) {
 }
 
 /**
- * Bottom navigation (design 7.0): four text entries, 56 dp, 1 dp top line. The active one is `[Library]` in accent Bold,
- * the others dim. Downloads shows `Downloads·2` while something is queued or downloading. No icons, no pill.
+ * Bottom navigation (design 7.0): five text entries, at least 56 dp tall (taller with a big text size), 1 dp top line. The active
+ * one is `[Library]` in accent Bold (a pill in the soft style), the others dim. Downloads shows `Downloads·2` while something is
+ * queued or downloading. No icons.
  */
 @Composable
 private fun PyusicNavBar(current: Tab, running: Int, onSelect: (Tab) -> Unit) {
@@ -140,36 +151,55 @@ private fun PyusicNavBar(current: Tab, running: Int, onSelect: (Tab) -> Unit) {
         Modifier.fillMaxWidth().background(colors.panelDark).navigationBarsPadding()
             .drawBehind { if (!soft) drawRect(colors.frame, Offset.Zero, Size(size.width, Dimens.Border.toPx())) },
     ) {
-        Tab.entries.forEach { t ->
-            val active = t == current
-            val label = stringResource(navLabelRes(t))
-            val badge = t == Tab.Downloads && running > 0
-            val spoken = if (badge) stringResource(R.string.nav_downloads_badge, running) else label
-            Box(
-                Modifier.weight(1f).height(Dimens.NavBarHeight)
-                    .selectable(active, role = Role.Tab, indication = rememberTuiIndication(), interactionSource = null) { onSelect(t) }
-                    .semantics { contentDescription = spoken },
-                contentAlignment = Alignment.Center,
-            ) {
-                // soft style: the active tab is a rounded pill instead of [brackets]
-                if (soft && active) Box(
-                    Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 8.dp)
-                        .background(colors.accent.copy(alpha = 0.30f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)),
-                )
-                Text(
-                    buildAnnotatedString {
-                        append(if (active && !soft) "[" else "")
-                        append(label)
-                        if (badge) withStyle(SpanStyle(color = colors.downloading)) { append(Glyphs.SEPARATOR + running) }
-                        append(if (active && !soft) "]" else "")
-                    },
-                    style = MaterialTheme.pyusicText.label,
-                    color = if (active) colors.accent else colors.dim,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                    maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, textAlign = TextAlign.Center,
-                    modifier = Modifier.clearAndSetSemantics { },
-                )
-            }
-        }
+        Tab.entries.forEach { t -> NavItem(t, t == current, running, soft, Modifier.weight(1f), onSelect) }
+    }
+}
+
+/** Side navigation for wide or short windows (tablets, landscape phones): the same entries in a column. */
+@Composable
+private fun PyusicNavRail(current: Tab, running: Int, onSelect: (Tab) -> Unit) {
+    val colors = MaterialTheme.pyusic
+    val soft = com.pyusic.app.ui.theme.isSoftStyle()
+    androidx.compose.foundation.layout.Column(
+        Modifier.fillMaxHeight().width(132.dp).background(colors.panelDark).statusBarsPadding().navigationBarsPadding()
+            .drawBehind { if (!soft) drawRect(colors.frame, Offset(size.width - Dimens.Border.toPx(), 0f), Size(Dimens.Border.toPx(), size.height)) }
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+    ) {
+        Tab.entries.forEach { t -> NavItem(t, t == current, running, soft, Modifier.fillMaxWidth(), onSelect) }
+    }
+}
+
+@Composable
+private fun NavItem(t: Tab, active: Boolean, running: Int, soft: Boolean, modifier: Modifier, onSelect: (Tab) -> Unit) {
+    val colors = MaterialTheme.pyusic
+    val label = stringResource(navLabelRes(t))
+    val badge = t == Tab.Downloads && running > 0
+    val spoken = if (badge) stringResource(R.string.nav_downloads_badge, running) else label
+    Box(
+        modifier.heightIn(min = Dimens.NavBarHeight)
+            .selectable(active, role = Role.Tab, indication = rememberTuiIndication(), interactionSource = null) { onSelect(t) }
+            .semantics { contentDescription = spoken },
+        contentAlignment = Alignment.Center,
+    ) {
+        // soft style: the active tab is a rounded pill instead of [brackets]
+        if (soft && active) Box(
+            Modifier.matchParentSize().padding(horizontal = 4.dp, vertical = 8.dp)
+                .background(colors.accent.copy(alpha = 0.30f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)),
+        )
+        Text(
+            buildAnnotatedString {
+                append(if (active && !soft) "[" else "")
+                append(label)
+                if (badge) withStyle(SpanStyle(color = colors.downloading)) { append(Glyphs.SEPARATOR + running) }
+                append(if (active && !soft) "]" else "")
+            },
+            style = MaterialTheme.pyusicText.label,
+            color = if (active) colors.accent else colors.dim,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1, softWrap = false, textAlign = TextAlign.Center,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.pyusicText.label.fontSize),
+            modifier = Modifier.padding(horizontal = 2.dp).clearAndSetSemantics { },
+        )
     }
 }

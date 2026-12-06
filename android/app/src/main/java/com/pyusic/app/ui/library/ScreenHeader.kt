@@ -3,6 +3,7 @@ package com.pyusic.app.ui.library
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -26,11 +27,11 @@ private const val CORNER_CLOSE = " ┐"
 @Composable
 fun ScreenHeader(title: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
     Row(
-        modifier.statusBarsPadding().fillMaxWidth().height(Dimens.HeaderHeight).padding(start = Dimens.ScreenMargin, end = Dimens.Space4),
+        modifier.statusBarsPadding().fillMaxWidth().heightIn(min = Dimens.HeaderHeight).padding(start = Dimens.ScreenMargin, end = Dimens.Space4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            CORNER_OPEN + title + CORNER_CLOSE,
+            if (com.pyusic.app.ui.theme.isClassicStyle()) title else CORNER_OPEN + title + CORNER_CLOSE,
             style = MaterialTheme.pyusicText.screenTitle,
             color = MaterialTheme.pyusic.accent,
             maxLines = 1,

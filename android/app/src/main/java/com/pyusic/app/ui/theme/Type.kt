@@ -52,6 +52,16 @@ data class PyusicTextStyles(
     val nowPlayingArtist: TextStyle,
 )
 
+/** Same roles in the system sans font and slightly larger, for the Classic style. */
+internal fun PyusicTextStyles.asSans(): PyusicTextStyles {
+    fun TextStyle.sans(scale: Float = 1.06f) = copy(fontFamily = FontFamily.Default, fontSize = fontSize * scale, lineHeight = lineHeight * scale)
+    return PyusicTextStyles(
+        screenTitle.sans(1.3f), panelTitle.sans(), rowTitle.sans(1.1f), rowSub.sans(), body.sans(), button.sans(), label.sans(), time.sans(),
+        nowTitle.sans(1.15f), nowSub.sans(1.1f), glyphLarge, glyphMid,
+        trackTitle.sans(1.1f), trackSubtitle.sans(), caption.sans(), miniTitle.sans(1.1f), miniSubtitle.sans(), nowPlayingTitle.sans(1.15f), nowPlayingArtist.sans(1.1f),
+    )
+}
+
 internal val DefaultPyusicTextStyles = run {
     val rowTitle = mono(FontWeight.Normal, 14, 20)
     val rowSub = mono(FontWeight.Normal, 12, 16)

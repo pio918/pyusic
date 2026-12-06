@@ -17,7 +17,7 @@ object DebugIntents {
         if (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
         intent.getStringExtra("lang")?.let { Log.i("PYUSIC", "lang -> $it (was ${AppLanguage.current()})"); AppLanguage.set(it); Log.i("PYUSIC", "lang now ${AppLanguage.current()}") }
         if (intent.getBooleanExtra("gallery", false)) AppGraph.galleryThemes.value = (intent.getStringExtra("gtheme")?.split(",") ?: listOf("mocha", "latte"))
-        intent.getStringExtra("style")?.let { AppGraph.setSoftStyle(it == "soft") }
+        intent.getStringExtra("style")?.let { AppGraph.setStyle(it) }
         intent.getStringExtra("theme")?.let { Log.i("PYUSIC", "theme -> $it"); AppGraph.setTheme(it) }
         intent.getStringExtra("dl")?.let { ids ->     // --es dl id1,id2 : download for offline
             // debug only: look the titles up (a search for an id finds that video) so the list shows names, not ids

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -165,7 +166,7 @@ fun TuiDialog(
     ) {
         val dlgShape = pyusicShape(16.dp)
         Column(
-            Modifier.width(296.dp)
+            Modifier.fillMaxWidth(0.92f).widthIn(max = 296.dp)
                 .background(colors.panel, dlgShape)
                 .border(Dimens.FocusBorder, colors.accent, dlgShape)
                 .clickable(indication = null, interactionSource = null, onClick = {})
