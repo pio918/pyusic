@@ -114,3 +114,32 @@ def looks_like_repost(t: Track) -> bool:
     """A re-upload of someone else's song ('Artist - Song (Lyrics)' from a channel that is not the artist): not worth suggesting."""
     from .stats import artist_of
     return not t.topic and _flat(artist_of(t.channel, t.topic, t.title)) != _flat(chan_name(t.channel)) and bool(t.channel)
+
+
+def rank_playlists(items: list[dict], query: str, n: int = 5) -> list[dict]:
+    """Albums and playlists that match the query, best first. Each item: {title, channel, url, id}. Playlists that cover less
+    than 60% of the words typed are left out (they are noise, not the album asked for). `official` marks the artist's
+    own albums: YouTube's auto-generated album playlists (OLAK5uy_...), or a channel that is the artist."""
+    q = set(_tokens(query))
+    if not q:
+        return []
+    scored = []
+    for it in items:
+        title = str(it.get("title", ""))
+        toks = set(_tokens(title))
+        cover = len(q & toks) / len(q)
+        name = chan_name(str(it.get("channel", "")))
+        n_toks = set(_tokens(name))
+        official = str(it.get("id", "")).startswith("OLAK5uy") or str(it.get("channel", "")).endswith((" - Topic", "VEVO", "Vevo")) \
+            or (bool(n_toks) and n_toks <= q)
+        cover_with_chan = len(q & (toks | n_toks)) / len(q)          # the artist may be the channel, not in the title
+        if cover_with_chan < 0.6:
+            continue
+        s = 4 * cover_with_chan + (3 if official else 0)
+        if _has(title.casefold(), "album"):
+            s += 1
+        pen = sum(p for w, p in PENALTY.items() if w != "full album" and _has(title.casefold(), w) and not _has(query.casefold(), w))
+        s -= min(pen, 4)
+        scored.append((s, {**it, "official": official}))
+    scored.sort(key=lambda x: -x[0])
+    return [x[1] for x in scored[:n]]

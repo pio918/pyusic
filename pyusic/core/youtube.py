@@ -299,6 +299,25 @@ async def search(query: str, n: int = 30, canonical=None, blocked=()) -> list[Tr
     return ranked(await search_entries(query, n), query, canonical, blocked)
 
 
+async def search_playlists(query: str, n: int = 12) -> list[dict]:
+    """YouTube playlists (albums, mixes) that match the query: [{id, title, channel, url}]. Empty on any trouble: this
+    is an extra on top of the song results and must never break them."""
+    import urllib.parse
+    url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(query) + "&sp=EgIQAw%3D%3D"   # filter: playlists
+    try:
+        data = await _ytdlp_json(url, n)
+    except YtError:
+        return []
+    out = []
+    for e in data.get("entries") or []:
+        pid = str(e.get("id") or "")
+        if not pid.startswith(("PL", "OLAK5uy", "RD", "UU")) or not e.get("title"):
+            continue
+        out.append({"id": pid, "title": clean(str(e["title"])), "channel": clean(str(e.get("channel") or e.get("uploader") or "")),
+                    "url": f"https://www.youtube.com/playlist?list={pid}"})
+    return out
+
+
 async def radio(track_id: str, n: int = 50) -> list[Track]:
     """YouTube's auto "Mix" for a video (the seed comes first). --playlist-end keeps yt-dlp fast."""
     _, tracks = _parse(await _ytdlp_json(f"https://www.youtube.com/watch?v={track_id}&list=RD{track_id}",

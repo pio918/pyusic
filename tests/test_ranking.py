@@ -114,3 +114,39 @@ def test_discover_skips_blocked_channels_and_reposts():
     assert not looks_like_repost(Track("d", "Crawling", "Linkin Park", 200, topic=True))
     assert not looks_like_repost(Track("e", "Linkin Park - Crawling", "Linkin Park", 200))
     assert is_blocked(Track("f", "x", "SPAM mix", 1), ["spam mix"])
+
+
+# ---- albums and playlists in search ----
+
+PLS = [
+    {"id": "PL1", "title": "Use Your Illusion 2 Full Album", "channel": "Big Titty", "url": "u1"},
+    {"id": "OLAK5uy_abc", "title": "Use Your Illusion I", "channel": "Guns N' Roses - Topic", "url": "u2"},
+    {"id": "PL3", "title": "Guns N' Roses 'Use Your Illusion (Super Deluxe)' Album", "channel": "GunsNRosesVEVO", "url": "u3"},
+    {"id": "PL4", "title": "Best of Guns N' Roses - Use Your Illusion", "channel": "Evan Cleary", "url": "u4"},
+    {"id": "PL5", "title": "Cooking pasta in 10 minutes", "channel": "Chef", "url": "u5"},
+    {"id": "PL6", "title": "Use Your Illusion Music Videos", "channel": "David Wilbur", "url": "u6"},
+]
+
+
+def test_playlists_official_album_first_and_noise_dropped():
+    from pyusic.core.ranking import rank_playlists
+    out = rank_playlists(PLS, "guns and roses use your illusion")
+    assert out[0]["id"] in {"OLAK5uy_abc", "PL3"} and out[0]["official"] is True
+    assert "PL5" not in [p["id"] for p in out]                                                  # unrelated: left out
+    assert [p["id"] for p in out].index("PL4") > [p["id"] for p in out].index("PL3")           # 'best of' goes down
+    assert rank_playlists(PLS, "") == [] and len(rank_playlists(PLS, "guns and roses use your illusion", 2)) == 2
+
+
+def test_facade_search_playlists(tmp_path, monkeypatch):
+    monkeypatch.setattr(api.ytdlp_api, "version", lambda: "b")
+    api.init(str(tmp_path / "files" / "config"), str(tmp_path / "cache"))
+    raw = {"entries": [{"id": p["id"], "title": p["title"], "channel": p["channel"]} for p in PLS] + [{"id": "xyz", "title": "a video"}]}
+    monkeypatch.setattr(api.yt, "_extractor", lambda url, flat, end: raw)
+    r = json.loads(api.search_playlists("guns and roses use your illusion"))
+    assert r["ok"] and r["playlists"][0]["url"].startswith("https://www.youtube.com/playlist?list=")
+    api._s().settings["blocked_channels"] = ["GunsNRosesVEVO", "Guns N' Roses"]
+    ids = [p["id"] for p in json.loads(api.search_playlists("guns and roses use your illusion"))["playlists"]]
+    assert "PL3" not in ids and "OLAK5uy_abc" not in ids
+    def boom(url, flat, end): raise RuntimeError("network down")
+    monkeypatch.setattr(api.yt, "_extractor", boom)
+    assert json.loads(api.search_playlists("anything"))["playlists"] == []

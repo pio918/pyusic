@@ -105,6 +105,16 @@ async def _search_online(query: str, n: int, blocked) -> list[Track]:
     return yt.ranked(entries, query, found, blocked)
 
 
+def search_playlists(query: str, n: int = 5) -> str:
+    """Albums and playlists for the query (best first, at most n). Never fails: no match or no network gives an empty list."""
+    from .ranking import rank_playlists, is_blocked
+    s = _s()
+    blocked = s.settings.get("blocked_channels", [])
+    items = _run(yt.search_playlists(query))
+    items = [i for i in items if not is_blocked(Track("x", "", i.get("channel", "")), blocked)]
+    return _ok(playlists=rank_playlists(items, query, n))
+
+
 def radio(track_id: str, n: int = 50) -> str:
     try:
         return _ok(tracks=_tracks(_run(yt.radio(track_id, n))))
