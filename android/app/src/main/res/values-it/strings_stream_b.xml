@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Riprogettazione del player (prefisso sb_) -->
+    <string name="sb_now_playing_title">In riproduzione</string>
+    <string name="sb_menu_stream">Modalità stream…</string>
+    <string name="sb_menu_timer">Timer di spegnimento…</string>
+    <string name="sb_stream_title">Modalità stream</string>
+    <string name="sb_timer_cd">Timer di spegnimento: %1$s</string>
+    <string name="sb_timer_custom">Personalizzato (minuti)</string>
+    <string name="sb_timer_set">Imposta</string>
+    <string name="sb_timer_invalid">Inserisci un numero da 1 a 600.</string>
+    <string name="sb_back10">Indietro di 10 secondi</string>
+    <string name="sb_fwd10">Avanti di 10 secondi</string>
+    <string name="sb_removed">Rimosso \"%1$s\"</string>
+    <string name="sb_move_top">Sposta in cima</string>
+    <string name="sb_queue_row_cd">%1$s, %2$s</string>
+</resources>

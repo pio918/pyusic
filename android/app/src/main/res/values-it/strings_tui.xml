@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Descrizioni di accessibilità dei glifi (prefisso cd_) -->
+    <string name="cd_fav_on">Rimuovi dai preferiti</string>
+    <string name="cd_fav_off">Aggiungi ai preferiti</string>
+    <string name="cd_downloaded">Scaricato</string>
+    <string name="cd_downloading">Download in corso, %1$d per cento</string>
+    <string name="cd_queued">In coda per il download</string>
+    <string name="cd_error">Errore</string>
+    <string name="cd_dead">Non disponibile</string>
+    <string name="cd_play">Riproduci</string>
+    <string name="cd_now_playing">In riproduzione</string>
+    <string name="cd_pause">Pausa</string>
+    <string name="cd_now_paused">In pausa</string>
+    <string name="cd_next">Brano successivo</string>
+    <string name="cd_prev">Brano precedente</string>
+    <string name="cd_shuffle">Casuale</string>
+    <string name="cd_repeat">Ripeti</string>
+    <string name="cd_menu">Altre azioni</string>
+    <string name="cd_queue">Coda</string>
+    <string name="cd_drag">Riordina. Usa le azioni per spostare su o giù</string>
+    <string name="cd_sleep">Timer di spegnimento</string>
+    <string name="cd_search">Cerca</string>
+    <string name="cd_add">Aggiungi</string>
+    <string name="cd_clear">Cancella</string>
+    <string name="cd_cancel">Annulla</string>
+    <string name="cd_back">Indietro</string>
+    <string name="cd_collapse">Riduci il player</string>
+    <string name="cd_expand">Espandi il player</string>
+    <string name="cd_done">Fatto</string>
+    <string name="cd_loading">Caricamento</string>
+    <string name="cd_position">Posizione, %1$s di %2$s</string>
+</resources>

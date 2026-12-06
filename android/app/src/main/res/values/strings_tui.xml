@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Glyph accessibility descriptions (prefix cd_) -->
+    <string name="cd_fav_on">Remove from favorites</string>
+    <string name="cd_fav_off">Add to favorites</string>
+    <string name="cd_downloaded">Downloaded</string>
+    <string name="cd_downloading">Downloading, %1$d percent</string>
+    <string name="cd_queued">Queued for download</string>
+    <string name="cd_error">Error</string>
+    <string name="cd_dead">Unavailable</string>
+    <string name="cd_play">Play</string>
+    <string name="cd_now_playing">Now playing</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_now_paused">Paused</string>
+    <string name="cd_next">Next track</string>
+    <string name="cd_prev">Previous track</string>
+    <string name="cd_shuffle">Shuffle</string>
+    <string name="cd_repeat">Repeat</string>
+    <string name="cd_menu">More actions</string>
+    <string name="cd_queue">Queue</string>
+    <string name="cd_drag">Reorder. Use actions to move up or down</string>
+    <string name="cd_sleep">Sleep timer</string>
+    <string name="cd_search">Search</string>
+    <string name="cd_add">Add</string>
+    <string name="cd_clear">Clear</string>
+    <string name="cd_cancel">Cancel</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_collapse">Collapse player</string>
+    <string name="cd_expand">Expand player</string>
+    <string name="cd_done">Done</string>
+    <string name="cd_loading">Loading</string>
+    <string name="cd_position">Position, %1$s of %2$s</string>
+</resources>

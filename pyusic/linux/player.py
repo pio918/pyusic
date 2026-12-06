@@ -3,15 +3,24 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import os
 import shutil
+from collections import deque
 from pathlib import Path
 from typing import Callable
 
-from .viz import MPV_CLIENT, die_with_parent
+from pyusic.core.reasons import PERMANENT, describe_error, is_permanent  # noqa: F401  (re-exported)
+from pyusic.linux.viz import MPV_CLIENT, die_with_parent
 
 MPRIS = "/usr/lib/mpv-mpris/mpris.so"
+NORMALIZE_AF = "lavfi=[loudnorm=I=-16:TP=-1.5:LRA=11]"
 PROPS = ["time-pos", "duration", "pause", "volume", "mute"]
+
+
+def quote(value: str) -> str:
+    """mpv's length-prefixed value syntax for option lists (%n%value). n counts BYTES, not characters."""
+    return f"%{len(value.encode())}%{value}"
 
 
 class PlayerError(Exception):
@@ -27,6 +36,7 @@ class Player:
         self.proc: asyncio.subprocess.Process | None = None
         self._writer: asyncio.StreamWriter | None = None
         self._task: asyncio.Task | None = None
+        self.errors: deque[str] = deque(maxlen=12)   # mpv's recent error-level log lines
         runtime = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
         self.sock = Path(runtime) / f"pyusic-{os.getpid()}.sock"
 
@@ -59,6 +69,7 @@ class Player:
         self._task = asyncio.create_task(self._read(reader))
         for i, prop in enumerate(PROPS, 1):
             await self.cmd("observe_property", i, prop)
+        await self.cmd("request_log_messages", "error")
 
     async def _read(self, reader: asyncio.StreamReader) -> None:
         while line := await reader.readline():
@@ -69,6 +80,8 @@ class Player:
             kind = ev.get("event")
             if kind == "property-change":
                 self.on_event("prop", ev["name"], ev.get("data"))
+            elif kind == "log-message":
+                self.errors.append(ev.get("text", "").strip())
             elif kind == "end-file":
                 self.on_event("end", ev.get("reason", ""), ev.get("file_error"))
 
@@ -77,8 +90,31 @@ class Player:
             self._writer.write(json.dumps({"command": list(args)}).encode() + b"\n")
             await self._writer.drain()
 
-    async def play(self, url: str) -> None:
-        await self.cmd("loadfile", url, "replace")
+    async def set_normalize(self, on: bool) -> None:
+        """EBU R128 loudness normalisation: YouTube uploads differ a lot in level."""
+        await self.cmd("set_property", "af", NORMALIZE_AF if on else "")
+
+    def why(self, file_error: object = None) -> str:
+        return describe_error(list(self.errors), file_error)
+
+    async def play(self, url: str, ytdl_format: str | None = None, user_agent: str | None = None,
+                   start: float = 0, title: str | None = None) -> None:
+        """Load `url` replacing the current file. Per-file options use mpv's loadfile syntax
+        (>= 0.38); values containing commas are length-prefixed (%n%value)."""
+        self.errors.clear()
+        opts: list[str] = []
+        if user_agent:   # an already-resolved direct URL: skip the (slow) ytdl hook
+            opts += ["ytdl=no", f"user-agent={quote(user_agent)}"]
+        elif ytdl_format:
+            opts.append(f"ytdl-format={quote(ytdl_format)}")
+        if start > 1:
+            opts.append(f"start={start:.1f}")
+        if title:        # shown by MPRIS clients; otherwise they get "pyusic" (see --force-media-title above)
+            opts.append(f"force-media-title={quote(title)}")
+        if opts:
+            await self.cmd("loadfile", url, "replace", -1, ",".join(opts))
+        else:
+            await self.cmd("loadfile", url, "replace")
         await self.cmd("set_property", "pause", False)
 
     async def stop(self) -> None:

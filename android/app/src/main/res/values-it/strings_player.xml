@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mini player -->
+    <string name="player_open_player">Apri il player</string>
+    <string name="player_next_track">Brano successivo</string>
+    <string name="player_previous_track">Brano precedente</string>
+    <string name="player_loading">Caricamento</string>
+    <string name="player_pause">Pausa</string>
+    <string name="player_play">Riproduci</string>
+    <string name="player_play_from_here">Riproduci da qui</string>
+    <string name="player_unavailable">Non disponibile</string>
+
+    <!-- Now playing -->
+    <string name="player_collapse">Chiudi il player</string>
+    <string name="player_playback_settings">Impostazioni di riproduzione</string>
+    <string name="player_minutes">%1$d min</string>
+    <string name="player_timer">Timer</string>
+    <string name="player_timer_active">Timer %1$d min</string>
+    <string name="player_radio">Radio</string>
+    <string name="player_queue_button">Coda</string>
+    <string name="player_remove_favorite">Rimuovi dai preferiti</string>
+    <string name="player_add_favorite">Aggiungi ai preferiti</string>
+    <string name="player_in_favorites">nei preferiti</string>
+    <string name="player_not_in_favorites">non nei preferiti</string>
+    <string name="player_position">Posizione</string>
+    <string name="player_position_of">%1$s di %2$s</string>
+    <string name="player_duration_unknown">durata sconosciuta</string>
+    <string name="player_shuffle">Casuale</string>
+    <string name="player_repeat">Ripeti</string>
+    <string name="player_on">Attivo</string>
+    <string name="player_off">Disattivo</string>
+    <string name="player_repeat_all">Tutti i brani</string>
+    <string name="player_repeat_one">Un brano</string>
+
+    <!-- Playback and sleep timer sheets -->
+    <string name="player_playback">Riproduzione</string>
+    <string name="player_stream_quality">QUALITÀ STREAM</string>
+    <string name="player_stream_auto">Automatica</string>
+    <string name="player_stream_auto_desc">HLS (AAC): il più compatibile</string>
+    <string name="player_stream_opus">Opus</string>
+    <string name="player_stream_opus_desc">Qualità migliore, più dati</string>
+    <string name="player_stream_hls">HLS</string>
+    <string name="player_stream_hls_desc">Sempre AAC, streaming adattivo</string>
+    <string name="player_sleep_timer">Timer di spegnimento</string>
+    <string name="player_sleep_active">Attivo: %1$d min</string>
+    <string name="player_sleep_active_left">Attivo: %1$d min rimanenti</string>
+    <string name="player_cancel_timer">Annulla timer</string>
+
+    <!-- Queue -->
+    <plurals name="player_queue_count">
+        <item quantity="one">Coda · %1$d brano</item>
+        <item quantity="other">Coda · %1$d brani</item>
+    </plurals>
+    <string name="player_close_queue">Chiudi la coda</string>
+    <string name="player_queue_empty">La coda è vuota. Aggiungi brani dal menu di ogni brano.</string>
+    <string name="player_label_played">RIPRODOTTI</string>
+    <string name="player_label_now">IN RIPRODUZIONE</string>
+    <string name="player_label_next">PROSSIMI</string>
+    <string name="player_track_actions">Azioni per %1$s</string>
+    <string name="player_removed_from_queue">Rimosso dalla coda</string>
+    <string name="player_undo">Annulla</string>
+    <string name="player_skip">Salta</string>
+    <string name="player_move_up">Sposta su</string>
+    <string name="player_move_down">Sposta giù</string>
+    <string name="player_remove">Rimuovi</string>
+</resources>

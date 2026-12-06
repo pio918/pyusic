@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_title">Library</string>
+    <string name="library_add_playlist_cd">Add playlist</string>
+    <string name="library_playback_settings_cd">Playback settings</string>
+    <string name="library_empty_hint">No playlists. Tap + to paste a link.</string>
+    <string name="library_favorites">Favorites</string>
+    <string name="library_open_favorites">Open favorites</string>
+    <string name="library_playlists_header">PLAYLISTS</string>
+    <string name="library_more_actions">More actions for %1$s</string>
+    <string name="library_remove">Remove</string>
+    <string name="library_add">Add</string>
+    <string name="library_youtube_link">YouTube link</string>
+    <string name="library_paste">Paste</string>
+    <string name="library_name_optional">Name (optional)</string>
+    <string name="library_cancel">Cancel</string>
+    <string name="library_playlist_removed">Playlist removed: %1$s</string>
+    <string name="library_playlist_added">Playlist added: %1$s</string>
+    <string name="library_invalid_youtube_link">Not a valid YouTube link</string>
+    <string name="library_video_title">YouTube video (%1$s)</string>
+    <string name="library_playlist_unreachable">Playlist unreachable</string>
+</resources>

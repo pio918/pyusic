@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_title">Libreria</string>
+    <string name="library_add_playlist_cd">Aggiungi playlist</string>
+    <string name="library_playback_settings_cd">Impostazioni di riproduzione</string>
+    <string name="library_empty_hint">Nessuna playlist. Tocca + per incollare un link.</string>
+    <string name="library_favorites">Preferiti</string>
+    <string name="library_open_favorites">Apri i preferiti</string>
+    <string name="library_playlists_header">PLAYLIST</string>
+    <string name="library_more_actions">Altre azioni per %1$s</string>
+    <string name="library_remove">Rimuovi</string>
+    <string name="library_add">Aggiungi</string>
+    <string name="library_youtube_link">Link YouTube</string>
+    <string name="library_paste">Incolla</string>
+    <string name="library_name_optional">Nome (facoltativo)</string>
+    <string name="library_cancel">Annulla</string>
+    <string name="library_playlist_removed">Playlist rimossa: %1$s</string>
+    <string name="library_playlist_added">Playlist aggiunta: %1$s</string>
+    <string name="library_invalid_youtube_link">Link YouTube non valido</string>
+    <string name="library_video_title">Video YouTube (%1$s)</string>
+    <string name="library_playlist_unreachable">Playlist non raggiungibile</string>
+</resources>

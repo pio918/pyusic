@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Pyusic" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#1e1e2e</item>
+        <item name="android:statusBarColor">#1e1e2e</item>
+        <item name="android:navigationBarColor">#1e1e2e</item>
+    </style>
+</resources>
