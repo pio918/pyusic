@@ -102,3 +102,15 @@ def rank(entries, query: str, canonical: tuple[str, str] | None = None, blocked=
         return s
 
     return [e[0] for e in sorted(entries, key=lambda e: -score(e))]    # sorted() is stable
+
+
+def is_blocked(t: Track, blocked) -> bool:
+    """True when the track's channel is on the user's block list (compared ignoring case, spaces and the Topic/VEVO suffix)."""
+    f = {_flat(b) for b in blocked or []}
+    return bool(f) and (_flat(t.channel) in f or _flat(chan_name(t.channel)) in f)
+
+
+def looks_like_repost(t: Track) -> bool:
+    """A re-upload of someone else's song ('Artist - Song (Lyrics)' from a channel that is not the artist): not worth suggesting."""
+    from .stats import artist_of
+    return not t.topic and _flat(artist_of(t.channel, t.topic, t.title)) != _flat(chan_name(t.channel)) and bool(t.channel)

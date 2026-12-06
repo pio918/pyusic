@@ -89,3 +89,28 @@ def test_facade_search_uses_ranking_and_blocklist(tmp_path, monkeypatch):
     api._s().settings["blocked_channels"] = ["Rizvscreation"]
     r = json.loads(api.search("crawling linkin park"))
     assert all(t["channel"] != "Rizvscreation" for t in r["tracks"])
+
+
+def test_blocking_a_channel_through_the_facade(tmp_path, monkeypatch):
+    monkeypatch.setattr(api.ytdlp_api, "version", lambda: "b")
+    api.init(str(tmp_path / "files" / "config"), str(tmp_path / "cache"))
+    assert json.loads(api.channel_block("  Bad   Channel "))["channels"] == ["Bad Channel"]
+    assert json.loads(api.channel_block("bad channel"))["channels"] == ["Bad Channel"]          # no duplicates
+    assert json.loads(api.channel_block(""))["ok"] is False
+    assert json.loads(api.channels_blocked())["channels"] == ["Bad Channel"]
+    assert json.loads(api.channel_unblock("BAD CHANNEL"))["channels"] == []
+
+
+def test_discover_skips_blocked_channels_and_reposts():
+    from pyusic.core.discover import _keep
+    from pyusic.core.ranking import is_blocked, looks_like_repost
+    class S:
+        settings = {"blocked_channels": ["Spam Mix"]}
+        def is_dead(self, i): return False
+    ok = Track("a", "Song (Official Video)", "Band", 200)
+    assert _keep(S(), ok, set())
+    assert not _keep(S(), Track("b", "Whatever", "Spam Mix - Topic", 200), set())               # blocked, suffix ignored
+    assert looks_like_repost(Track("c", "Linkin Park - Crawling (Lyrics)", "Rizvscreation", 200))
+    assert not looks_like_repost(Track("d", "Crawling", "Linkin Park", 200, topic=True))
+    assert not looks_like_repost(Track("e", "Linkin Park - Crawling", "Linkin Park", 200))
+    assert is_blocked(Track("f", "x", "SPAM mix", 1), ["spam mix"])

@@ -107,7 +107,9 @@ def _interleave(lists: list[list[Track]], rng: random.Random) -> list[Track]:
 
 
 def _keep(store: Store, t: Track, known: set[str]) -> bool:
-    return not (t.is_local_file or t.id in known or store.is_dead(t.id))
+    from .ranking import is_blocked, looks_like_repost
+    return not (t.is_local_file or t.id in known or store.is_dead(t.id)
+                or is_blocked(t, store.settings.get("blocked_channels", [])) or looks_like_repost(t))
 
 
 def _dedup(tracks: list[Track]) -> list[Track]:

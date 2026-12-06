@@ -268,6 +268,33 @@ def discover(refresh: bool = False, now_playing_id: str = "", n: int = 40) -> st
     return _ok(tracks=_tracks(r.tracks), reason=r.reason, from_cache=r.from_cache)
 
 
+def channels_blocked() -> str:
+    return _ok(channels=list(_s().settings.get("blocked_channels", [])))
+
+
+def channel_block(name: str) -> str:
+    """Hide a channel from search results, Discover and Home. Matching ignores case, spaces and ' - Topic'/VEVO."""
+    s = _s()
+    name = " ".join(str(name or "").split())
+    if not name:
+        return _err(ValueError("no channel"))
+    cur = list(s.settings.get("blocked_channels", []))
+    if not any(c.casefold() == name.casefold() for c in cur):
+        cur.append(name)
+        s.settings["blocked_channels"] = cur[-200:]
+        s.save()
+    disc_cache = s.cache_dir / disc.CACHE_FILE
+    disc_cache.unlink(missing_ok=True)                  # suggestions are rebuilt without it
+    return _ok(channels=s.settings["blocked_channels"])
+
+
+def channel_unblock(name: str) -> str:
+    s = _s()
+    s.settings["blocked_channels"] = [c for c in s.settings.get("blocked_channels", []) if c.casefold() != str(name).casefold()]
+    s.save()
+    return _ok(channels=s.settings["blocked_channels"])
+
+
 def setting(key: str, default: str = "") -> str:
     v = _s().settings.get(key, default)
     return json.dumps(v)

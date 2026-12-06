@@ -25,7 +25,7 @@ from pathlib import Path
 BACKUP_VERSION = 1
 MAX_BYTES = 50 * 1024 * 1024
 # device-level settings that "merge" leaves alone (the other device keeps its own taste); lists are unioned instead
-_UNION_LISTS = ("recent_tracks", "search_history")
+_UNION_LISTS = ("recent_tracks", "search_history", "blocked_channels")
 
 
 def export_data(store, now: float | None = None, stats=None) -> dict:
