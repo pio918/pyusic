@@ -106,13 +106,30 @@ async def _search_online(query: str, n: int, blocked) -> list[Track]:
 
 
 def search_playlists(query: str, n: int = 5) -> str:
-    """Albums and playlists for the query (best first, at most n). Never fails: no match or no network gives an empty list."""
-    from .ranking import rank_playlists, is_blocked
+    """Albums and playlists for the query, best first (at most n): the artist's own albums (from the Releases tab of the
+    official channel) first, then YouTube playlists that match. Never fails: no match or no network gives an empty list."""
     s = _s()
     blocked = s.settings.get("blocked_channels", [])
-    items = _run(yt.search_playlists(query))
-    items = [i for i in items if not is_blocked(Track("x", "", i.get("channel", "")), blocked)]
-    return _ok(playlists=rank_playlists(items, query, n))
+    return _ok(playlists=_run(_albums(query, n, blocked)))
+
+
+async def _albums(query: str, n: int, blocked) -> list[dict]:
+    from .ranking import rank_playlists, is_blocked, official_albums, infer_artist, infer_artist_weak
+    out: list[dict] = []
+    try:
+        entries = await yt.search_entries(query, 30)
+        artist = infer_artist(entries, query) or infer_artist_weak(entries, query)
+        url = yt.channel_url(artist) if artist else ""
+        if url:
+            out = official_albums(await yt.channel_releases(url), query, artist, n)
+    except YtError:
+        pass
+    if len(out) < n:
+        items = await yt.search_playlists(query)
+        have = {o["url"] for o in out}
+        items = [i for i in items if i["url"] not in have and not is_blocked(Track("x", "", i.get("channel", "")), blocked)]
+        out += rank_playlists(items, query, n - len(out))
+    return out
 
 
 def radio(track_id: str, n: int = 50) -> str:

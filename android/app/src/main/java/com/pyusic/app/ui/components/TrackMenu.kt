@@ -51,6 +51,9 @@ fun TrackMenu(
             }
             add(MenuItem(stringResource(R.string.track_start_radio), { actions.radio(track) }, glyph = Glyphs.SEARCH))
         }
+        if (track.channel.isNotBlank() && context != TrackMenuContext.Downloads && context != TrackMenuContext.Queue) add(
+            MenuItem(stringResource(R.string.track_hide_channel), { actions.blockChannel(track) }, glyph = Glyphs.CLEAR),
+        )
         if (!track.dead || isFav) add(
             MenuItem(
                 stringResource(if (isFav) R.string.track_remove_favorite else R.string.track_add_favorite),

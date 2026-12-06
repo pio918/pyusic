@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +55,7 @@ import com.pyusic.app.ui.tui.rememberTuiIndication
 
 /** Search (design 7.3): `/` field, persistent recent searches (tap = search, `×` = remove, Clear with Undo), ranked results. */
 @Composable
-fun SearchScreen(actions: TrackActions, modifier: Modifier = Modifier, vm: SearchViewModel = viewModel()) {
+fun SearchScreen(actions: TrackActions, onOpenPlaylist: (String, String) -> Unit, modifier: Modifier = Modifier, vm: SearchViewModel = viewModel()) {
     val ctx = LocalContext.current
     val state by vm.state.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
@@ -130,6 +131,35 @@ fun SearchScreen(actions: TrackActions, modifier: Modifier = Modifier, vm: Searc
                     title = stringResource(R.string.sc_results_panel), subtitle = s.tracks.size.toString(),
                 ) {
                     LazyColumn(state = listState, modifier = Modifier.fillMaxWidth()) {
+                        if (s.albums.isNotEmpty()) {
+                            item(key = "albums-head") {
+                                Text(stringResource(R.string.sc_albums), style = MaterialTheme.pyusicText.rowSub, color = colors.dim,
+                                    modifier = Modifier.padding(horizontal = Dimens.Space8, vertical = Dimens.Space4).semantics { heading() })
+                            }
+                            items(s.albums, key = { "album-${it.url}" }) { a ->
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = Dimens.HistoryRowHeight)
+                                        .clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null) { onOpenPlaylist(a.title, a.url) },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.Space8),
+                                ) {
+                                    Text(if (a.official) Glyphs.FAV_ON else Glyphs.QUEUE, style = MaterialTheme.pyusicText.body, color = colors.accent,
+                                        modifier = Modifier.padding(start = Dimens.Space8))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(a.title, style = MaterialTheme.pyusicText.rowTitle, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            if (a.official) stringResource(R.string.sc_album_official, a.channel) else a.channel,
+                                            style = MaterialTheme.pyusicText.rowSub, color = colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Text(Glyphs.OPEN, style = MaterialTheme.pyusicText.body, color = colors.dim, modifier = Modifier.padding(end = Dimens.Space8))
+                                }
+                            }
+                            item(key = "albums-songs") {
+                                Text(stringResource(R.string.sc_songs), style = MaterialTheme.pyusicText.rowSub, color = colors.dim,
+                                    modifier = Modifier.padding(horizontal = Dimens.Space8, vertical = Dimens.Space4).semantics { heading() })
+                            }
+                        }
                         itemsIndexed(s.tracks, key = { i, t -> "${t.id}#$i" }) { i, t ->
                             TrackRow(
                                 track = t, isCurrent = player.current?.id == t.id, isPlaying = player.isPlaying,

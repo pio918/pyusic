@@ -109,6 +109,17 @@ class AppViewModel : ViewModel(), TrackActions {
         }
     }
 
+    override fun blockChannel(track: Track) {
+        val name = track.channel.trim()
+        if (name.isEmpty()) return
+        viewModelScope.launch {
+            runCatching { repo.blockChannel(name) }
+            notify(AppGraph.string(R.string.channel_hidden, name), AppGraph.string(R.string.common_undo)) {
+                viewModelScope.launch { runCatching { repo.unblockChannel(name) } }
+            }
+        }
+    }
+
     override fun addToPlaylist(track: Track) {
         _addTarget.value = track
         _contains.value = emptySet()

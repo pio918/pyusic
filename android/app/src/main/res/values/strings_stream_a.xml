@@ -110,6 +110,16 @@
     <string name="set_app_install">Download and install</string>
     <string name="set_app_note">A backup is saved in Download/Pyusic first. Your data stays when you update.</string>
     <string name="set_app_allow_install">Allow Pyusic to install apps, then tap again</string>
+    <string name="channel_hidden">Hidden: %1$s</string>
+    <string name="track_hide_channel">Hide this channel</string>
+    <string name="sc_albums">Albums and playlists</string>
+    <string name="sc_songs">Songs</string>
+    <string name="sc_album_official">Official · %1$s</string>
+    <string name="set_panel_search">Search</string>
+    <string name="set_search_online">Recognize the song online</string>
+    <string name="set_search_online_note">Puts the artist\'s official upload first even when the artist is not in your search. The text you search is sent to iTunes (no account, nothing else). Off by default.</string>
+    <string name="set_hidden_channels">Hidden channels (never shown in search or suggestions)</string>
+    <string name="set_hidden_show">Show</string>
     <string name="set_panel_data">Data</string>
     <string name="set_wipe_note">Delete everything this app keeps on the phone: playlists, favorites, downloaded songs, statistics, settings. Export a backup first if you want to keep any of it.</string>
     <string name="set_wipe">Delete all data</string>

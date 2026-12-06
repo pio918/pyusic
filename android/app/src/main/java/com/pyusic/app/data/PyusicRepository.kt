@@ -11,6 +11,13 @@ interface PyusicRepository {
     /** The queue and position saved by the playback service, or null on a first run. */
     suspend fun resume(): ResumeData?
     suspend fun search(query: String): Result<List<Track>>
+    /** Albums and playlists matching the query; empty on any trouble. */
+    suspend fun searchPlaylists(query: String): List<PlaylistHit>
+    suspend fun searchOnline(): Boolean
+    suspend fun setSearchOnline(enabled: Boolean)
+    suspend fun blockedChannels(): List<String>
+    suspend fun blockChannel(name: String): List<String>
+    suspend fun unblockChannel(name: String): List<String>
     suspend fun radio(trackId: String): Result<List<Track>>
     suspend fun playlist(url: String): Result<PlaylistContent>      // network, falls back to the cached copy
     suspend fun cachedPlaylist(url: String): List<Track>             // instant, may be empty

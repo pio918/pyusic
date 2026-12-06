@@ -21,6 +21,8 @@ interface TrackActions {
     fun enqueue(track: Track)
     fun toggleFav(track: Track)
     fun radio(track: Track)
+    /** Hide the track's channel from search, Discover and Home (undo from the snackbar, or from Settings). */
+    fun blockChannel(track: Track)
     fun notify(text: String, actionLabel: String? = null, onAction: (() -> Unit)? = null)
 
     /** Opens the "Add to playlist" sheet for [track] (shown by `SheetHost`, see AppViewModel.addToPlaylistTarget). */

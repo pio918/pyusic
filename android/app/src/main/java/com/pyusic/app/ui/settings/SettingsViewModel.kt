@@ -155,6 +155,8 @@ class SettingsViewModel : ViewModel() {
             _wifiOnly.value = runCatching { repo.downloadsWifiOnly() }.getOrDefault(true)
             _genres.value = runCatching { repo.genresOnline() }.getOrDefault(false)
             _exportDl.value = runCatching { repo.exportDownloads() }.getOrDefault(true)
+            _searchOnline.value = runCatching { repo.searchOnline() }.getOrDefault(false)
+            _blocked.value = runCatching { repo.blockedChannels() }.getOrDefault(emptyList())
             _lastBackup.value = runCatching { repo.lastBackup() }.getOrDefault(0.0)
             _reminder.value = runCatching { repo.backupReminder() }.getOrDefault(true)
             refreshDownloads()
@@ -169,6 +171,22 @@ class SettingsViewModel : ViewModel() {
     fun setWifiOnly(on: Boolean) {
         _wifiOnly.value = on
         viewModelScope.launch { repo.setDownloadsWifiOnly(on) }
+    }
+
+    // ---- search: smarter ordering (opt-in) and hidden channels ----
+    private val _searchOnline = MutableStateFlow(false)
+    val searchOnline: StateFlow<Boolean> = _searchOnline.asStateFlow()
+    private val _blocked = MutableStateFlow<List<String>>(emptyList())
+    val blocked: StateFlow<List<String>> = _blocked.asStateFlow()
+
+    fun setSearchOnline(on: Boolean) {
+        _searchOnline.value = on
+        viewModelScope.launch { repo.setSearchOnline(on) }
+    }
+
+    fun unblock(name: String) {
+        _blocked.value = _blocked.value.filterNot { it.equals(name, true) }
+        viewModelScope.launch { runCatching { repo.unblockChannel(name) }.onSuccess { _blocked.value = it } }
     }
 
     // ---- copies in the public Download folder ----

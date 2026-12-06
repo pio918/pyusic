@@ -223,6 +223,14 @@ def _track(e: dict) -> Track | None:
     return Track(e["id"], title, channel, int(e.get("duration") or 0), raw.endswith(" - Topic"))
 
 
+_channel_urls: dict[str, str] = {}          # flat channel name -> channel url, from the latest searches
+_recent_searches: dict[str, tuple[float, list]] = {}      # query -> (time, entries): the album lookup reuses the song search
+
+
+def channel_url(name: str) -> str:
+    return _channel_urls.get("".join(re.findall(r"\w+", name.casefold())), "")
+
+
 def _entries(data: dict) -> list[tuple[Track, bool, int]]:
     """Search results with what ranking needs: (track, verified channel, views)."""
     out = []
@@ -230,6 +238,10 @@ def _entries(data: dict) -> list[tuple[Track, bool, int]]:
         t = _track(e)
         if t:
             out.append((t, bool(e.get("channel_is_verified")), int(e.get("view_count") or 0)))
+            if e.get("channel_url") and t.channel:
+                _channel_urls["".join(re.findall(r"\w+", t.channel.casefold()))] = str(e["channel_url"])
+                if len(_channel_urls) > 500:
+                    _channel_urls.pop(next(iter(_channel_urls)))
     return out
 
 
@@ -280,7 +292,22 @@ def rank_results(tracks: list[Track], query: str) -> list[Track]:
 
 
 async def search_entries(query: str, n: int = 30) -> list[tuple[Track, bool, int]]:
+    hit = _recent_searches.get(query)
+    if hit and time.time() - hit[0] < 120:
+        return hit[1]
+    entries = await _search_entries(query, n)
+    _recent_searches[query] = (time.time(), entries)
+    if len(_recent_searches) > 8:
+        _recent_searches.pop(next(iter(_recent_searches)))
+    return entries
+
+
+async def _search_entries(query: str, n: int) -> list[tuple[Track, bool, int]]:
     entries = _entries(await _ytdlp_json(f"ytsearch{n}:{query}"))
+    if entries and sum(1 for t, _, _ in entries if t.channel) * 2 < len(entries):
+        retry = _entries(await _ytdlp_json(f"ytsearch{n}:{query}"))      # YouTube sometimes answers without channel names
+        if sum(1 for t, _, _ in retry if t.channel) > sum(1 for t, _, _ in entries if t.channel):
+            entries = retry
     if not entries:
         raise YtError("No results")
     return entries
@@ -315,6 +342,21 @@ async def search_playlists(query: str, n: int = 12) -> list[dict]:
             continue
         out.append({"id": pid, "title": clean(str(e["title"])), "channel": clean(str(e.get("channel") or e.get("uploader") or "")),
                     "url": f"https://www.youtube.com/playlist?list={pid}"})
+    return out
+
+
+async def channel_releases(url: str, n: int = 40) -> list[dict]:
+    """The albums on an artist channel's Releases tab: [{id, title, channel, url}]. Empty on any trouble."""
+    try:
+        data = await _ytdlp_json(url.rstrip("/") + "/releases", n)
+    except YtError:
+        return []
+    out = []
+    for e in data.get("entries") or []:
+        pid = str(e.get("id") or "")
+        if pid.startswith("OLAK5uy") and e.get("title"):
+            out.append({"id": pid, "title": clean(str(e["title"])), "channel": clean(str(data.get("channel") or data.get("uploader") or "")),
+                        "url": f"https://www.youtube.com/playlist?list={pid}"})
     return out
 
 

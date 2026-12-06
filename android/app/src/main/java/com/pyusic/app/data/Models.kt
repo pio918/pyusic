@@ -38,6 +38,9 @@ data class DownloadProgress(val done: Int, val failed: Int, val total: Int, val 
 data class DownloadsInfo(val bytes: Long, val count: Int)
 
 /** A track kept offline, with the size of its file in bytes. */
+/** An album or playlist found by a search; [official] = the artist's own album. */
+data class PlaylistHit(val title: String, val channel: String, val url: String, val official: Boolean)
+
 data class DownloadedTrack(val track: Track, val bytes: Long)
 
 data class PlaylistContent(val title: String, val tracks: List<Track>, val stale: Boolean = false)

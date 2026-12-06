@@ -46,6 +46,24 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
     override suspend fun search(query: String) = tracksOf("search", query)
     override suspend fun radio(trackId: String) = tracksOf("radio", trackId)
 
+    override suspend fun searchPlaylists(query: String): List<PlaylistHit> = runCatching {
+        val a = call("search_playlists", query).getJSONArray("playlists")
+        List(a.length()) { a.getJSONObject(it).let { o -> PlaylistHit(o.optString("title"), o.optString("channel"), o.getString("url"), o.optBoolean("official")) } }
+    }.getOrDefault(emptyList())
+
+    override suspend fun searchOnline(): Boolean = withContext(io) {
+        JSONArray("[" + api.callAttr("setting", "search_online", "false").toString() + "]").getBoolean(0)
+    }
+
+    override suspend fun setSearchOnline(enabled: Boolean) {
+        withContext(io) { api.callAttr("set_setting", "search_online", enabled.toString()) }
+    }
+
+    private fun JSONObject.channels(): List<String> = optJSONArray("channels")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()
+    override suspend fun blockedChannels(): List<String> = call("channels_blocked").channels()
+    override suspend fun blockChannel(name: String): List<String> = call("channel_block", name).channels()
+    override suspend fun unblockChannel(name: String): List<String> = call("channel_unblock", name).channels()
+
     override suspend fun playlist(url: String): Result<PlaylistContent> {
         val r = call("playlist", url)
         return if (r.optBoolean("ok"))

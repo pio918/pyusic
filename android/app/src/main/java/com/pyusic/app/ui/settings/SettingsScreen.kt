@@ -72,6 +72,8 @@ fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Setting
     val busy by vm.busy.collectAsStateWithLifecycle()
     val genresOnline by vm.genresOnline.collectAsStateWithLifecycle()
     val exportDl by vm.exportDl.collectAsStateWithLifecycle()
+    val searchOnline by vm.searchOnline.collectAsStateWithLifecycle()
+    val blocked by vm.blocked.collectAsStateWithLifecycle()
     val appUpdate by vm.appUpdate.collectAsStateWithLifecycle()
     val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
@@ -148,6 +150,21 @@ fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Setting
                     Text(stringResource(R.string.set_export_note), style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.padding(horizontal = Dimens.Space8))
                     TuiButton(stringResource(R.string.set_export_now), { vm.exportNow(app::notify) }, enabled = info.count > 0)
                     TuiButton(stringResource(R.string.set_remove_all), vm::askRemoveAll, enabled = info.count > 0)
+                }
+            }
+            TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_search)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                    TuiCheckbox(searchOnline, vm::setSearchOnline, stringResource(R.string.set_search_online))
+                    Text(stringResource(R.string.set_search_online_note), style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.padding(horizontal = Dimens.Space8))
+                    if (blocked.isNotEmpty()) {
+                        Text(stringResource(R.string.set_hidden_channels), style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.padding(horizontal = Dimens.Space8))
+                        blocked.forEach { name ->
+                            Row(Modifier.fillMaxWidth().padding(horizontal = Dimens.Space8), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                                Text(name, style = MaterialTheme.pyusicText.body, modifier = Modifier.weight(1f), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                TuiButton(stringResource(R.string.set_hidden_show), { vm.unblock(name) })
+                            }
+                        }
+                    }
                 }
             }
             TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_stats)) {

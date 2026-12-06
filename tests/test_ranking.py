@@ -150,3 +150,39 @@ def test_facade_search_playlists(tmp_path, monkeypatch):
     def boom(url, flat, end): raise RuntimeError("network down")
     monkeypatch.setattr(api.yt, "_extractor", boom)
     assert json.loads(api.search_playlists("anything"))["playlists"] == []
+
+
+def test_channel_names_with_a_label_word_and_accents():
+    assert chan_name("EminemMusic") == "Eminem" and chan_name("Adele Official") == "Adele" and chan_name("Queen Records") == "Queen"
+    assert chan_name("Music") == "Music" and chan_name("TV") == "TV"                       # nothing left of the name: keep it
+    rows = [("Bocca Di Rosa", "Fabrizio De André", False, 186, True, 9), ("Bocca di rosa (cover)", "cisaraunome", False, 190, False, 9_000_000)]
+    assert rank(entries(rows), "Fabrizio De Andrè Bocca di rosa")[0].channel == "Fabrizio De André"      # accents do not matter
+
+
+def test_non_songs_dupes_and_live_go_down_without_an_artist_in_the_query():
+    rows = [
+        ("Master of Puppets (Remastered)", "Metallica", False, 516, True, 900), ("Master of Puppets (Remastered)", "Metallica", False, 516, True, 900),
+        ("Master of Puppets Cassette Review", "KEVIN", False, 334, False, 50), ("Master of Puppets", "SNL", False, 16, False, 70),
+        ("Metallica: Master of Puppets (Live in Cardiff)", "Metallica", False, 564, True, 500),
+        ("Master of Puppets (Lyrics)", "7clouds", False, 500, True, 800), ("Master of Puppets (Official Video)", "Metallica", False, 500, True, 800),
+    ]
+    out = titles(rank(entries(rows), "master of puppets"))
+    assert out.count("Master of Puppets (Remastered)") == 1                                 # same upload twice: once
+    assert out[0].startswith("Master of Puppets") and "Metallica" in [t.channel for t in rank(entries(rows), "master of puppets")][:2]
+    assert out.index("Master of Puppets Cassette Review") > out.index("Master of Puppets (Lyrics)")
+    assert out[-2:] != ["Master of Puppets (Official Video)", "Metallica: Master of Puppets (Live in Cardiff)"]
+
+
+def test_a_channel_named_like_the_song_is_not_the_artist():
+    rows = [("Back in Black", "Back in Black - Topic", True, 239, True, 10), ("AC/DC - Back In Black (Official 4K Video)", "AC/DC", False, 254, True, 900),
+            ("Back In Black (Live)", "AC/DC", False, 258, True, 100)]
+    assert rank(entries(rows), "back in black")[0].channel == "AC/DC"
+
+
+def test_official_albums_from_the_releases_tab():
+    from pyusic.core.ranking import official_albums
+    rel = [{"id": "OLAK5uy_1", "title": "Master of Puppets", "url": "u1"}, {"id": "OLAK5uy_2", "title": "Master of Puppets (Remastered Deluxe Box Set)", "url": "u2"},
+           {"id": "OLAK5uy_3", "title": "72 Seasons", "url": "u3"}]
+    out = official_albums(rel, "Metallica Master of Puppets", "Metallica", 3)
+    assert [o["id"] for o in out][0] == "OLAK5uy_1" and all(o["official"] for o in out) and "OLAK5uy_3" not in [o["id"] for o in out]
+    assert len(official_albums(rel, "metallica", "Metallica", 2)) == 2                        # only the artist: their albums

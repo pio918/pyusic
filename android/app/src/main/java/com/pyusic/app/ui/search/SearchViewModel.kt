@@ -5,8 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pyusic.app.AppGraph
 import com.pyusic.app.R
+import com.pyusic.app.data.PlaylistHit
 import com.pyusic.app.data.Track
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,7 +18,7 @@ import kotlinx.coroutines.launch
 sealed interface SearchState {
     data object Idle : SearchState
     data object Loading : SearchState
-    data class Results(val query: String, val tracks: List<Track>) : SearchState
+    data class Results(val query: String, val tracks: List<Track>, val albums: List<PlaylistHit> = emptyList()) : SearchState
     data class Error(val query: String, val message: String, val offline: Boolean = false) : SearchState
 }
 
@@ -55,8 +57,14 @@ class SearchViewModel : ViewModel() {
         }
         _state.value = SearchState.Loading
         job = viewModelScope.launch {
+            // albums and playlists load alongside the songs; they only fill in a section, never hold the songs back
+            val albums = async { repo.searchPlaylists(q) }
             repo.search(q)
-                .onSuccess { _state.value = SearchState.Results(q, it) }
+                .onSuccess {
+                    _state.value = SearchState.Results(q, it)
+                    val a = albums.await()
+                    (_state.value as? SearchState.Results)?.let { cur -> if (cur.query == q) _state.value = cur.copy(albums = a) }
+                }
                 .onFailure { _state.value = SearchState.Error(q, it.message ?: AppGraph.string(R.string.common_network_error), offline = !online()) }
         }
     }
