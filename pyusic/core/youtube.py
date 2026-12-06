@@ -223,6 +223,16 @@ def _track(e: dict) -> Track | None:
     return Track(e["id"], title, channel, int(e.get("duration") or 0), raw.endswith(" - Topic"))
 
 
+def _entries(data: dict) -> list[tuple[Track, bool, int]]:
+    """Search results with what ranking needs: (track, verified channel, views)."""
+    out = []
+    for e in data.get("entries") or []:
+        t = _track(e)
+        if t:
+            out.append((t, bool(e.get("channel_is_verified")), int(e.get("view_count") or 0)))
+    return out
+
+
 def _parse(data: dict) -> tuple[str, list[Track]]:
     entries = data.get("entries")
     if entries is None:  # a single video URL
@@ -269,11 +279,24 @@ def rank_results(tracks: list[Track], query: str) -> list[Track]:
     return sorted(tracks, key=lambda t: -score(t))   # sorted() is stable
 
 
-async def search(query: str, n: int = 30) -> list[Track]:
-    _, tracks = _parse(await _ytdlp_json(f"ytsearch{n}:{query}"))
+async def search_entries(query: str, n: int = 30) -> list[tuple[Track, bool, int]]:
+    entries = _entries(await _ytdlp_json(f"ytsearch{n}:{query}"))
+    if not entries:
+        raise YtError("No results")
+    return entries
+
+
+def ranked(entries, query: str, canonical=None, blocked=()) -> list[Track]:
+    from .ranking import rank
+    tracks = rank(entries, query, canonical, blocked)
     if not tracks:
         raise YtError("No results")
-    return rank_results(tracks, query)
+    return tracks
+
+
+async def search(query: str, n: int = 30, canonical=None, blocked=()) -> list[Track]:
+    """Best match first (see ranking.py). `canonical` = (artist, title) when known, `blocked` = channels the user hides."""
+    return ranked(await search_entries(query, n), query, canonical, blocked)
 
 
 async def radio(track_id: str, n: int = 50) -> list[Track]:

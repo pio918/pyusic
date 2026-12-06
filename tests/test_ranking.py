@@ -1,0 +1,91 @@
+"""Search ranking (core/ranking.py, core/canon.py): real YouTube results for 'crawling linkin park', recorded."""
+import json
+
+import pyusic.core.api as api
+from pyusic.core import canon
+from pyusic.core.ranking import chan_name, infer_artist, rank
+from pyusic.core.youtube import Track
+
+# (title, channel, topic, duration, verified, views)
+CRAWLING = [
+    ("Linkin Park - Crawling (Lyrics)", "Rizvscreation", False, 217, False, 1_735_510),
+    ("Linkin Park - Crawling (Audio)", "YOUMUSIC", False, 217, True, 2_377_922),
+    ("Crawling [Official HD Music Video] - Linkin Park", "Linkin Park", False, 217, True, 500_754_987),
+    ("Crawling [Official One More Light Live] - Linkin Park", "Linkin Park", False, 187, True, 63_084_132),
+    ("Linkin Park - Crawling (Live In Texas)", "Linkin Park", False, 221, True, 4_286_758),
+    ("Crawling", "Linkin Park", True, 210, True, 1_781_909),
+    ("Linkin Park - Crawling / Lyrics", "riot wav", False, 210, False, 735_735),
+    ("Linkin Park", "Linkin Park", False, 95, True, 900_000),                 # the artist, not a song
+    ("Linkin Park - Crawling (Ultimate Mashup)", "oyqea LLC.", False, 363, False, 229_064),
+    ("Linkin Park Greatest Hits Full Album", "Some Mixer", False, 4261, False, 5_000_000),
+    ("Linkin Park - Crawling (live stream)", "Streamer", False, 0, False, 0),
+]
+
+
+def entries(rows=CRAWLING):
+    return [(Track(f"id{i}", t, ch, d, top), v, views) for i, (t, ch, top, d, v, views) in enumerate(rows)]
+
+
+def titles(tracks):
+    return [t.title for t in tracks]
+
+
+def test_artist_channel_first_and_reposts_below():
+    out = rank(entries(), "crawling linkin park")
+    assert out[0].topic and out[0].title == "Crawling"                       # the official Topic audio
+    assert {t.channel for t in out[:4]} == {"Linkin Park"}                  # artist's own uploads fill the top
+    assert out.index(next(t for t in out if t.channel == "Rizvscreation")) >= 5
+    assert out[-1].duration == 0 or out[-1].title.startswith("Linkin Park Greatest") or out[-1].title == "Linkin Park"
+
+
+def test_artist_page_and_compilations_go_to_the_bottom():
+    out = titles(rank(entries(), "crawling linkin park"))
+    assert out.index("Linkin Park") > out.index("Linkin Park - Crawling (Lyrics)")           # the artist is not a song
+    assert out.index("Linkin Park Greatest Hits Full Album") > out.index("Linkin Park - Crawling (Lyrics)")
+    assert len(out) == len(CRAWLING)                                                        # nothing is dropped
+
+
+def test_infer_artist_from_verified_or_topic_channels_in_the_query():
+    assert infer_artist(entries(), "crawling linkin park") == "Linkin Park"
+    assert infer_artist(entries(), "crawling") == ""                                        # the query does not name an artist
+    assert chan_name("LinkinParkVEVO") == "LinkinPark" and chan_name("Queen Official") == "Queen"
+
+
+def test_canonical_artist_helps_when_the_query_has_no_artist():
+    out = rank(entries(), "crawling", canonical=("Linkin Park", "Crawling"))
+    assert out[0].channel == "Linkin Park" and out[0].topic
+    plain = rank(entries(), "crawling")                                                     # without it: still sane, fewer boosts
+    assert plain[0].title in {"Crawling", "Crawling [Official HD Music Video] - Linkin Park"}
+
+
+def test_penalties_apply_only_when_not_asked_for():
+    rows = [("Song (Live)", "Band", False, 200, True, 10), ("Song", "Band", False, 200, True, 10)]
+    assert titles(rank(entries(rows), "band song")) == ["Song", "Song (Live)"]
+    assert titles(rank(entries(rows[:1] + rows[1:]), "band song live"))[0] == "Song (Live)"
+
+
+def test_blocked_channels_are_hidden():
+    out = rank(entries(), "crawling linkin park", blocked=["riot wav", "YOUMUSIC"])
+    assert all(t.channel not in ("riot wav", "YOUMUSIC") for t in out) and len(out) == len(CRAWLING) - 2
+
+
+def test_canon_lookup_accepts_only_a_good_match(monkeypatch):
+    canon._cache.clear()
+    res = {"results": [{"artistName": "Linkin Park", "trackName": "Crawling"}]}
+    assert canon.lookup("crawling linkin park", fetch=lambda u: res) == ("Linkin Park", "Crawling")
+    other = {"results": [{"artistName": "Somebody", "trackName": "Unrelated Song"}]}
+    assert canon.lookup("crawling linkin park x", fetch=lambda u: other) is None
+    assert canon.lookup("ab", fetch=lambda u: res) is None                                   # too short to be worth a request
+
+
+def test_facade_search_uses_ranking_and_blocklist(tmp_path, monkeypatch):
+    monkeypatch.setattr(api.ytdlp_api, "version", lambda: "b")
+    api.init(str(tmp_path / "files" / "config"), str(tmp_path / "cache"))
+    raw = {"entries": [{"id": f"id{i}", "title": t, "channel": ch + (" - Topic" if top else ""), "duration": d,
+                        "channel_is_verified": v, "view_count": views} for i, (t, ch, top, d, v, views) in enumerate(CRAWLING)]}
+    monkeypatch.setattr(api.yt, "_extractor", lambda url, flat, end: raw)
+    r = json.loads(api.search("crawling linkin park"))
+    assert r["ok"] and r["tracks"][0]["title"] == "Crawling" and r["tracks"][0]["topic"] is True
+    api._s().settings["blocked_channels"] = ["Rizvscreation"]
+    r = json.loads(api.search("crawling linkin park"))
+    assert all(t["channel"] != "Rizvscreation" for t in r["tracks"])

@@ -19,6 +19,7 @@ from . import stats as st
 from . import youtube as yt
 from . import ytdlp_api
 from . import ytdlp_update
+from .canon import lookup as canon_lookup
 from .download import Downloads
 from .reasons import describe_error, is_permanent
 from .youtube import ResolveCache, Store, Track, YtError
@@ -82,10 +83,26 @@ def _err(e: Exception) -> str:
 # ---- catalog ----
 
 def search(query: str, n: int = 30) -> str:
+    """Best match first: the artist's own channel, then the rest. With the opt-in `search_online`, the song the text
+    means is looked up online in parallel (only the typed text is sent) and sharpens the order."""
+    s = _s()
+    blocked = s.settings.get("blocked_channels", [])
     try:
-        return _ok(tracks=_tracks(_run(yt.search(query, n))))
+        if s.settings.get("search_online", False):
+            return _ok(tracks=_tracks(_run(_search_online(query, n, blocked))))
+        return _ok(tracks=_tracks(_run(yt.search(query, n, None, blocked))))
     except YtError as e:
         return _err(e)
+
+
+async def _search_online(query: str, n: int, blocked) -> list[Track]:
+    canon = asyncio.create_task(asyncio.to_thread(canon_lookup, query))
+    entries = await yt.search_entries(query, n)
+    try:
+        found = await asyncio.wait_for(canon, 3)       # the hint must never hold the results back for long
+    except Exception:  # noqa: BLE001 - timeout or network trouble: rank without it
+        found = None
+    return yt.ranked(entries, query, found, blocked)
 
 
 def radio(track_id: str, n: int = 50) -> str:
