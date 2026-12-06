@@ -127,3 +127,41 @@ poteva sovrapporsi a un'estrazione in corso; stringhe italiane delle notifiche d
 - Download: opzione "Salva i download anche nella cartella Download" (attiva di default) e pulsante per copiare quelli già presenti, in `Download/Pyusic/<titolo>.<ext>`
   via MediaStore (Android 10+). La riproduzione usa sempre la copia privata.
 - Non provato sul telefono (non collegato): export, controllo aggiornamenti e installazione. Da fare con `/android-verify`.
+
+## Feedback del 2026-12-06: obiettivi e ordine
+
+Principio: i problemi che dipendono da dp e scala del testo, non dal rapporto d'aspetto. Il rapporto conta poco in Compose; contano la larghezza in dp
+(320 .. 1000+), la scala del carattere di sistema (fino a 2.0), la densità/dimensione schermo, i ritagli (notch) e l'orientamento. L'elenco di
+dispositivi si riduce a una matrice di prova (sotto), non a una variante per modello. Le tabelle iPhone/iPad non servono: l'app è solo Android.
+
+### A. Layout adattivo (bug: scritte sovrapposte)
+- A1 Audit: matrice di prova sul telefono con `adb shell wm size` / `wm density` e `settings put system font_scale`, poi ripristino.
+  Larghezze dp: 320, 360, 411, 600 (tablet verticale), 840 (pieghevole aperto). Font: 1.0, 1.3, 2.0. Orientamento: verticale e orizzontale.
+- A2 Correzioni: righe flessibili (`weight`, `maxLines` + ellissi, niente larghezze fisse), altezze minime e non fisse, testi che vanno a capo; barra in basso con 5 voci
+  che regge font 2.0 (etichette corte, 1 riga). Nessun testo sovrapposto in nessuna cella della matrice.
+- A3 Schermi larghi (>= 600 dp): navigazione laterale al posto della barra, contenuto con larghezza massima, Home/Libreria a due colonne. `WindowSizeClass`.
+- A4 Orizzontale: lettore a due colonne (copertina e comandi), mini player compatto.
+
+### B. Ricerca migliore
+- B1 Risultato canonico: una ricerca esterna gratuita (iTunes Search, già usato per i generi; MusicBrainz come riserva, nessuna chiave) dice artista e titolo
+  veri ("Crawling" di Linkin Park). Si alzano i risultati dal canale dell'artista, `- Topic`, VEVO, canale verificato; si abbassano repost, lyric video, cover, karaoke.
+  Sono inviati solo il testo cercato e il nome dell'artista (opt-in, come per i generi).
+- B2 Filtro dei risultati che non sono brani: la pagina dell'artista, i canali, gli elementi senza durata o con titolo uguale al canale.
+- B3 Album e playlist nei risultati: sezione "Album" sopra o accanto ai brani (per "guns and roses use your illusion" l'album completo). Fonte dei brani:
+  le playlist ufficiali "Album - Artista" di YouTube (si riproducono subito); il servizio esterno serve solo per riconoscere l'album e ordinare le tracce.
+  Richiede un nuovo tipo di risultato nella UI.
+
+### C. Identità dell'artista e statistiche
+- C1 `artist_of` per i repost: se il canale non è ufficiale e il titolo dice "Artista - Brano", l'artista è quello del titolo; poi, se c'è, l'artista canonico di B1
+  (messo in cache). Aggiornamento di `stats.VERSION`: gli aggregati si ricostruiscono dal registro.
+- C2 Mai "?" in classifica: il valore vuoto diventa "Artista sconosciuto" (tradotto) ed è escluso da top artisti e suggerimenti.
+- C3 Canali da non vedere: elenco "non suggerire questo canale" (menu del brano, backup incluso) che vale per Discover, Home e risultati di ricerca;
+  più un'euristica per i canali di repost evidenti.
+
+### D. Terzo stile "Classico" (player tradizionale)
+- Accanto a Pure e Soft: tipografia di sistema (sans), icone piene per i comandi, copertine grandi, barre e schede Material. È un'eccezione voluta alla regola "stile TUI"
+  di CLAUDE.md (valida per Pure e Soft). Va costruito sul layout adattivo di A (se no si rifanno le correzioni due volte). Tema e lingua restano indipendenti.
+
+### Ordine consigliato
+1. B1, B2, C1, C2 (core Python, si provano con i test senza telefono). 2. A (serve il telefono collegato). 3. C3, B3. 4. D.
+Prima di tutto: provare sul telefono ciò che è già pronto (export in Download, aggiornamento app) e pubblicare la v0.2.
