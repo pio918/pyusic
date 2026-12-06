@@ -71,7 +71,7 @@ fun StatusView(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Dimens.Space12, Alignment.CenterVertically),
     ) {
-        Text(glyph, style = MaterialTheme.pyusicText.glyphLarge, color = tint, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+        com.pyusic.app.ui.classic.GlyphText(if (com.pyusic.app.ui.theme.isClassicStyle() && kind == StatusKind.Empty) Glyphs.QUEUE else glyph, MaterialTheme.pyusicText.glyphLarge, tint)
         if (title != null) Text(title, style = MaterialTheme.pyusicText.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
         Text(message, style = MaterialTheme.pyusicText.body, color = colors.dim, textAlign = TextAlign.Center)
         if (actionLabel != null && onAction != null) {

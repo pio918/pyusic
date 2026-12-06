@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.pyusic.app.ui.theme.Dimens
 import com.pyusic.app.ui.theme.pyusic
 import com.pyusic.app.ui.theme.pyusicText
@@ -45,7 +46,11 @@ fun TuiGlyphButton(
             .semantics { this.contentDescription = contentDescription; selected = active },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        val icon = if (com.pyusic.app.ui.theme.isClassicStyle()) com.pyusic.app.ui.classic.classicIconFor(glyph) else null
+        if (icon != null) {
+            com.pyusic.app.ui.classic.ClassicIconView(icon, tint, Modifier.clearAndSetSemantics { }, 24.dp)
+            if (badge != null) Text(badge, style = style, color = tint, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+        } else Text(
             glyph + (badge ?: ""),
             style = style,
             color = tint,

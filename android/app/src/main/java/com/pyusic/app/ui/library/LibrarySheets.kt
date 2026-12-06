@@ -136,13 +136,13 @@ private fun NameForm(initial: String, action: String, busy: Boolean, onSubmit: (
 @Composable
 private fun LinkForm(busy: Boolean, onSubmit: (url: String, name: String, setError: (String) -> Unit) -> Unit) {
     val clipboard = LocalClipboardManager.current
-    var url by remember { mutableStateOf(clipboard.getText()?.text?.trim()?.takeIf { LibraryViewModel.isYouTube(it) } ?: "") }
+    var url by remember { mutableStateOf(clipboard.getText()?.text?.trim()?.takeIf { LibraryViewModel.isYouTube(it) || LibraryViewModel.isSpotify(it) } ?: "") }
     var name by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val invalid = stringResource(R.string.lib_link_invalid)
     fun submit() {
         if (busy) return
-        if (!LibraryViewModel.isYouTube(url)) error = invalid else onSubmit(url, name) { error = it }
+        if (!LibraryViewModel.isYouTube(url) && !LibraryViewModel.isSpotify(url)) error = invalid else onSubmit(url, name) { error = it }
     }
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
         TuiTextField(

@@ -178,3 +178,9 @@ cancellare i backup `pyusic-before-update-*.json` dopo un aggiornamento riuscito
 - A layout adattivo, B ricerca (canale ufficiale/verificato + brano esatto in prima o seconda posizione), C identita' artista nelle statistiche e "nascondi canale", D stile Classico: fatti, in un solo aggiornamento.
 - Collaudo ricerca con criterio rigoroso (canale ufficiale/verificato E brano giusto nei primi due): 23/27 su 9 artisti scelti a caso. Limiti noti: musica classica (il "canale ufficiale" e' di orchestre ed etichette, non del compositore) e titoli ambigui senza artista ("So What": prima P!nk, poi Miles Davis).
 - Matrice su telefono reale: larghezza 320 dp, testo al 200%, orizzontale con barra laterale e lettore a due colonne: nessuna sovrapposizione.
+
+## Import da Spotify (2026-12-06)
+
+- Fonte: pagina pubblica `embed` di Spotify (nessun account, nessuna chiave; si invia solo l'id). Limite: 100 brani per lista, segnalato all'utente. Playlist private o rimosse non si leggono.
+- Abbinamento: per ogni brano ricerca "primo artista + titolo"; vince il canale dell'artista (o Topic) con durata entro 45 s da Spotify, poi qualsiasi upload entro 15 s, altrimenti il primo risultato segnato "versione incerta".
+- Prova: Today's Top Hits 49/50 (sul telefono), Nevermind 13/13 tutti dal canale Nirvana. Core: `pyusic/core/spotify.py`, test in `tests/test_spotify.py`.

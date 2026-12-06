@@ -85,7 +85,7 @@ private fun Section(id: String, title: String, asRows: Boolean, vm: HomeViewMode
     val colors = MaterialTheme.pyusic
     Column(Modifier.padding(bottom = Dimens.Space16)) {
         Row(Modifier.fillMaxWidth().padding(start = Dimens.ScreenMargin, end = Dimens.Space4), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.pyusicText.rowTitle, color = colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(title, style = MaterialTheme.pyusicText.rowTitle, fontWeight = if (com.pyusic.app.ui.theme.isClassicStyle()) androidx.compose.ui.text.font.FontWeight.Bold else null, color = if (com.pyusic.app.ui.theme.isClassicStyle()) MaterialTheme.colorScheme.onBackground else colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             TuiGlyphButton(
                 if (asRows) Glyphs.SHUFFLE else Glyphs.QUEUE,
                 stringResource(if (asRows) R.string.home_show_carousel else R.string.home_show_rows),

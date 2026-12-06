@@ -49,13 +49,13 @@
     <string name="lib_sheet_link_title">Add link</string>
     <string name="lib_name_placeholder">Name</string>
     <string name="lib_name_optional">Name (optional)</string>
-    <string name="lib_link_placeholder">YouTube link</string>
+    <string name="lib_link_placeholder">YouTube or Spotify link</string>
     <string name="lib_create">Create</string>
     <string name="lib_rename">Rename</string>
     <string name="lib_add">Add</string>
     <string name="lib_paste">Paste</string>
     <string name="lib_name_error">Couldn\'t save this name. Is it empty or already used?</string>
-    <string name="lib_link_invalid">Not a valid YouTube link</string>
+    <string name="lib_link_invalid">Not a valid YouTube or Spotify link</string>
     <string name="lib_link_unreachable">Couldn\'t reach this playlist</string>
     <string name="lib_video_title">YouTube video (%1$s)</string>
     <string name="lib_more_actions">More actions for %1$s</string>
@@ -260,4 +260,22 @@
     <string name="set_genres_note">Finds the genre of each artist you listen to, from iTunes and MusicBrainz. Only artist names are sent: no account, no listening history, no times. Results are saved on this device. Off by default.</string>
     <string name="stats_genres_off">Genres are off. Turn on "Look up genres online" in Settings to see them here.</string>
     <string name="stats_genre_unknown">Unknown</string>
+    <string name="sp_title">Import from Spotify</string>
+    <string name="sp_reading">Reading the Spotify list…</string>
+    <string name="sp_matching">Finding songs on YouTube: %1$d of %2$d</string>
+    <string name="sp_done">Playlist saved: %1$d of %2$d songs found</string>
+    <string name="sp_failed">Couldn\'t read this Spotify link. It must be a public playlist or album.</string>
+    <string name="sp_cancel">Cancel</string>
+    <string name="sp_close">Close</string>
+    <string name="sp_open">Open playlist</string>
+    <string name="sp_progress_cd">Import progress, %1$d percent</string>
+    <plurals name="sp_unsure">
+        <item quantity="one">%1$d song may be a different version</item>
+        <item quantity="other">%1$d songs may be a different version</item>
+    </plurals>
+    <plurals name="sp_missing">
+        <item quantity="one">%1$d song was not found</item>
+        <item quantity="other">%1$d songs were not found</item>
+    </plurals>
+    <string name="sp_limit">Spotify shares at most 100 songs per list: longer lists are cut at 100.</string>
 </resources>

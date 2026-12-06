@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -41,6 +42,23 @@ fun TuiPanel(
     val cut = MaterialTheme.colorScheme.background
     val titleStyle = MaterialTheme.pyusicText.panelTitle
     val hasHeader = title != null || subtitle != null
+    if (com.pyusic.app.ui.theme.isClassicStyle()) {
+        // classic: tonal card with a soft shadow, bold title inside, no border
+        val shape = pyusicShape(16.dp)
+        var card = Modifier.shadow(2.dp, shape).background(colors.panel, shape)
+        if (focused) card = card.border(Dimens.FocusBorder, colors.accent, shape)
+        if (onClick != null) card = card.clip(shape).clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null, onClick = onClick)
+        Box(modifier.then(card)) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                if (hasHeader) Row(Modifier.padding(bottom = 8.dp)) {
+                    if (title != null) Text(title, style = titleStyle, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = if (focused) colors.accent else MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (subtitle != null) Text(subtitle, style = titleStyle, color = colors.dim, maxLines = 1)
+                }
+                content()
+            }
+        }
+        return
+    }
     if (isSoftStyle()) {
         // soft: filled rounded card, thin tonal border, title inside (no cut line)
         val shape = pyusicShape(14.dp)

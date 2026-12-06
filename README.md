@@ -32,6 +32,7 @@ code base and one `library.json` format. Hobby project for personal use: not for
 - **Backup**: export or import everything (playlists, favorites, settings, statistics) as one JSON file, then keep it wherever you like. "Delete all data" wipes the app, with two confirmations.
 - Three looks, **Pure** (sharp TUI), **Soft** (rounded, filled) and **Classic** (traditional player: system font, plain headers), six themes, English and Italian.
 - Adaptive layout: side navigation and a two-column player on tablets and in landscape, large text sizes supported.
+- Import a public Spotify playlist or album (paste the link in "Add link"): each song is found on YouTube and saved as a local playlist, with a progress screen. Spotify shares at most 100 songs per list.
 - Search puts the artist's official channel and the exact song first, lists albums, and can hide channels you do not want.
 
 ![Pure and Soft styles, Latte theme, Search, Settings, Statistics](docs/screens/android-more.png)

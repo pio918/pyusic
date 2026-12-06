@@ -108,7 +108,7 @@ fun SearchScreen(actions: TrackActions, onOpenPlaylist: (String, String) -> Unit
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(Dimens.Space8),
                                     ) {
-                                        Text(Glyphs.SEARCH, style = MaterialTheme.pyusicText.body, color = colors.dim)
+                                        com.pyusic.app.ui.classic.GlyphText(Glyphs.SEARCH, MaterialTheme.pyusicText.body, colors.dim)
                                         Text(h, style = MaterialTheme.pyusicText.body, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     TuiGlyphButton(Glyphs.CLEAR, removeCd, onClick = { vm.removeFromHistory(h) })
@@ -143,7 +143,7 @@ fun SearchScreen(actions: TrackActions, onOpenPlaylist: (String, String) -> Unit
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(Dimens.Space8),
                                 ) {
-                                    Text(if (a.official) Glyphs.FAV_ON else Glyphs.QUEUE, style = MaterialTheme.pyusicText.body, color = colors.accent,
+                                    com.pyusic.app.ui.classic.GlyphText(if (a.official) Glyphs.FAV_ON else Glyphs.QUEUE, MaterialTheme.pyusicText.body, colors.accent,
                                         modifier = Modifier.padding(start = Dimens.Space8))
                                     Column(Modifier.weight(1f)) {
                                         Text(a.title, style = MaterialTheme.pyusicText.rowTitle, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -24,6 +24,12 @@ interface PyusicRepository {
     suspend fun playlists(): List<PlaylistRef>
     suspend fun addPlaylist(name: String, url: String)
 
+    // ---- Spotify import ----
+    /** Blocking until the playlist is saved: run it in its own coroutine and poll [spotifyProgress]. Result = final progress. */
+    suspend fun spotifyImport(link: String, name: String): Result<SpotifyProgress>
+    suspend fun spotifyProgress(): SpotifyProgress
+    suspend fun spotifyCancel()
+
     // ---- local playlists (made in the app) ----
     suspend fun createPlaylist(name: String): Result<Int>
     /** [kind] collage (re-rolls the random pick) | track ([ref] = track id) | file ([ref] = saved file name) | none. */

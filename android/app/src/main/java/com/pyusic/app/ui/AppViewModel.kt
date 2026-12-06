@@ -30,6 +30,22 @@ class AppViewModel : ViewModel(), TrackActions {
 
     val tab = MutableStateFlow(Tab.Home)
     val detail = MutableStateFlow<Detail?>(null)
+
+    /** Tab to return to when the detail page was opened from somewhere else (a search result); null = back to the Library list. */
+    val detailFrom = MutableStateFlow<Tab?>(null)
+
+    /** Opens a remote playlist or album found in the search: shown on the Library tab, Back returns to the search. */
+    fun openFromSearch(name: String, url: String) {
+        detail.value = Detail(name, url)
+        detailFrom.value = Tab.Search
+        tab.value = Tab.Library
+    }
+
+    fun closeDetail() {
+        detail.value = null
+        detailFrom.value?.let { tab.value = it }
+        detailFrom.value = null
+    }
     val nowPlayingOpen = MutableStateFlow(false)
 
     private val _messages = Channel<UiMessage>(Channel.BUFFERED)
@@ -258,6 +274,7 @@ class AppViewModel : ViewModel(), TrackActions {
     }
 
     fun selectTab(t: Tab) {
+        detailFrom.value = null
         if (t == tab.value && t == Tab.Library) detail.value = null
         tab.value = t
     }

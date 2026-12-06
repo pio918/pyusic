@@ -93,14 +93,16 @@ fun CoverImage(
     }
     val z = if (topic || !showFallback) 1f else 4f / 3f
     val colors = MaterialTheme.pyusic
-    val shape = shape ?: pyusicShape((size / 8).coerceIn(4.dp, 14.dp))          // sharp in the pure style, rounded in the soft one
+    val classic = com.pyusic.app.ui.theme.isClassicStyle()
+    val shape = shape ?: if (classic) androidx.compose.foundation.shape.RoundedCornerShape((size / 10).coerceIn(6.dp, 24.dp)) else pyusicShape((size / 8).coerceIn(4.dp, 14.dp))          // sharp in the pure style, rounded in the soft one
     Box(
-        modifier.size(size).clip(shape).background(colors.panelDark).border(1.dp, colors.frame, shape).alpha(if (dimmed) 0.4f else 1f),
+        modifier.size(size).clip(shape).background(colors.panelDark).let { if (classic) it else it.border(1.dp, colors.frame, shape) }.alpha(if (dimmed) 0.4f else 1f),
         contentAlignment = Alignment.Center,
     ) {
         if (failed) {
             Text(Glyphs.ERROR, style = MaterialTheme.pyusicText.body, color = colors.dim, textAlign = TextAlign.Center, modifier = Modifier.clearAndSetSemantics { })
         } else {
+            if (!classic) {
             // four rows of blocks: the font size is size/4.6 (in dp), a block is 0.6 em wide
             val fontDp = size.value / 4.6f
             val cols = (size.value / (fontDp * 0.6f)).toInt().coerceAtLeast(1)
@@ -111,6 +113,7 @@ fun CoverImage(
                 style = MaterialTheme.pyusicText.rowSub.copy(fontSize = fs, lineHeight = fs * 1.1f),
                 modifier = Modifier.clearAndSetSemantics { },
             )
+            }
             AsyncImage(
                 model = request,
                 contentDescription = null,

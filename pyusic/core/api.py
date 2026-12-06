@@ -15,6 +15,7 @@ from . import backup as bk
 from . import discover as disc
 from . import genres as gn
 from . import localplaylist as lp
+from . import spotify as sp
 from . import stats as st
 from . import youtube as yt
 from . import ytdlp_api
@@ -31,6 +32,8 @@ _downloads: Downloads | None = None
 _ytdlp_dir = ""
 _dl_progress = {"done": 0, "failed": 0, "total": 0, "running": False}
 _cache = ResolveCache()
+_sp_job: dict = {"state": "idle"}
+_sp_cancel = False
 
 
 def init(config_dir: str, cache_dir: str) -> str:
@@ -552,3 +555,72 @@ def genres_set(artist: str, genre: str) -> str:
         return _ok(genre=_genres.set_manual(artist, genre))
     except ValueError as e:
         return _err(e)
+
+
+# ---- Spotify import ----
+
+def spotify_check(text: str) -> str:
+    """Is this a Spotify playlist/album link? -> {spotify: bool}."""
+    return _ok(spotify=sp.is_spotify_link(text))
+
+
+def spotify_import(text: str, name: str = "", workers: int = 3) -> str:
+    """Blocking (run it on a worker thread; poll spotify_progress() from another). Reads the Spotify list, finds each
+    track on YouTube (first good result of a normal search) and saves them as a new local playlist. Cancel with
+    spotify_cancel(): what was found so far is still saved."""
+    global _sp_job, _sp_cancel
+    from concurrent.futures import ThreadPoolExecutor
+    ref = sp.parse_url(text)
+    if ref is None:
+        return _err(ValueError("not a Spotify link"))
+    _sp_cancel = False
+    _sp_job = {"state": "reading", "done": 0, "total": 0, "found": 0, "name": name.strip()}
+    try:
+        data = sp.fetch(*ref)
+    except Exception as e:      # network, private list, changed page: one message for the UI
+        _sp_job = {"state": "failed", "error": str(e) or type(e).__name__}
+        return _err(e)
+    blocked = _s().settings.get("blocked_channels", [])
+    total = len(data.tracks)
+    _sp_job.update(state="matching", total=total, name=_sp_job["name"] or data.name)
+    results: list[tuple[Track | None, bool]] = [(None, False)] * total
+
+    def work(i: int) -> None:
+        if _sp_cancel:
+            return
+        wanted = data.tracks[i]
+        try:
+            found = _run(yt.search(wanted.query, 8, None, blocked))
+        except Exception:       # one bad search must not stop the rest
+            found = []
+        results[i] = sp.pick(wanted, found)
+        _sp_job["done"] += 1
+        _sp_job["found"] += 1 if results[i][0] else 0
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        list(pool.map(work, range(total)))
+    picked = [(i, t, sure) for i, (t, sure) in enumerate(results) if t is not None]
+    if not picked:
+        _sp_job = {"state": "failed", "error": "no track found"}
+        return _err(ValueError("no track found"))
+    try:
+        index = lp.create(_s(), _sp_job["name"])
+        lp.add_tracks(_s(), index, [t for _, t, _ in picked])
+    except ValueError as e:
+        _sp_job = {"state": "failed", "error": str(e)}
+        return _err(e)
+    missing = [data.tracks[i].query for i, (t, _) in enumerate(results) if t is None]
+    unsure = [data.tracks[i].query for i, _, sure in picked if not sure]
+    _sp_job = {"state": "done", "done": total, "total": total, "found": len(picked), "name": _sp_job["name"],
+               "index": index, "missing": missing, "unsure": unsure, "cancelled": _sp_cancel,
+               "limited": total >= sp.EMBED_LIMIT}
+    return _ok(**{k: v for k, v in _sp_job.items() if k != "state"})
+
+
+def spotify_progress() -> str:
+    return _ok(**_sp_job)
+
+
+def spotify_cancel() -> None:
+    global _sp_cancel
+    _sp_cancel = True

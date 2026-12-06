@@ -44,10 +44,7 @@ fun StreamModeSheet(visible: Boolean, streamMode: String, onStreamMode: (String)
                     .clickable(role = Role.RadioButton) { onStreamMode(mode); onDismiss() },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    if (on) Glyphs.RADIO_ON else Glyphs.RADIO_OFF, style = MaterialTheme.pyusicText.body,
-                    color = if (on) colors.accent else colors.dim, modifier = Modifier.clearAndSetSemantics { },
-                )
+                com.pyusic.app.ui.classic.GlyphText(if (on) Glyphs.RADIO_ON else Glyphs.RADIO_OFF, MaterialTheme.pyusicText.body, if (on) colors.accent else colors.dim)
                 Spacer(Modifier.width(Dimens.Space12))
                 Column(Modifier.padding(vertical = Dimens.Space8)) {
                     Text(stringResource(label), style = MaterialTheme.pyusicText.rowTitle)

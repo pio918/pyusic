@@ -35,6 +35,19 @@ data class YtdlpStatus(
 )
 
 data class DownloadProgress(val done: Int, val failed: Int, val total: Int, val running: Boolean)
+/** Progress of a Spotify import ([state]: reading | matching | done | failed). */
+data class SpotifyProgress(
+    val state: String, val done: Int = 0, val total: Int = 0, val found: Int = 0, val name: String = "",
+    val index: Int = -1, val missing: List<String> = emptyList(), val unsure: List<String> = emptyList(), val error: String = "", val limited: Boolean = false,
+) {
+    /** 0..100 for the progress screen: reading counts as 0, finished as 100. */
+    val percent: Int get() = when {
+        state == "done" -> 100
+        total <= 0 -> 0
+        else -> (done * 100 / total).coerceIn(0, 99)
+    }
+}
+
 data class DownloadsInfo(val bytes: Long, val count: Int)
 
 /** A track kept offline, with the size of its file in bytes. */

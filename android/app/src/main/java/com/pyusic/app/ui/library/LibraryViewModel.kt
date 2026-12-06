@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pyusic.app.AppGraph
 import com.pyusic.app.R
+import com.pyusic.app.data.SpotifyProgress
 import com.pyusic.app.data.PlaylistRef
 import com.pyusic.app.data.Track
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +59,33 @@ class LibraryViewModel : ViewModel() {
     private val _busy = MutableStateFlow(false)
     /** True while a link or a new name is being saved (the sheet shows a loading button). */
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    /** The Spotify import screen: null = hidden. */
+    private val _import = MutableStateFlow<SpotifyProgress?>(null)
+    val importState: StateFlow<SpotifyProgress?> = _import.asStateFlow()
+    private var importJob: kotlinx.coroutines.Job? = null
+
+    /** Reads a Spotify playlist/album, finds each song on YouTube and saves a local playlist, showing 0..100%. */
+    private fun startImport(link: String, name: String) {
+        _sheet.value = LibrarySheet.None
+        _import.value = SpotifyProgress("reading")
+        importJob = viewModelScope.launch {
+            val poll = launch {
+                while (true) {
+                    kotlinx.coroutines.delay(400)
+                    val p = runCatching { repo.spotifyProgress() }.getOrNull()
+                    if (p != null && (p.state == "reading" || p.state == "matching")) _import.value = p
+                }
+            }
+            val r = repo.spotifyImport(link, name)
+            poll.cancel()
+            _import.value = r.getOrNull() ?: SpotifyProgress("failed", error = r.exceptionOrNull()?.message.orEmpty())
+            refresh()
+        }
+    }
+
+    fun cancelImport() { viewModelScope.launch { repo.spotifyCancel() } }
+    fun closeImport() { _import.value = null }
 
     init {
         refresh(); loadDiscover(false)
@@ -137,6 +165,7 @@ class LibraryViewModel : ViewModel() {
     /** Playlist URL -> saved (name proposed from the title when blank); a single video -> returned to play. */
     fun add(url: String, name: String, onDone: (AddResult) -> Unit) {
         val u = url.trim()
+        if (isSpotify(u)) { startImport(u, name.trim()); return }
         _busy.value = true
         viewModelScope.launch {
             val video = videoId(u)
@@ -191,6 +220,7 @@ class LibraryViewModel : ViewModel() {
 
     companion object {
         const val DISCOVER_SHOWN = 10
+        fun isSpotify(u: String) = Regex("""open\.spotify\.com/(?:intl-[a-z-]+/)?(?:playlist|album)/|spotify:(?:playlist|album):""", RegexOption.IGNORE_CASE).containsMatchIn(u)
         fun isYouTube(u: String) = Regex("""youtube\.com/|youtu\.be/""", RegexOption.IGNORE_CASE).containsMatchIn(u)
         fun videoId(u: String): String? =
             Regex("""(?:youtu\.be/|[?&]v=|/shorts/)([\w-]{11})""").find(u)?.groupValues?.get(1)

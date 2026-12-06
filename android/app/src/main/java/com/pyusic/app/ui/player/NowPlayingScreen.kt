@@ -17,7 +17,9 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -136,7 +138,7 @@ fun NowPlayingScreen(
             // header: panel title, menu, collapse
             Row(Modifier.fillMaxWidth().height(Dimens.HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "┌ " + stringResource(R.string.sb_now_playing_title) + " ┐", style = MaterialTheme.pyusicText.panelTitle, color = colors.dim,
+                    (if (com.pyusic.app.ui.theme.isClassicStyle()) "" else "┌ ") + stringResource(R.string.sb_now_playing_title) + (if (com.pyusic.app.ui.theme.isClassicStyle()) "" else " ┐"), style = MaterialTheme.pyusicText.panelTitle, color = colors.dim,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 Box {
@@ -158,7 +160,7 @@ fun NowPlayingScreen(
                 // landscape / wide: cover on the left, title, seek bar and controls on the right (scrolls if the window is short)
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.Space24)) {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        CoverImage(track, minOf(maxWidth, maxHeight, Dimens.NowPlayingMaxCover), dimmed = track.dead)
+                        CoverImage(track, minOf(maxWidth, maxHeight, Dimens.NowPlayingMaxCover), modifier = classicCoverShadow(), dimmed = track.dead)
                     }
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) { controls() }
                 }
@@ -166,7 +168,7 @@ fun NowPlayingScreen(
                 // cover takes the flexible space: square, up to 360 dp, never below 200 dp
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val side = minOf(maxWidth, maxHeight, Dimens.NowPlayingMaxCover).coerceAtLeast(minOf(200.dp, maxWidth))
-                CoverImage(track, side, dimmed = track.dead)
+                CoverImage(track, side, modifier = classicCoverShadow(), dimmed = track.dead)
             }
                 Spacer(Modifier.height(Dimens.Space16))
                 controls()
@@ -178,6 +180,11 @@ fun NowPlayingScreen(
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
 }
+
+/** Classic style: soft shadow under the big cover (nothing in the TUI styles). */
+@Composable
+private fun classicCoverShadow(): Modifier =
+    if (com.pyusic.app.ui.theme.isClassicStyle()) Modifier.shadow(12.dp, androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) else Modifier
 
 /** Character progress bar (seek on tap/drag, applied on release) with elapsed and remaining time under it. */
 @Composable
@@ -257,6 +264,29 @@ private fun ControlButton(
 ) {
     val colors = MaterialTheme.pyusic
     val tint = when { color != Color.Unspecified -> color; active -> colors.accent; else -> MaterialTheme.colorScheme.onBackground }
+    val classic = com.pyusic.app.ui.theme.isClassicStyle()
+    if (classic) {
+        // classic: plain icons, the play button is a big filled round one
+        val icon = com.pyusic.app.ui.classic.classicIconFor(glyph)
+        val big = border > 0.dp
+        val bg = if (big) Modifier.size(72.dp).background(colors.accent, androidx.compose.foundation.shape.CircleShape) else Modifier.size(width.coerceAtMost(56.dp), height.coerceAtLeast(Dimens.MinTouch))
+        Box(
+            modifier.size(if (big) 72.dp else maxOf(width, Dimens.MinTouch), if (big) 72.dp else maxOf(height, Dimens.MinTouch)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                bg.clip(androidx.compose.foundation.shape.CircleShape)
+                    .clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null, onClick = onClick)
+                    .semantics { contentDescription = description; if (stateText != null) stateDescription = stateText },
+                contentAlignment = Alignment.Center,
+            ) {
+                val ic = if (big) colors.onAccent else tint
+                if (icon != null) com.pyusic.app.ui.classic.ClassicIconView(icon, ic, Modifier.clearAndSetSemantics { }, if (big) 36.dp else 28.dp)
+                else Text(glyph, style = style, color = ic, maxLines = 1, softWrap = false, modifier = Modifier.clearAndSetSemantics { })
+            }
+        }
+        return
+    }
     val btnShape = pyusicShape(10.dp)
     val frame = when { active -> Dimens.FocusBorder to colors.accent; border > 0.dp -> border to borderColor; else -> 0.dp to Color.Transparent }
     Box(

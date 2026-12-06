@@ -3,6 +3,7 @@ package com.pyusic.app.ui.settings
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -257,18 +258,20 @@ private fun ThemeRow(p: PyusicPalette, selected: Boolean, onSelect: () -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.Space12),
     ) {
-        Text(
-            if (selected) Glyphs.RADIO_ON else Glyphs.RADIO_OFF, style = MaterialTheme.pyusicText.body,
-            color = if (selected) colors.accent else colors.dim, maxLines = 1, softWrap = false, modifier = Modifier.width(32.dp).clearAndSetSemantics { },
-        )
+        Box(Modifier.width(32.dp)) { com.pyusic.app.ui.classic.GlyphText(if (selected) Glyphs.RADIO_ON else Glyphs.RADIO_OFF, MaterialTheme.pyusicText.body, if (selected) colors.accent else colors.dim) }
         Text(name, style = MaterialTheme.pyusicText.body.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal), maxLines = 1, modifier = Modifier.weight(1f))
-        Text(
-            buildAnnotatedString {
-                listOf(p.accent, p.red, p.yellow, p.green, p.cyan, p.magenta).forEach { c -> withStyle(SpanStyle(color = c)) { append("█") } }
-            },
-            style = MaterialTheme.pyusicText.body, maxLines = 1, softWrap = false,
-            modifier = Modifier.background(p.background).padding(horizontal = 4.dp).clearAndSetSemantics { },
-        )
+        // Mini preview of the theme: its own background, text colour, selection bar and the accent colours as small squares
+        Row(
+            Modifier.background(p.background, androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                .border(1.dp, p.muted, androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                .padding(horizontal = 6.dp, vertical = 6.dp).clearAndSetSemantics { },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Box(Modifier.size(width = 10.dp, height = 14.dp).background(p.foreground))
+            Box(Modifier.size(width = 6.dp, height = 14.dp).background(p.selection))
+            listOf(p.accent, p.red, p.yellow, p.green, p.magenta).forEach { c -> Box(Modifier.size(12.dp).background(c)) }
+        }
     }
 }
 

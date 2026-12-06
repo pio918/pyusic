@@ -49,13 +49,13 @@
     <string name="lib_sheet_link_title">Aggiungi link</string>
     <string name="lib_name_placeholder">Nome</string>
     <string name="lib_name_optional">Nome (facoltativo)</string>
-    <string name="lib_link_placeholder">Link YouTube</string>
+    <string name="lib_link_placeholder">Link YouTube o Spotify</string>
     <string name="lib_create">Crea</string>
     <string name="lib_rename">Rinomina</string>
     <string name="lib_add">Aggiungi</string>
     <string name="lib_paste">Incolla</string>
     <string name="lib_name_error">Impossibile salvare questo nome. È vuoto o già in uso?</string>
-    <string name="lib_link_invalid">Link YouTube non valido</string>
+    <string name="lib_link_invalid">Link YouTube o Spotify non valido</string>
     <string name="lib_link_unreachable">Impossibile raggiungere questa playlist</string>
     <string name="lib_video_title">Video YouTube (%1$s)</string>
     <string name="lib_more_actions">Altre azioni per %1$s</string>
@@ -260,4 +260,22 @@
     <string name="set_genres_note">Trova il genere di ogni artista che ascolti, da iTunes e MusicBrainz. Vengono inviati solo i nomi degli artisti: niente account, niente cronologia, niente orari. I risultati restano su questo dispositivo. Spento di default.</string>
     <string name="stats_genres_off">I generi sono disattivati. Attiva "Cerca i generi online" nelle Impostazioni per vederli qui.</string>
     <string name="stats_genre_unknown">Sconosciuto</string>
+    <string name="sp_title">Importa da Spotify</string>
+    <string name="sp_reading">Lettura della lista Spotify…</string>
+    <string name="sp_matching">Ricerca dei brani su YouTube: %1$d di %2$d</string>
+    <string name="sp_done">Playlist salvata: trovati %1$d brani su %2$d</string>
+    <string name="sp_failed">Impossibile leggere questo link Spotify. Deve essere una playlist o un album pubblico.</string>
+    <string name="sp_cancel">Annulla</string>
+    <string name="sp_close">Chiudi</string>
+    <string name="sp_open">Apri playlist</string>
+    <string name="sp_progress_cd">Avanzamento importazione, %1$d per cento</string>
+    <plurals name="sp_unsure">
+        <item quantity="one">%1$d brano potrebbe essere una versione diversa</item>
+        <item quantity="other">%1$d brani potrebbero essere una versione diversa</item>
+    </plurals>
+    <plurals name="sp_missing">
+        <item quantity="one">%1$d brano non trovato</item>
+        <item quantity="other">%1$d brani non trovati</item>
+    </plurals>
+    <string name="sp_limit">Spotify condivide al massimo 100 brani per lista: le liste più lunghe sono tagliate a 100.</string>
 </resources>

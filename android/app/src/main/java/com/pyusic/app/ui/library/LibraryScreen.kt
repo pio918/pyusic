@@ -68,7 +68,7 @@ fun LibraryScreen(app: AppViewModel, onOpen: (Detail) -> Unit, modifier: Modifie
                         },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(Glyphs.FAV_ON, style = MaterialTheme.pyusicText.rowTitle, color = colors.favorite, modifier = Modifier.clearAndSetSemantics { })
+                    com.pyusic.app.ui.classic.GlyphText(Glyphs.FAV_ON, MaterialTheme.pyusicText.rowTitle, colors.favorite)
                     Spacer(Modifier.width(Dimens.Space12))
                     Text(favoritesName, style = MaterialTheme.pyusicText.rowTitle, modifier = Modifier.weight(1f))
                     Text("${ui.favoriteCount}", style = MaterialTheme.pyusicText.rowSub, color = colors.dim)

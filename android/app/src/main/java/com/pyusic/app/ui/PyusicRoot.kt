@@ -38,6 +38,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -80,7 +81,7 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
     }
 
     BackHandler(open) { app.nowPlayingOpen.value = false }
-    BackHandler(!open && tab == Tab.Library && detail != null) { app.detail.value = null }
+    BackHandler(!open && tab == Tab.Library && detail != null) { app.closeDetail() }
     BackHandler(!open && tab != Tab.Home && !(tab == Tab.Library && detail != null)) { app.tab.value = Tab.Home }
 
     val win = com.pyusic.app.ui.adaptive.LocalWindowInfo.current
@@ -107,9 +108,9 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
                         val d = detail
                         if (d == null) LibraryScreen(app, onOpen = { app.detail.value = it })
                         else if (d.kind == "stats") com.pyusic.app.ui.stats.StatsScreen(app, onBack = { app.detail.value = null })
-                        else PlaylistScreen(d, app, onBack = { app.detail.value = null }, localIndex = d.index.takeIf { d.kind == "local" })
+                        else PlaylistScreen(d, app, onBack = { app.closeDetail() }, localIndex = d.index.takeIf { d.kind == "local" })
                     }
-                    Tab.Search -> SearchScreen(app, onOpenPlaylist = { name, url -> app.detail.value = Detail(name, url) })
+                    Tab.Search -> SearchScreen(app, onOpenPlaylist = { name, url -> app.openFromSearch(name, url) })
                     Tab.Downloads -> DownloadsScreen(app)
                     Tab.Settings -> SettingsScreen(app)
                 }
@@ -125,6 +126,7 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
             NowPlayingScreen(state, player, app, streamMode, app::setStreamMode, snackbar) { app.nowPlayingOpen.value = false }
         }
         com.pyusic.app.ui.components.SheetHost(app)   // in-window sheets driven by AppViewModel state (Add to playlist)
+        com.pyusic.app.ui.library.SpotifyImportScreen(app, androidx.lifecycle.viewmodel.compose.viewModel())
         LibrarySheets(app)                            // Library: add menu, new playlist, add link, rename
         SettingsDialogs(app)                          // Settings: confirmation of "Remove all downloads"
     }
@@ -175,6 +177,7 @@ private fun NavItem(t: Tab, active: Boolean, running: Int, soft: Boolean, modifi
     val colors = MaterialTheme.pyusic
     val label = stringResource(navLabelRes(t))
     val badge = t == Tab.Downloads && running > 0
+    if (com.pyusic.app.ui.theme.isClassicStyle()) { ClassicNavItem(t, active, running, modifier, onSelect); return }
     val spoken = if (badge) stringResource(R.string.nav_downloads_badge, running) else label
     Box(
         modifier.heightIn(min = Dimens.NavBarHeight)
@@ -196,6 +199,50 @@ private fun NavItem(t: Tab, active: Boolean, running: Int, soft: Boolean, modifi
             },
             style = MaterialTheme.pyusicText.label,
             color = if (active) colors.accent else colors.dim,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1, softWrap = false, textAlign = TextAlign.Center,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.pyusicText.label.fontSize),
+            modifier = Modifier.padding(horizontal = 2.dp).clearAndSetSemantics { },
+        )
+    }
+}
+
+/** Classic navigation entry: icon in a pill (when active) with the label under it, Material-like. */
+@Composable
+private fun ClassicNavItem(t: Tab, active: Boolean, running: Int, modifier: Modifier, onSelect: (Tab) -> Unit) {
+    val colors = MaterialTheme.pyusic
+    val label = stringResource(navLabelRes(t))
+    val badge = t == Tab.Downloads && running > 0
+    val spoken = if (badge) stringResource(R.string.nav_downloads_badge, running) else label
+    val icon = when (t) {
+        Tab.Home -> com.pyusic.app.ui.classic.ClassicIcon.Home
+        Tab.Library -> com.pyusic.app.ui.classic.ClassicIcon.Library
+        Tab.Search -> com.pyusic.app.ui.classic.ClassicIcon.Search
+        Tab.Downloads -> com.pyusic.app.ui.classic.ClassicIcon.Download
+        Tab.Settings -> com.pyusic.app.ui.classic.ClassicIcon.Settings
+    }
+    val tint = if (active) colors.accent else colors.dim
+    Column(
+        modifier.heightIn(min = 64.dp)
+            .selectable(active, role = Role.Tab, indication = rememberTuiIndication(), interactionSource = null) { onSelect(t) }
+            .semantics { contentDescription = spoken }.padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier.size(width = 56.dp, height = 30.dp)
+                .background(if (active) colors.accent.copy(alpha = 0.25f) else Color.Transparent, androidx.compose.foundation.shape.RoundedCornerShape(15.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            com.pyusic.app.ui.classic.ClassicIconView(icon, tint, Modifier.clearAndSetSemantics { }, 24.dp)
+            if (badge) Box(
+                Modifier.align(Alignment.TopEnd).padding(end = 6.dp).defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
+                    .background(colors.downloading, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Text(running.toString(), style = MaterialTheme.pyusicText.label.copy(fontSize = 10.sp), color = colors.onAccent, maxLines = 1, modifier = Modifier.padding(horizontal = 3.dp).clearAndSetSemantics { }) }
+        }
+        Text(
+            label, style = MaterialTheme.pyusicText.label, color = if (active) colors.accent else colors.dim,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1, softWrap = false, textAlign = TextAlign.Center,
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.pyusicText.label.fontSize),

@@ -33,7 +33,7 @@ fun ScreenHeader(title: String, modifier: Modifier = Modifier, actions: @Composa
         Text(
             if (com.pyusic.app.ui.theme.isClassicStyle()) title else CORNER_OPEN + title + CORNER_CLOSE,
             style = MaterialTheme.pyusicText.screenTitle,
-            color = MaterialTheme.pyusic.accent,
+            color = if (com.pyusic.app.ui.theme.isClassicStyle()) MaterialTheme.colorScheme.onBackground else MaterialTheme.pyusic.accent,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = title; heading() },

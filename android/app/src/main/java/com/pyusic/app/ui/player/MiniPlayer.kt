@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -50,14 +51,15 @@ fun MiniPlayer(state: PlayerState, player: PlayerController, onOpen: () -> Unit,
         }
     }
     val soft = com.pyusic.app.ui.theme.isSoftStyle()
+    val classic = com.pyusic.app.ui.theme.isClassicStyle()
     val barShape = if (soft) androidx.compose.foundation.shape.RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp) else androidx.compose.ui.graphics.RectangleShape
-    Column(modifier.fillMaxWidth().clip(barShape).background(colors.panelDark)) {
+    Column(modifier.fillMaxWidth().let { if (classic) it.shadow(8.dp, barShape) else it }.clip(barShape).background(colors.panelDark)) {
         if (!soft) Box(Modifier.fillMaxWidth().height(Dimens.Border).background(colors.frame))
-        Box(Modifier.fillMaxWidth().height(Dimens.MiniProgressHeight).background(colors.frame).clearAndSetSemantics { }) {
+        Box(Modifier.fillMaxWidth().height(Dimens.MiniProgressHeight).background(if (classic) colors.frame.copy(alpha = 0.5f) else colors.frame).clearAndSetSemantics { }) {
             Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(colors.accent))
         }
         Row(
-            Modifier.fillMaxWidth().heightIn(min = Dimens.MiniPlayerHeight).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+            Modifier.fillMaxWidth().heightIn(min = if (classic) 64.dp else Dimens.MiniPlayerHeight).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
                 .pointerInput(Unit) {
                     var dx = 0f; var dy = 0f
                     detectDragGestures(
@@ -84,10 +86,10 @@ fun MiniPlayer(state: PlayerState, player: PlayerController, onOpen: () -> Unit,
                     .padding(start = Dimens.ScreenMargin),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CoverImage(track, Dimens.MiniCover)
+                CoverImage(track, if (classic) 48.dp else Dimens.MiniCover)
                 Spacer(Modifier.width(Dimens.Space12))
                 Column(Modifier.weight(1f)) {
-                    Text(track.title, style = MaterialTheme.pyusicText.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.title, style = MaterialTheme.pyusicText.rowTitle, fontWeight = if (classic) androidx.compose.ui.text.font.FontWeight.Bold else null, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(sub, style = MaterialTheme.pyusicText.rowSub, color = colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

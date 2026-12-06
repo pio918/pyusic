@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +62,7 @@ fun TuiProgress(
         val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
         val cols = (widthPx / charPx).toInt().coerceAtLeast(3)
         val filled = Math.round(f * (cols - 1))
+        val classic = com.pyusic.app.ui.theme.isClassicStyle()
         val text = buildAnnotatedString {
             withStyle(SpanStyle(color = colors.accent)) { append(Glyphs.BAR_FILL.repeat(filled)) }
             withStyle(SpanStyle(color = colors.accent)) { append(Glyphs.BAR_KNOB) }
@@ -78,6 +80,17 @@ fun TuiProgress(
                     ) { change, _ -> seek?.invoke((change.position.x / size.width).coerceIn(0f, 1f)) }
                 }
         } else Modifier
-        Text(text, style = style, maxLines = 1, softWrap = false, modifier = Modifier.fillMaxWidth().then(gesture).clearAndSetSemantics { })
+        if (classic) {
+            // classic: thick rounded track with a round knob
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(if (interactive) 28.dp else 6.dp).then(gesture).clearAndSetSemantics { }) {
+                val th = if (interactive) 6.dp.toPx() else 4.dp.toPx()
+                val knob = if (interactive) 8.dp.toPx() else 0f
+                val x0 = knob; val w = size.width - 2 * knob
+                val cy = size.height / 2
+                drawRoundRect(colors.frame, androidx.compose.ui.geometry.Offset(x0 - knob, cy - th / 2), androidx.compose.ui.geometry.Size(w + 2 * knob, th), androidx.compose.ui.geometry.CornerRadius(th / 2))
+                drawRoundRect(colors.accent, androidx.compose.ui.geometry.Offset(x0 - knob, cy - th / 2), androidx.compose.ui.geometry.Size(w * f + knob, th), androidx.compose.ui.geometry.CornerRadius(th / 2))
+                if (interactive) drawCircle(colors.accent, knob, androidx.compose.ui.geometry.Offset(x0 + w * f, cy))
+            }
+        } else Text(text, style = style, maxLines = 1, softWrap = false, modifier = Modifier.fillMaxWidth().then(gesture).clearAndSetSemantics { })
     }
 }

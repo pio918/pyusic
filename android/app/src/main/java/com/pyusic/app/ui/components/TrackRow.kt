@@ -69,12 +69,12 @@ fun rememberRowState(track: Track, actions: TrackActions, isCurrent: Boolean = f
 }
 
 /**
- * Standard track row (design 7.13): state column (rank `12` / `▶` `‖` / `✗` / `[x]`), cover 40 dp, title and
+ * Standard track row (design 7.13): state column (rank `12` / `▶` `‖` / `✗` / `(•)`), cover 40 dp, title and
  * `channel · m:ss · state glyph`, favorite `◆`/`◇` and menu `⋮`. Everything is derived from [actions]; the caller only says
  * which track is current. Pressed = `selection` fill; the current row has the `▌` bar.
  *
  * - [onClick]: tap (usually `actions.play(list, index)`; for a dead track show a notice instead).
- * - [selected]: null = not selecting; true/false = the row shows `[x]`/`[ ]` in the state column and swipes are off.
+ * - [selected]: null = not selecting; true/false = the row shows `(•)`/`( )` in the state column and swipes are off.
  * - [onLongClick]: null = opens the menu (with haptic); otherwise runs it (e.g. enter selection mode).
  * - [trailing]: extra slot before `⋮` (the queue puts its drag handle `∷` here). [showFavorite]/[showMenu] hide the buttons.
  * - [context]: which menu items appear (see [TrackMenu]); [menuExtras] adds screen-specific items (Remove, Move...).
@@ -124,11 +124,10 @@ fun TrackRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = if (toNext) Arrangement.Start else Arrangement.End,
             ) {
-                Text(
+                com.pyusic.app.ui.classic.GlyphText(
                     if (toNext) Glyphs.SWIPE_NEXT else if (state.isFavorite) Glyphs.FAV_OFF else Glyphs.FAV_ON,
-                    style = MaterialTheme.pyusicText.glyphMid,
-                    color = if (toNext) MaterialTheme.pyusic.accent else MaterialTheme.pyusic.favorite,
-                    modifier = Modifier.clearAndSetSemantics { },
+                    MaterialTheme.pyusicText.glyphMid,
+                    if (toNext) MaterialTheme.pyusic.accent else MaterialTheme.pyusic.favorite,
                 )
             }
         },

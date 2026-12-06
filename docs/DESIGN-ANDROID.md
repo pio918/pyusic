@@ -12,7 +12,7 @@ Indice: 1 Principi · 2 Font e glifi · 3 Tipografia · 4 Forme e spaziatura · 
 
 1. **Terminale, ma con le dita.** Monospazio ovunque, angoli vivi, bordi da 1 dp, titoli nel bordo del pannello, glifi testuali. Nessuna ombra, nessun gradiente, nessuna icona Material, nessuna emoji. L'unica immagine a colori è la copertina.
 2. **Una mano, pollice in basso.** Navigazione, mini player e azioni frequenti stanno nel terzo inferiore; in alto titolo schermata e azioni rare.
-3. **Mai solo il colore.** Ogni stato ha un glifo o una forma oltre al colore: preferito `◆`/`◇`, morto `✗` + titolo barrato, scaricato `↧`, corrente `▶`/`‖` + barra `▌`, selezionato `[x]`. I toni dei temi cambiano, i glifi no.
+3. **Mai solo il colore.** Ogni stato ha un glifo o una forma oltre al colore: preferito `◆`/`◇`, morto `✗` + titolo barrato, scaricato `↧`, corrente `▶`/`‖` + barra `▌`, selezionato `(•)`. I toni dei temi cambiano, i glifi no.
 4. **Il contenuto è imprevedibile.** Titoli lunghi (ellissi, 2 righe a font grande), alfabeti non latini (fallback di sistema, non monospazio: non fare calcoli di colonne sui titoli), 0 risultati, 300 brani (`LazyColumn` con chiave `"$id#$index"`).
 5. **Movimento minimo.** Solo slide del player/sheet e dissolvenza della copertina; tutto spento con "Rimuovi animazioni" (sezione 9).
 6. **Tutto dal tema.** Nessun colore, nessuna dimensione di font, nessun glifo scritto a mano nei componenti: `MaterialTheme.pyusic`, `MaterialTheme.pyusicText`, oggetto `Glyph`. Nessuna stringa nel codice (`res/values/strings_*.xml` + `values-it`).
@@ -76,7 +76,7 @@ I glifi sono decorativi per TalkBack (`clearAndSetSemantics`): il significato è
 | `›` | apri / vedi tutto | (decorativo) | | |
 | `✓` | già presente / completato | `cd_done` | Done | Fatto |
 | `▌` | barra del brano corrente / riga selezionata | (decorativo) | | |
-| `[x]` `[ ]` | casella selezionata / vuota | role `Checkbox` + `toggleableState` | Selected / Not selected | Selezionato / Non selezionato |
+| `(•)` `( )` | casella selezionata / vuota | role `Checkbox` + `toggleableState` | Selected / Not selected | Selezionato / Non selezionato |
 | `(•)` `( )` | opzione scelta / non scelta | role `RadioButton` | Selected / Not selected | Selezionata / Non selezionata |
 | `━ ● ─` | barra avanzamento: piena, cursore, vuota | role `ProgressBar`/slider | Position, 1:23 of 3:45 | Posizione, 1:23 di 3:45 |
 | `░` | segnaposto di caricamento (skeleton) | nascosto, `liveRegion` "Loading" | Loading | Caricamento |
@@ -160,7 +160,7 @@ Note sui temi: Gruvbox usa il giallo `#fabd2f` come accento (l'arancione `#fe801
 
 ### 5.2 Rapporti di contrasto (WCAG 2.x)
 
-Soglie: testo >= 4,5:1; componenti UI e bordi dei controlli >= 3:1. Testo verificato su `background`, `dark_background`, `lighter_background` (e `selection` per `foreground` e `accent`, che sono gli unici usati sulla riga selezionata; il testo secondario su una riga selezionata usa `foreground`). Testo sul fondo dell'accento (`on_accent`, testo di bottone pieno): `dark_background` nei temi scuri, `background` nel chiaro. Il valore `muted` è usato **solo** per cornici decorative di pannello (non identificano un controllo: esenti da 1.4.11) e mai per testo; `selection` come riempimento non è mai l'unico indicatore (c'è sempre `▌` o `[x]`). Il riepilogo qui sotto è l'output reale dello script dell'appendice A, eseguito con Python 3 (formule WCAG: `L = 0,2126 R + 0,7152 G + 0,0722 B` linearizzati, `(L1+0,05)/(L2+0,05)`):
+Soglie: testo >= 4,5:1; componenti UI e bordi dei controlli >= 3:1. Testo verificato su `background`, `dark_background`, `lighter_background` (e `selection` per `foreground` e `accent`, che sono gli unici usati sulla riga selezionata; il testo secondario su una riga selezionata usa `foreground`). Testo sul fondo dell'accento (`on_accent`, testo di bottone pieno): `dark_background` nei temi scuri, `background` nel chiaro. Il valore `muted` è usato **solo** per cornici decorative di pannello (non identificano un controllo: esenti da 1.4.11) e mai per testo; `selection` come riempimento non è mai l'unico indicatore (c'è sempre `▌` o `(•)`). Il riepilogo qui sotto è l'output reale dello script dell'appendice A, eseguito con Python 3 (formule WCAG: `L = 0,2126 R + 0,7152 G + 0,0722 B` linearizzati, `(L1+0,05)/(L2+0,05)`):
 
 <details><summary>Output completo dello script (6 temi, tutte le coppie)</summary>
 
@@ -323,7 +323,7 @@ Tutti derivati da chiavi già verificate sopra (>= 4,5:1 su `background`, `dark_
 | `frame` | `muted` | cornici decorative, divisori | — |
 | `outline` | `dark_foreground` | bordo di bottoni/campi/caselle/traccia seek (>= 3:1) | — |
 | `panel` / `panelDark` | `lighter_background` / `dark_background` | pannelli, sheet / testata e barre | — |
-| `selection` | `selection` | riga premuta/selezionata | `▌` o `[x]` |
+| `selection` | `selection` | riga premuta/selezionata | `▌` o `(•)` |
 | `scrim` | nero 60% | sfondo dietro gli sheet | — |
 | `isDark` | `mode` | scelta tra icone della barra di stato chiare/scure | — |
 
@@ -358,7 +358,7 @@ I componenti Material usati direttamente sono pochi (`Scaffold`, `BasicTextField
 
 ## 7. Schermate
 
-Convenzioni dei wireframe (circa 40 colonne; 1 colonna ≈ 9 dp): `┌─┐` pannello con titolo nel bordo · `[ Testo ]` bottone con bordo 1 dp, alto 48 dp · `[x]` `[ ]` casella · `(•)` `( )` opzione · `░` skeleton · `▌` barra corrente/selezione. Le quote sono in dp, i bersagli tocco sono >= 48 dp anche quando il glifo è più piccolo (area tocco più grande del disegno). Tutti i testi sono chiavi di `strings` (EN, con traduzione IT); qui compaiono in inglese.
+Convenzioni dei wireframe (circa 40 colonne; 1 colonna ≈ 9 dp): `┌─┐` pannello con titolo nel bordo · `[ Testo ]` bottone con bordo 1 dp, alto 48 dp · `(•)` `[ ]` casella · `(•)` `( )` opzione · `░` skeleton · `▌` barra corrente/selezione. Le quote sono in dp, i bersagli tocco sono >= 48 dp anche quando il glifo è più piccolo (area tocco più grande del disegno). Tutti i testi sono chiavi di `strings` (EN, con traduzione IT); qui compaiono in inglese.
 
 ### 7.0 Guscio dell'app (shell)
 
@@ -433,7 +433,7 @@ Convenzioni dei wireframe (circa 40 colonne; 1 colonna ≈ 9 dp): `┌─┐` pa
 - Riga di statistiche (`rowSub`, 24 dp): `N tracks · durata · ↧ x/N`.
 - **Azioni di playlist**: tre bottoni da 48 alto, larghezza uguale (≈ 118 dp): `[ ▶ Play ]` (riproduce da capo), `[ ↔ Shuffle ]`, `[ ↓ Download ]`. Il terzo cambia: `[ ↓ Download ]` (nessuno scaricato) → `[ ↓ 42% × ]` mentre scarica (tap = annulla, con `contentDescription` "Cancel download") → `[ ↧ Downloaded ]` (tap = menu *Remove downloads*). In Favorites e local: stessi bottoni. Playlist youtube non ancora scaricabile se offline: disabilitato.
 - **Riga brano (`TrackRow`)**, 56 dp min:
-  - colonna stato 28 dp (a sinistra): numero d'ordine (`dim`); corrente in riproduzione `▶`, in pausa `‖` (entrambi `accent`); morto `✗` (`dim`); selezione `[x]`/`[ ]` al posto del numero.
+  - colonna stato 28 dp (a sinistra): numero d'ordine (`dim`); corrente in riproduzione `▶`, in pausa `‖` (entrambi `accent`); morto `✗` (`dim`); selezione `(•)`/`( )` al posto del numero.
   - corpo: `rowTitle` (1 riga, ellissi; `accent` + Medium se corrente; `dim` + barrato se morto), sotto `rowSub`: `channel · m:ss` seguito dai glifi di stato `↧` (`downloaded`), `↓ 42%` (`downloading`), `◌` (`queued`), `!` (`error`). La sottoriga del morto dice `Unavailable` (o il motivo se noto) al posto del canale.
   - a destra: `◆`/`◇` 48x48 (toggle, `favorite` se acceso, `dim` se spento) e `⋮` 48x48. La riga morta nasconde `◇` (se era preferito mostra `◆` per poterlo togliere).
   - il brano corrente ha anche barra `▌` da 3 dp `accent` sul bordo sinistro e sfondo `selection`.
@@ -598,7 +598,7 @@ Gli **sheet** sono pannelli ancorati in basso (`PyusicSheet`): bordo superiore 2
 ┌ Storage ────────────────────────────┐
 │ 412 MB · 36 tracks · 18.2 GB free   │
 │ ██░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │
-│ [x] Download only on Wi-Fi          │
+│ (•) Download only on Wi-Fi          │
 └─────────────────────────────────────┘
 ┌ In progress ──────────────────── 2 ─┐
 │ Track being downloaded            × │
@@ -617,7 +617,7 @@ Gli **sheet** sono pannelli ancorati in basso (`PyusicSheet`): bordo superiore 2
 │ Channel · 3:45 · 4.1 MB             │
 └─────────────────────────────────────┘
 ```
-- **Storage**: testo `rowSub`, barra `█`/`░` di spazio usato dall'app (`downloaded`) su spazio libero; casella `[x] Download only on Wi-Fi` (riga 48 dp, `role=Checkbox`; lo stesso valore delle Impostazioni). Con la regola attiva e senza Wi-Fi le voci in coda mostrano `◌ waiting for Wi-Fi` e un bottone `[ Use mobile data once ]` (48 alto).
+- **Storage**: testo `rowSub`, barra `█`/`░` di spazio usato dall'app (`downloaded`) su spazio libero; casella `(•) Download only on Wi-Fi` (riga 48 dp, `role=Checkbox`; lo stesso valore delle Impostazioni). Con la regola attiva e senza Wi-Fi le voci in coda mostrano `◌ waiting for Wi-Fi` e un bottone `[ Use mobile data once ]` (48 alto).
 - **In progress**: per brano: titolo, `↓ 42%` e barra `━●─` (stessa routine di `SeekBar`, non interattiva, 12 sp) oppure `◌ queued` oppure `! couldn't download` + `[ Retry ]` (48 alto); `×` 48x48 annulla (nessuna conferma). Massimo 3 in parallelo (come nel core). Testata del pannello: conteggio; `[ ⋮ ]` della schermata: *Pause all*, *Cancel all*.
 - **Playlists**: una riga per playlist con download (`↧ 12/42 · 180 MB`); tap = apre la Playlist; `⋮` = *Download all* (se parziale), *Remove downloads*, *Open*. **Downloaded tracks**: righe brano con `↧` implicito, dimensione del file; `⋮` = *Play*, *Add to playlist…*, *Remove download*. Rimozione di un singolo brano o di una playlist: immediata, snackbar `Removed download` **senza** Undo (il file è cancellato; si può riscaricare). Solo *Remove all downloads* (Impostazioni) chiede conferma con dialogo (`[ Cancel ]` `[ Remove all ]`).
 - **Stati**: *Vuoto*: `Nothing downloaded yet. Open a playlist and tap ↓ Download.` + `[ Open library ]`. *Caricamento*: skeleton 3 righe (lettura dell'indice). *Errore* disco pieno: `! Not enough space (needs 4 MB, 2 MB free)`, coda messa in pausa, `[ Resume ]`. *Offline*: lista invariata; i download in corso passano a `◌ waiting for connection`.
@@ -649,10 +649,10 @@ Gli **sheet** sono pannelli ancorati in basso (`PyusicSheet`): bordo superiore 2
 │ Version  2026.11.23                 │
 │ Checked  today 09:12 · up to date   │
 │ [ Update now ]                      │
-│ [x] Auto-update                     │
+│ (•) Auto-update                     │
 └─────────────────────────────────────┘
 ┌ Downloads ──────────────────────────┐
-│ [x] Download only on Wi-Fi          │
+│ (•) Download only on Wi-Fi          │
 │ Used  412 MB · 36 tracks            │
 │ [ Remove all downloads ]            │
 └─────────────────────────────────────┘
@@ -664,8 +664,8 @@ Gli **sheet** sono pannelli ancorati in basso (`PyusicSheet`): bordo superiore 2
 - **Language**: `English` / `Italiano` (i nomi non si traducono mai); applicata subito con `AppCompatDelegate.setApplicationLocales` (predefinito inglese, indipendente dalla lingua del telefono); la UI si ricompone senza riavviare. Il core non traduce: invia codici.
 - **Theme**: un'opzione per tema; a destra l'anteprima = 6 blocchi `█` colorati con i colori del tema (`accent, red, yellow, green, cyan, magenta`) su sfondo del tema (la riga dell'anteprima è decorativa, nascosta a TalkBack). Applicazione immediata. Il tema attivo ha `(•)` e testo Bold. *Opzione futura:* `[ ] Follow system light/dark` (13).
 - **Playback → Stream mode**: tre opzioni con descrizione (`rowSub`).
-- **yt-dlp**: `Version` (monospazio, copiabile con long-press), `Checked` con data e stato; `[ Update now ]` (48 alto) → durante: `Checking…` poi `Downloading 42%` con barra `━●─`, verifica SHA-256, esito. Stati: *Aggiornato* `up to date`; *Aggiornato ora* `updated to 2026.12.01 (restart to apply)`; *Errore rete* `! Couldn't reach GitHub`; *Verifica fallita* `! Checksum mismatch, kept 2026.11.23`; *Prova fallita/rollback* `! New version failed its test, kept 2026.11.23`; offline `! offline` (bottone disabilitato). `[x] Auto-update`: controllo al massimo una volta al giorno (solo Wi-Fi se la casella Wi-Fi è attiva).
-- **Downloads**: `[x] Download only on Wi-Fi` (attivo di default), `Used`, `[ Remove all downloads ]` → dialogo di conferma (`Remove all downloads? This frees 412 MB.` / `[ Cancel ]` `[ Remove all ]`; unica conferma dell'app).
+- **yt-dlp**: `Version` (monospazio, copiabile con long-press), `Checked` con data e stato; `[ Update now ]` (48 alto) → durante: `Checking…` poi `Downloading 42%` con barra `━●─`, verifica SHA-256, esito. Stati: *Aggiornato* `up to date`; *Aggiornato ora* `updated to 2026.12.01 (restart to apply)`; *Errore rete* `! Couldn't reach GitHub`; *Verifica fallita* `! Checksum mismatch, kept 2026.11.23`; *Prova fallita/rollback* `! New version failed its test, kept 2026.11.23`; offline `! offline` (bottone disabilitato). `(•) Auto-update`: controllo al massimo una volta al giorno (solo Wi-Fi se la casella Wi-Fi è attiva).
+- **Downloads**: `(•) Download only on Wi-Fi` (attivo di default), `Used`, `[ Remove all downloads ]` → dialogo di conferma (`Remove all downloads? This frees 412 MB.` / `[ Cancel ]` `[ Remove all ]`; unica conferma dell'app).
 - **Stati**: la schermata non ha caricamento (valori locali). *Errore* lettura impostazioni: valori predefiniti e snackbar `! Couldn't read settings`.
 
 ### 7.11 Notifica di riproduzione e notifica di download
@@ -703,7 +703,7 @@ Gli **sheet** sono pannelli ancorati in basso (`PyusicSheet`): bordo superiore 2
 | in coda | numero | invariato | `… · ◌` | — | |
 | errore download | numero | invariato | `… · !` (`error`) | — | |
 | morto | `✗` (`dim`) | `dim`, barrato | `Unavailable · m:ss` | — | nessun `◇`; non riproducibile |
-| selezionato | `[x]` (`accent`) | `foreground` | invariata | `selection` + `▌` | |
+| selezionato | `(•)` (`accent`) | `foreground` | invariata | `selection` + `▌` | |
 | premuto | — | — | — | `selection` | |
 | caricamento | — | — | — | — | `░░░░░░░░` + `░░░░░` (`muted`) |
 
@@ -750,7 +750,7 @@ Nessuna animazione continua (niente equalizzatore animato, cursore lampeggiante,
 - [ ] Bersagli >= 48x48 dp: tutti i bottoni-glifo (`◆ ⋮ ∷ × / + [ ▶ ]`), righe (56), campi (48), voci di menu (48), seek (48 alto).
 - [ ] Contrasto: tabelle 5.2 (tutte le coppie >= 4,5:1 testo, >= 3:1 componenti, per i 6 temi).
 - [ ] Ogni glifo ha `contentDescription` dalla tabella 2.3 (stringa risorsa EN/IT); i glifi dentro un bottone con testo (`[ ▶ Play ]`) sono nascosti (`clearAndSetSemantics`) e il bottone ha una sola descrizione.
-- [ ] Stato non solo colore: forma `◆/◇`, `✗` + barrato, barra `▌`, bordo 2 dp per toggle attivi, `[x]/[ ]`.
+- [ ] Stato non solo colore: forma `◆/◇`, `✗` + barrato, barra `▌`, bordo 2 dp per toggle attivi, `(•)/( )`.
 - [ ] `stateDescription` su preferito, shuffle, repeat, download, selezione; `role` Checkbox/RadioButton/Button/ProgressBar; seek con `progressBarRangeInfo`.
 - [ ] `customActions` su ogni riga (play next, preferito, add to playlist, remove); su coda: move up/down.
 - [ ] Testo scalabile fino a 200%: righe `heightIn(min = 56.dp)`, titoli a 2 righe oltre 130%, bottoni che vanno a capo in colonna; nei test usare titoli lunghi e CJK.
@@ -773,7 +773,7 @@ Tutti in `ui/components/` (primitive) e nelle cartelle di schermata. Parametri p
 | `ScreenHeader` | `title: String`, `onBack: (() -> Unit)?`, `actions: @Composable RowScope.() -> Unit` | `┌ Title ┐` 56 dp |
 | `GlyphButton` | `glyph: String`, `contentDescription: String`, `onClick`, `active: Boolean`, `enabled`, `badge: String?` | 48x48, senza bordo (toolbar) |
 | `TuiButton` | `text: String`, `glyph: String?`, `onClick`, `primary: Boolean`, `enabled`, `loading: Boolean` | `[ ▶ Play ]`, 48 alto, bordo `outline`/`accent` |
-| `TuiCheckbox` / `TuiRadioRow` | `checked`, `label`, `description: String?`, `onChange` | riga 48 dp, `[x]` / `(•)` |
+| `TuiCheckbox` / `TuiRadioRow` | `checked`, `label`, `description: String?`, `onChange` | riga 48 dp, `(•)` / `(•)` |
 | `TuiTextField` | `value`, `onChange`, `prefix: String?`, `placeholder`, `error: String?`, `imeAction`, `onClear` | 48 dp, prefisso `/` |
 | `ProgressText` (barra a caratteri) | `fraction: Float`, `interactive: Boolean`, `onSeek: ((Float) -> Unit)?`, `semanticsText: String` | base di `SeekBar` e delle barre download/storage |
 | `StatusView` | `kind: Empty/Error/Offline/Loading`, `message: String`, `actionLabel: String?`, `onAction` | glifi `░ ! …` |

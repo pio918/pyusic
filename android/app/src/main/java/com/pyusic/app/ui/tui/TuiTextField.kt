@@ -65,18 +65,18 @@ fun TuiTextField(
         else -> colors.outline
     }
     val style = MaterialTheme.pyusicText.body.copy(color = MaterialTheme.colorScheme.onBackground)
-    val shape_ = pyusicShape(10.dp)
+    val shape_ = if (com.pyusic.app.ui.theme.isClassicStyle()) androidx.compose.foundation.shape.RoundedCornerShape(28.dp) else pyusicShape(10.dp)
     Column(modifier) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = Dimens.FieldHeight)
                 .background(colors.panelDark, shape_)
                 .border(if (focused) Dimens.FocusBorder else Dimens.Border, border, shape_)
-                .padding(start = Dimens.Space12),
+                .padding(start = if (com.pyusic.app.ui.theme.isClassicStyle()) Dimens.Space16 else Dimens.Space12),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Dimens.Space8),
         ) {
             if (prefix != null) {
-                Text(prefix, style = MaterialTheme.pyusicText.body, color = colors.dim, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+                com.pyusic.app.ui.classic.GlyphText(prefix, MaterialTheme.pyusicText.body, colors.dim)
             }
             Box(Modifier.weight(1f).padding(vertical = Dimens.Space12), contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty() && placeholder != null) {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,7 +43,8 @@ fun TuiButton(
 ) {
     val colors = MaterialTheme.pyusic
     val active = enabled && !loading
-    val shape_ = pyusicShape(10.dp)
+    val classic = com.pyusic.app.ui.theme.isClassicStyle()
+    val shape_ = if (classic) androidx.compose.foundation.shape.RoundedCornerShape(24.dp) else pyusicShape(10.dp)
     val fg = when {
         !enabled -> colors.frame
         primary -> colors.onAccent
@@ -55,14 +57,18 @@ fun TuiButton(
     Row(
         m.clickable(enabled = active, role = Role.Button, indication = rememberTuiIndication(), interactionSource = null, onClick = onClick)
             .semantics { if (loading) stateDescription = loadingText }
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = if (classic) 10.dp else 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
         if (loading) {
             Text(Glyphs.LOADING_BLOCKS, style = MaterialTheme.pyusicText.button, color = fg, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
         } else {
-            if (glyph != null) {
+            val icon = if (classic && glyph != null) com.pyusic.app.ui.classic.classicIconFor(glyph) else null
+            if (icon != null) {
+                com.pyusic.app.ui.classic.ClassicIconView(icon, fg, Modifier.clearAndSetSemantics { }, 20.dp)
+                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+            } else if (glyph != null && !classic) {
                 Text(glyph + " ", style = MaterialTheme.pyusicText.button, color = fg, maxLines = 1, softWrap = false, modifier = Modifier.clearAndSetSemantics { })
             }
             Text(text, style = MaterialTheme.pyusicText.button, color = fg, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)

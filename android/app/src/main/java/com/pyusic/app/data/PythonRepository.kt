@@ -88,6 +88,17 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
     }
 
     override suspend fun addPlaylist(name: String, url: String) { call("add_playlist", name, url) }
+    private fun JSONObject.spotify(): SpotifyProgress = SpotifyProgress(
+        optString("state", "done"), optInt("done"), optInt("total"), optInt("found"), optString("name"), optInt("index", -1),
+        optJSONArray("missing")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
+        optJSONArray("unsure")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
+        optString("error"), optBoolean("limited"),
+    )
+
+    override suspend fun spotifyImport(link: String, name: String): Result<SpotifyProgress> =
+        call("spotify_import", link, name).let { if (it.optBoolean("ok")) Result.success(it.spotify()) else it.failure() }
+    override suspend fun spotifyProgress(): SpotifyProgress = call("spotify_progress").spotify()
+    override suspend fun spotifyCancel() { call("spotify_cancel") }
     override suspend fun removePlaylist(index: Int) { call("remove_playlist", index) }
 
     private fun tracksJson(tracks: List<Track>) = JSONArray().also { a ->
