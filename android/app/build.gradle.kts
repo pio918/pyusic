@@ -16,6 +16,15 @@ android {
         versionName = "0.2"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
+    buildTypes {
+        release {
+            // Not debuggable (no run-as, no debug intents). Signed with the same key as the debug builds on purpose:
+            // a different key would make Android refuse to update an installed copy (and uninstalling loses its data).
+            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = false
+            isMinifyEnabled = false
+        }
+    }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

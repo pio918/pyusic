@@ -114,6 +114,9 @@ class PlaybackService : MediaSessionService() {
 
     private val callback = object : MediaSession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            // Only this app and the system's trusted controllers (notification, Bluetooth, Assistant, car) may drive playback:
+            // any other app that binds to this exported service is turned away.
+            if (controller.packageName != packageName && !controller.isTrusted) return MediaSession.ConnectionResult.reject()
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                 .add(SessionCommand(CMD_SLEEP, Bundle.EMPTY)).build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands).build()

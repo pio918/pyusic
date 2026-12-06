@@ -28,7 +28,10 @@ codice, identificatori e commit in inglese; l'interfaccia dell'app è in inglese
 ## Comandi
 - Test core: `.venv/bin/python -m pytest -q` (dalla radice).
 - Prova reale yt-dlp: `PYTHONPATH=.:$(which yt-dlp) python3 ...` (yt-dlp di sistema è uno zipapp).
-- Build Android: `cd android && ./gradlew assembleDebug` (SDK in `~/Android/Sdk`, `local.properties` ignorato da git).
+- Build Android: `cd android && ./gradlew assembleDebug` (per i test: debuggable, `run-as` e intent di debug). Release pubblica: `./gradlew assembleRelease`
+  (non debuggable, senza intent di debug, firmata con la STESSA chiave di debug in `~/.config/.android/debug.keystore`: con un'altra chiave gli aggiornamenti
+  non si installano e i dati andrebbero persi). Una debug si installa sopra una release con `adb install -r` (stessa firma). Aumentare `versionCode` a ogni release.
+- Sicurezza (verificata 2026-12-06): il servizio di riproduzione accetta solo l'app e i controller fidati di sistema; la release non è debuggable.
 - `adb`: `~/Android/Sdk/platform-tools/adb` (non è nel PATH). Log dell'app: tag `PYUSIC`. Intent di debug: `DebugIntents.kt` (solo build debug).
 - Pacchetto app: `com.pyusic.app`. Versioni bloccate: AGP 8.13.2, Gradle 8.13, Kotlin 2.2.21, Compose BOM 2025.10.01, Media3 1.11.1,
   Chaquopy 17.2.0 (Python 3.14). Non aggiornarle senza motivo.

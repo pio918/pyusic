@@ -165,3 +165,10 @@ dispositivi si riduce a una matrice di prova (sotto), non a una variante per mod
 ### Ordine consigliato
 1. B1, B2, C1, C2 (core Python, si provano con i test senza telefono). 2. A (serve il telefono collegato). 3. C3, B3. 4. D.
 Prima di tutto: provare sul telefono ciò che è già pronto (export in Download, aggiornamento app) e pubblicare la v0.2.
+
+### Sicurezza (2026-12-06)
+Fatto e provato sul telefono: build `release` non debuggable (`run-as` rifiutato, intent di debug inerti: tema e download non cambiano), firmata con la stessa chiave
+(impronta SHA-256 2be25069...; l'aggiornamento sopra la build di debug ha conservato i dati); il servizio di riproduzione rifiuta i controller non fidati.
+Provato anche: controllo aggiornamenti ("hai l'ultima versione") ed export automatico di un download in `Download/Pyusic/`.
+Da ricordare: copia di `~/.config/.android/debug.keystore` al sicuro (la perdita impedisce gli aggiornamenti), verifica in due passaggi su GitHub,
+cancellare i backup `pyusic-before-update-*.json` dopo un aggiornamento riuscito.
