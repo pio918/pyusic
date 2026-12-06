@@ -29,6 +29,9 @@ interface PyusicRepository {
     suspend fun spotifyImport(link: String, name: String): Result<SpotifyProgress>
     suspend fun spotifyProgress(): SpotifyProgress
     suspend fun spotifyCancel()
+    /** Songs of an imported playlist that were not found or may be the wrong version. */
+    suspend fun playlistReview(index: Int): List<ReviewItem>
+    suspend fun playlistReviewDone(index: Int, query: String)
 
     // ---- local playlists (made in the app) ----
     suspend fun createPlaylist(name: String): Result<Int>
@@ -68,6 +71,8 @@ interface PyusicRepository {
     /** Deletes ALL user data (library, downloads, statistics, genres, caches). */
     suspend fun wipeAll(): Result<Unit>
     suspend fun statsClear()
+    /** Forget listening done by mistake: [kind] "track" (video id) or "artist" (name). Returns how many events were removed. */
+    suspend fun statsRemove(kind: String, key: String): Int
     suspend fun genresOnline(): Boolean
     suspend fun setGenresOnline(enabled: Boolean)
     /** Looks up the genre of a few heard artists that are not cached yet (needs the network). */

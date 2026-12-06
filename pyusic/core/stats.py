@@ -252,6 +252,37 @@ class Stats:
         return len(fresh)
 
     @_locked
+    def remove(self, kind: str, key: str) -> int:
+        """Forget listening done by mistake: every event of one track (kind "track", key = video id) or of one artist
+        (kind "artist", key = the name shown in the statistics). Rewrites the log without them, rebuilds the totals and
+        keeps a copy of the old log (`events.before-remove-*.jsonl`, newest 3). Returns how many events were removed."""
+        if kind not in ("track", "artist") or not isinstance(key, str) or not key:
+            raise ValueError("invalid removal")
+        self.flush()
+        keep, gone = [], 0
+        for ev in self.export_events():
+            who = ev["id"] if kind == "track" else artist_of(ev["artist"], title=ev["title"])
+            if who == key:
+                gone += 1
+            else:
+                keep.append(ev)
+        if not gone:
+            return 0
+        if self.events.exists():
+            self.events.replace(self.dir / f"events.before-remove-{int(self.clock())}.jsonl")
+            for old in sorted(self.dir.glob("events.before-remove-*.jsonl"))[:-3]:
+                old.unlink(missing_ok=True)
+        self.file.unlink(missing_ok=True)
+        self.agg, self._cum, self._dirty = _empty(), {}, 0
+        with open(self.events, "a", encoding="utf-8") as f:
+            for ev in keep:
+                f.write(json.dumps(ev, ensure_ascii=False, separators=(",", ":")) + "\n")
+                self._apply(ev)
+        self._dirty += 1
+        self.flush()
+        return gone
+
+    @_locked
     def clear(self) -> None:
         self.events.unlink(missing_ok=True)
         self.file.unlink(missing_ok=True)

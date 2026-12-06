@@ -715,8 +715,7 @@ Ogni gesture è una **scorciatoia**: l'azione equivalente esiste sempre come bot
 |---|---|---|---|
 | Riga brano (Playlist/Search/Discover) | tap | riproduce da qui (`playQueue`) | — |
 | Riga brano | long-press | entra in selezione (con vibrazione `LongPress`) | `⋮` → *Select* |
-| Riga brano | swipe a destra | *Play next* (rivela `»` su fondo `panel`, snackbar) | `⋮` → *Play next* |
-| Riga brano | swipe a sinistra | preferito on/off (rivela `◆`/`◇`) | `◆` della riga |
+| Riga brano | (nessuno swipe) | rimosso: scattava per errore mentre si scorreva | `⋮` → *Play next*, `◆` della riga |
 | Riga in coda | swipe orizzontale | rimuove, con *Undo* | `⋮` → *Remove* |
 | Riga in coda | trascinamento da `∷` | riordina (`moveInQueue`) | `⋮` → *Move up/down* |
 | Riga playlist (Library) | long-press | apre il menu `⋮` | `⋮` |

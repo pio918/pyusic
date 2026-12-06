@@ -232,3 +232,19 @@ def test_unknown_artist_is_never_listed(st, clock):
     s = st.summary("all")
     assert [x["name"] for x in s["top_artists"]] == ["Band"] and s["artist_month"]["name"] == "Band"
     assert next(t for t in s["top_tracks"] if t["id"] == "u")["artist"] == ""                      # shown as nothing, not "?"
+
+
+def test_remove_a_track_or_an_artist_rebuilds_the_totals(tmp_path):
+    s = Stats(tmp_path, clock=lambda: 1_800_000_000)
+    for i, (tid, ch) in enumerate((("a", "Band"), ("b", "Oops"), ("b", "Oops"), ("c", "Band"))):
+        assert s.record({"id": tid, "title": f"{ch} - song {tid}", "channel": ch, "duration": 200}, 40_000, f"p{i}")
+    s.flush()
+    assert s.remove("track", "b") == 2
+    assert s.summary("all")["total_plays"] == 2 and [t["id"] for t in s.summary("all")["top_tracks"]] == ["a", "c"]
+    assert Stats(tmp_path, clock=lambda: 1_800_000_000).summary("all")["total_plays"] == 2     # survives a reload
+    assert s.remove("artist", "Band") == 2
+    assert s.summary("all")["total_plays"] == 0 and s.summary("all")["top_artists"] == []
+    assert s.remove("track", "zzz") == 0
+    assert list(tmp_path.glob("events.before-remove-*.jsonl"))
+    with pytest.raises(ValueError):
+        s.remove("album", "x")

@@ -278,4 +278,29 @@
         <item quantity="other">%1$d brani non trovati</item>
     </plurals>
     <string name="sp_limit">Spotify condivide al massimo 100 brani per lista: le liste più lunghe sono tagliate a 100.</string>
+    <string name="stats_remove_cd">Rimuovi %1$s dalle statistiche</string>
+    <string name="stats_remove_title">Rimuovere dalle statistiche?</string>
+    <string name="stats_remove_artist_title">Rimuovere tutto l\'artista?</string>
+    <string name="stats_remove_artist_message">Attenzione: cancella TUTTO il tempo di ascolto e le riproduzioni di ogni brano di "%1$s" dalle statistiche, non solo un brano. Per togliere un singolo brano usa il pulsante sul brano in "Brani più ascoltati". Le tue playlist non vengono toccate.</string>
+    <string name="stats_remove_message">Viene tolto dalle statistiche solo questo brano ("%1$s"). L\'artista resta, con il tempo degli altri brani. Il brano non viene toccato.</string>
+    <string name="stats_remove_confirm">Rimuovi</string>
+    <plurals name="stats_removed_plurals">
+        <item quantity="one">Rimossa 1 voce dalle statistiche.</item>
+        <item quantity="other">Rimosse %1$d voci dalle statistiche.</item>
+    </plurals>
+    <plurals name="rv_banner">
+        <item quantity="one">1 brano da controllare: tocca per rivederlo</item>
+        <item quantity="other">%1$d brani da controllare: tocca per rivederli</item>
+    </plurals>
+    <string name="rv_item">%1$s - %2$s</string>
+    <string name="rv_title">Brani da controllare</string>
+    <string name="rv_hint">Questi brani di Spotify non sono stati trovati su YouTube, o potrebbero essere la versione sbagliata. Cerca un\'alternativa e aggiungila a questa playlist dal menu ⋮ del brano.</string>
+    <string name="rv_missing">Non trovato su YouTube</string>
+    <string name="rv_unsure">Forse non è la stessa versione: %1$s</string>
+    <string name="rv_search">Cerca alternative</string>
+    <string name="rv_done">Fatto</string>
+    <plurals name="sp_repeated">
+        <item quantity="one">1 brano era elencato due volte ed è stato aggiunto una volta</item>
+        <item quantity="other">%1$d brani erano elencati più volte e sono stati aggiunti una volta</item>
+    </plurals>
 </resources>

@@ -92,13 +92,23 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
         optString("state", "done"), optInt("done"), optInt("total"), optInt("found"), optString("name"), optInt("index", -1),
         optJSONArray("missing")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
         optJSONArray("unsure")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
-        optString("error"), optBoolean("limited"),
+        optString("error"), optBoolean("limited"), optInt("repeated"),
     )
 
     override suspend fun spotifyImport(link: String, name: String): Result<SpotifyProgress> =
         call("spotify_import", link, name).let { if (it.optBoolean("ok")) Result.success(it.spotify()) else it.failure() }
     override suspend fun spotifyProgress(): SpotifyProgress = call("spotify_progress").spotify()
     override suspend fun spotifyCancel() { call("spotify_cancel") }
+    override suspend fun playlistReview(index: Int): List<ReviewItem> {
+        val a = call("playlist_review", index).optJSONArray("review") ?: return emptyList()
+        return List(a.length()) { i ->
+            a.getJSONObject(i).let { r ->
+                ReviewItem(r.optString("state"), r.optString("title"), r.optString("artists"), r.optString("query"),
+                    r.optJSONObject("video")?.optString("title").orEmpty())
+            }
+        }
+    }
+    override suspend fun playlistReviewDone(index: Int, query: String) { call("playlist_review_done", index, query) }
     override suspend fun removePlaylist(index: Int) { call("remove_playlist", index) }
 
     private fun tracksJson(tracks: List<Track>) = JSONArray().also { a ->
@@ -196,6 +206,7 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
     }
     override suspend fun wipeAll(): Result<Unit> = call("wipe_all").let { if (it.optBoolean("ok")) Result.success(Unit) else it.failure() }
     override suspend fun statsClear() { call("stats_clear") }
+    override suspend fun statsRemove(kind: String, key: String): Int = call("stats_remove", kind, key).optInt("removed")
 
     override suspend fun genresOnline(): Boolean = withContext(io) {
         JSONArray("[" + api.callAttr("setting", "genres_online", "false").toString() + "]").getBoolean(0)

@@ -220,6 +220,11 @@ class LibraryViewModel : ViewModel() {
 
     companion object {
         const val DISCOVER_SHOWN = 10
+        /** A new link pasted after an old one leaves two in the field: keep the last (the one just added). */
+        fun lastLink(u: String): String {
+            val i = Regex("""https?://""", RegexOption.IGNORE_CASE).findAll(u).lastOrNull()?.range?.first ?: return u
+            return u.substring(i)
+        }
         fun isSpotify(u: String) = Regex("""open\.spotify\.com/(?:intl-[a-z-]+/)?(?:playlist|album)/|spotify:(?:playlist|album):""", RegexOption.IGNORE_CASE).containsMatchIn(u)
         fun isYouTube(u: String) = Regex("""youtube\.com/|youtu\.be/""", RegexOption.IGNORE_CASE).containsMatchIn(u)
         fun videoId(u: String): String? =

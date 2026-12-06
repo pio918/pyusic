@@ -527,6 +527,14 @@ def stats_flush() -> None:
     _st().flush()
 
 
+def stats_remove(kind: str, key: str) -> str:
+    """Remove a track ("track", video id) or an artist ("artist", name) from the statistics, e.g. played by mistake."""
+    try:
+        return _ok(removed=_st().remove(kind, key))
+    except ValueError as e:
+        return _err(e)
+
+
 def stats_clear() -> str:
     _st().clear()
     genres_clear()
@@ -589,17 +597,22 @@ def spotify_import(text: str, name: str = "", workers: int = 3) -> str:
         if _sp_cancel:
             return
         wanted = data.tracks[i]
-        try:
-            found = _run(yt.search(wanted.query, 8, None, blocked))
-        except Exception:       # one bad search must not stop the rest
-            found = []
-        results[i] = sp.pick(wanted, found)
+        results[i] = (None, False)
+        for q in wanted.queries():          # next wording only when nothing relevant came back
+            try:
+                found = _run(yt.search(q, 8, None, blocked))
+            except Exception:       # one bad search must not stop the rest
+                found = []
+            results[i] = sp.pick(wanted, found)
+            if results[i][0] is not None or _sp_cancel:
+                break
         _sp_job["done"] += 1
         _sp_job["found"] += 1 if results[i][0] else 0
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         list(pool.map(work, range(total)))
     picked = [(i, t, sure) for i, (t, sure) in enumerate(results) if t is not None]
+    repeated = len(picked) - len({t.id for _, t, _ in picked})        # the same song listed twice (or two entries on one video)
     if not picked:
         _sp_job = {"state": "failed", "error": "no track found"}
         return _err(ValueError("no track found"))
@@ -611,10 +624,40 @@ def spotify_import(text: str, name: str = "", workers: int = 3) -> str:
         return _err(e)
     missing = [data.tracks[i].query for i, (t, _) in enumerate(results) if t is None]
     unsure = [data.tracks[i].query for i, _, sure in picked if not sure]
+    # what to double-check, kept with the playlist (local file only): songs not found, and songs matched with a doubtful video
+    review = [{"state": "missing", "title": data.tracks[i].title, "artists": data.tracks[i].artists, "query": data.tracks[i].query,
+               "seconds": data.tracks[i].seconds} for i, (t, _) in enumerate(results) if t is None]
+    review += [{"state": "unsure", "title": data.tracks[i].title, "artists": data.tracks[i].artists, "query": data.tracks[i].query,
+                "seconds": data.tracks[i].seconds, "video": {"id": t.id, "title": t.title, "channel": t.channel}}
+               for i, t, sure in picked if not sure]
+    _s().playlists[index]["source"] = {"kind": "spotify", "type": ref[0], "id": ref[1], "found": len(picked), "total": total,
+                                       "review": review}
+    _s().save()
     _sp_job = {"state": "done", "done": total, "total": total, "found": len(picked), "name": _sp_job["name"],
-               "index": index, "missing": missing, "unsure": unsure, "cancelled": _sp_cancel,
+               "index": index, "missing": missing, "unsure": unsure, "repeated": repeated, "cancelled": _sp_cancel,
                "limited": total >= sp.EMBED_LIMIT}
     return _ok(**{k: v for k, v in _sp_job.items() if k != "state"})
+
+
+def playlist_review(index: int) -> str:
+    """Songs of an imported playlist that deserve a look: [{state: missing|unsure, title, artists, query, video?}]. Empty for
+    other playlists."""
+    s = _s()
+    if not (isinstance(index, int) and 0 <= index < len(s.playlists)):
+        return _err(ValueError("no such playlist"))
+    return _ok(review=list(s.playlists[index].get("source", {}).get("review", [])))
+
+
+def playlist_review_done(index: int, query: str) -> str:
+    """The user dealt with this song (added an alternative or does not care): drop it from the review list."""
+    s = _s()
+    if not (isinstance(index, int) and 0 <= index < len(s.playlists)):
+        return _err(ValueError("no such playlist"))
+    src = s.playlists[index].get("source")
+    if src:
+        src["review"] = [r for r in src.get("review", []) if r.get("query") != query]
+        s.save()
+    return _ok(left=len(src.get("review", [])) if src else 0)
 
 
 def spotify_progress() -> str:

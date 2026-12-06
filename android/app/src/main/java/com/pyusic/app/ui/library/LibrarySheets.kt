@@ -146,7 +146,7 @@ private fun LinkForm(busy: Boolean, onSubmit: (url: String, name: String, setErr
     }
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
         TuiTextField(
-            url, { url = it.filterNot(Char::isWhitespace); error = null }, Modifier.fillMaxWidth(),
+            url, { url = LibraryViewModel.lastLink(it.filterNot(Char::isWhitespace)); error = null }, Modifier.fillMaxWidth(),
             placeholder = stringResource(R.string.lib_link_placeholder), error = error, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next,
         )
         TuiTextField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = stringResource(R.string.lib_name_optional), imeAction = ImeAction.Done, onImeAction = ::submit)

@@ -278,4 +278,29 @@
         <item quantity="other">%1$d songs were not found</item>
     </plurals>
     <string name="sp_limit">Spotify shares at most 100 songs per list: longer lists are cut at 100.</string>
+    <string name="stats_remove_cd">Remove %1$s from the statistics</string>
+    <string name="stats_remove_title">Remove from the statistics?</string>
+    <string name="stats_remove_artist_title">Remove the whole artist?</string>
+    <string name="stats_remove_artist_message">Warning: this deletes ALL the listening time and plays of every song by "%1$s" from the statistics, not just one song. To remove a single song, use the button on that song in "Top tracks". Your playlists are not touched.</string>
+    <string name="stats_remove_message">Only this song is removed from the statistics ("%1$s"). The artist stays, with the time of the other songs. The song itself is not touched.</string>
+    <string name="stats_remove_confirm">Remove</string>
+    <plurals name="stats_removed_plurals">
+        <item quantity="one">Removed 1 entry from the statistics.</item>
+        <item quantity="other">Removed %1$d entries from the statistics.</item>
+    </plurals>
+    <plurals name="rv_banner">
+        <item quantity="one">1 song to check: tap to review</item>
+        <item quantity="other">%1$d songs to check: tap to review</item>
+    </plurals>
+    <string name="rv_item">%1$s - %2$s</string>
+    <string name="rv_title">Songs to check</string>
+    <string name="rv_hint">These songs from Spotify were not found on YouTube, or may be the wrong version. Search for an alternative and add it to this playlist from the ⋮ menu of the song.</string>
+    <string name="rv_missing">Not found on YouTube</string>
+    <string name="rv_unsure">Maybe not the same version: %1$s</string>
+    <string name="rv_search">Search alternatives</string>
+    <string name="rv_done">Done</string>
+    <plurals name="sp_repeated">
+        <item quantity="one">1 song was listed twice and added once</item>
+        <item quantity="other">%1$d songs were listed more than once and added once</item>
+    </plurals>
 </resources>

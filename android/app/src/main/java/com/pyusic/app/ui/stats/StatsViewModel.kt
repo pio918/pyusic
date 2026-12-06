@@ -45,6 +45,15 @@ class StatsViewModel : ViewModel() {
         }
     }
 
+    /** Removes one track or artist from the statistics, then reloads them. */
+    fun remove(kind: String, key: String, onDone: (Int) -> Unit) {
+        viewModelScope.launch {
+            val n = runCatching { repo.statsRemove(kind, key) }.getOrDefault(0)
+            load()
+            onDone(n)
+        }
+    }
+
     fun clear(onDone: () -> Unit) {
         viewModelScope.launch {
             runCatching { repo.statsClear() }

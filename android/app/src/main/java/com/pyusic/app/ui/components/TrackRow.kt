@@ -15,10 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -78,7 +75,7 @@ fun rememberRowState(track: Track, actions: TrackActions, isCurrent: Boolean = f
  * - [onLongClick]: null = opens the menu (with haptic); otherwise runs it (e.g. enter selection mode).
  * - [trailing]: extra slot before `⋮` (the queue puts its drag handle `∷` here). [showFavorite]/[showMenu] hide the buttons.
  * - [context]: which menu items appear (see [TrackMenu]); [menuExtras] adds screen-specific items (Remove, Move...).
- * - Swipe right = Play next, swipe left = favorite: shortcuts only; the same actions exist in `⋮` and as TalkBack customActions.
+ * - No swipe gestures (they fired by accident while scrolling): Play next and favorite are in `⋮`, on the heart, and as TalkBack customActions.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -101,37 +98,8 @@ fun TrackRow(
     val state = rememberRowState(track, actions, isCurrent, isPlaying)
     LaunchedEffect(track.id) { actions.watchDownloads(listOf(track.id)) }
     var menu by remember { mutableStateOf(false) }
-    val swipeOn = selected == null
     val dead = state.isDead
-    val swipe = rememberSwipeToDismissBoxState()
-    LaunchedEffect(swipe.currentValue) {
-        when (swipe.currentValue) {
-            SwipeToDismissBoxValue.StartToEnd -> if (!dead) actions.playNext(track)
-            SwipeToDismissBoxValue.EndToStart -> if (!dead || state.isFavorite) actions.toggleFav(track)
-            else -> {}
-        }
-        if (swipe.currentValue != SwipeToDismissBoxValue.Settled) swipe.snapTo(SwipeToDismissBoxValue.Settled)
-    }
-    SwipeToDismissBox(
-        state = swipe,
-        modifier = modifier,
-        enableDismissFromStartToEnd = swipeOn && !dead,
-        enableDismissFromEndToStart = swipeOn && (!dead || state.isFavorite),
-        backgroundContent = {
-            val toNext = swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-            Row(
-                Modifier.fillMaxSize().background(MaterialTheme.pyusic.panel).padding(horizontal = Dimens.Space24),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (toNext) Arrangement.Start else Arrangement.End,
-            ) {
-                com.pyusic.app.ui.classic.GlyphText(
-                    if (toNext) Glyphs.SWIPE_NEXT else if (state.isFavorite) Glyphs.FAV_OFF else Glyphs.FAV_ON,
-                    MaterialTheme.pyusicText.glyphMid,
-                    if (toNext) MaterialTheme.pyusic.accent else MaterialTheme.pyusic.favorite,
-                )
-            }
-        },
-    ) {
+    run {
         val haptic = LocalHapticFeedback.current
         TrackRowContent(
             track = track, state = state, onClick = onClick, rank = rank, selected = selected,

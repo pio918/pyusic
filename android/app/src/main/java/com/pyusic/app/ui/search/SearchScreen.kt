@@ -68,6 +68,8 @@ fun SearchScreen(actions: TrackActions, onOpenPlaylist: (String, String) -> Unit
     LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) { focus.clearFocus(); keyboard?.hide() } }
 
     fun submit(q: String = query) { query = q; focus.clearFocus(); keyboard?.hide(); vm.search(q) }
+    val request by AppGraph.searchRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(request) { request?.let { AppGraph.searchRequest.value = null; submit(it) } }
 
     Column(modifier.fillMaxSize()) {
         com.pyusic.app.ui.library.ScreenHeader(stringResource(R.string.sc_title))

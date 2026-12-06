@@ -48,5 +48,8 @@ object AppGraph {
     /** Bumped after a backup import so screens that cache the library reload it. */
     val libraryReloads = MutableStateFlow(0)
 
+    /** A search typed for the user elsewhere (e.g. "find an alternative" of an imported playlist); Search runs it and clears it. */
+    val searchRequest = MutableStateFlow<String?>(null)
+
     val openPlayerRequests = MutableStateFlow(0)
 }

@@ -3,6 +3,7 @@ package com.pyusic.app.ui.stats
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +43,18 @@ import com.pyusic.app.ui.tui.rememberTuiIndication
 
 private const val BLOCKS = "▁▂▃▄▅▆▇█"
 
+/** A thin horizontal bar, [fraction] of the full width (at least a sliver), drawn the same in every style: square in Pure, rounded otherwise. */
+@Composable
+private fun StatBar(fraction: Float, color: androidx.compose.ui.graphics.Color) {
+    val shape = com.pyusic.app.ui.theme.pyusicShape(3.dp)
+    androidx.compose.foundation.layout.Box(
+        Modifier.padding(top = Dimens.Space4, end = Dimens.Space8).fillMaxWidth().height(6.dp)
+            .background(MaterialTheme.pyusic.frame.copy(alpha = 0.35f), shape).clearAndSetSemantics { },
+    ) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(fraction.coerceIn(0.03f, 1f)).fillMaxHeight().background(color, shape))
+    }
+}
+
 @Composable
 private fun duration(ms: Long): String {
     val min = (ms / 60_000).toInt()
@@ -63,6 +76,7 @@ fun StatsScreen(app: AppViewModel, onBack: () -> Unit, modifier: Modifier = Modi
     val colors = MaterialTheme.pyusic
     val ctx = LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<Pair<String, Pair<String, String>>?>(null) }     // kind -> (key, shown name)
     var editGenre by remember { mutableStateOf<com.pyusic.app.data.StatArtist?>(null) }
     BackHandler(true) { onBack() }
     LaunchedEffect(Unit) { vm.load() }
@@ -136,11 +150,10 @@ fun StatsScreen(app: AppViewModel, onBack: () -> Unit, modifier: Modifier = Modi
                                         Text("${i + 1}", style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.width(28.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text(a.name, style = MaterialTheme.pyusicText.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            if (s.genresOnline) Text(a.genre ?: stringResource(R.string.stats_genre_none), style = MaterialTheme.pyusicText.rowSub, color = colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            val n = ((a.ms * 12) / top).toInt().coerceIn(1, 12)
-                                            Text("█".repeat(n), style = MaterialTheme.pyusicText.rowSub, color = colors.accent, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+                                            StatBar(a.ms.toFloat() / top, colors.accent)
                                         }
                                         Text(duration(a.ms), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                                        TuiGlyphButton(Glyphs.MENU, stringResource(R.string.stats_remove_cd, a.name), onClick = { removing = "artist" to (a.name to a.name) })
                                     }
                                 }
                             }
@@ -163,6 +176,7 @@ fun StatsScreen(app: AppViewModel, onBack: () -> Unit, modifier: Modifier = Modi
                                             Text(t.track.channel, style = MaterialTheme.pyusicText.rowSub, color = colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                         Text(stringResource(R.string.stats_plays, t.plays), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                                        TuiGlyphButton(Glyphs.MENU, stringResource(R.string.stats_remove_cd, t.track.title), onClick = { removing = "track" to (t.track.id to t.track.title.ifBlank { t.track.id }) })
                                     }
                                 }
                             }
@@ -178,7 +192,7 @@ fun StatsScreen(app: AppViewModel, onBack: () -> Unit, modifier: Modifier = Modi
                                         Row(Modifier.fillMaxWidth().heightIn(min = Dimens.MinTouch).padding(horizontal = Dimens.Space8), verticalAlignment = Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
                                                 Text(row.name ?: stringResource(R.string.stats_genre_unknown), style = MaterialTheme.pyusicText.rowTitle, color = if (row.name == null) colors.dim else MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text("█".repeat(((row.ms * 12) / top).toInt().coerceIn(1, 12)), style = MaterialTheme.pyusicText.rowSub, color = if (row.name == null) colors.frame else colors.accent, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+                                                StatBar(row.ms.toFloat() / top, if (row.name == null) colors.frame else colors.accent)
                                             }
                                             Text(duration(row.ms), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
                                         }
@@ -205,6 +219,22 @@ fun StatsScreen(app: AppViewModel, onBack: () -> Unit, modifier: Modifier = Modi
                 }
             }
         }
+        TuiDialog(
+            visible = removing != null,
+            title = stringResource(if (removing?.first == "artist") R.string.stats_remove_artist_title else R.string.stats_remove_title),
+            message = stringResource(
+                if (removing?.first == "artist") R.string.stats_remove_artist_message else R.string.stats_remove_message,
+                removing?.second?.second.orEmpty(),
+            ),
+            confirmLabel = stringResource(R.string.stats_remove_confirm),
+            cancelLabel = stringResource(R.string.set_cancel),
+            onConfirm = {
+                val r = removing
+                removing = null
+                if (r != null) vm.remove(r.first, r.second.first) { n -> app.notify(ctx.resources.getQuantityString(R.plurals.stats_removed_plurals, n, n)) }
+            },
+            onDismiss = { removing = null },
+        )
         TuiDialog(
             visible = confirmClear,
             title = stringResource(R.string.stats_clear_title),

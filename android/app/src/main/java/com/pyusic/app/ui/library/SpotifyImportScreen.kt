@@ -68,6 +68,7 @@ fun SpotifyImportScreen(app: AppViewModel, vm: LibraryViewModel) {
                     style = MaterialTheme.pyusicText.body, color = if (s.state == "failed") colors.error else colors.dim,
                 )
                 if (s.state == "done" && s.unsure.isNotEmpty()) Text(pluralStringResource(R.plurals.sp_unsure, s.unsure.size, s.unsure.size), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                if (s.state == "done" && s.repeated > 0) Text(pluralStringResource(R.plurals.sp_repeated, s.repeated, s.repeated), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
                 if (s.state == "done" && s.limited) Text(stringResource(R.string.sp_limit), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
                 if (s.state == "done" && s.missing.isNotEmpty()) Text(pluralStringResource(R.plurals.sp_missing, s.missing.size, s.missing.size), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.Space12, Alignment.End)) {

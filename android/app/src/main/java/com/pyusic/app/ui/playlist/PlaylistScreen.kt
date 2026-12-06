@@ -1,6 +1,9 @@
 package com.pyusic.app.ui.playlist
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Arrangement
@@ -91,13 +94,19 @@ fun PlaylistScreen(
     localIndex: Int? = null,
 ) {
     val ctx = LocalContext.current
-    val key = localIndex?.let { "local$it" } ?: detail.url ?: "favorites"
+    // The name is part of the key: the index alone is reused by another playlist after a delete, and the cached screen
+    // state of the old one (title, songs) would show up in its place.
+    val key = localIndex?.let { "local$it:${detail.name}" } ?: detail.url ?: "favorites"
     val vm: PlaylistViewModel = viewModel(key = key, factory = viewModelFactory { initializer { PlaylistViewModel(detail.url, detail.name, localIndex) } })
     val ui by vm.ui.collectAsStateWithLifecycle()
     val player by AppGraph.player.state.collectAsStateWithLifecycle()
     val favs by actions.favOverrides.collectAsStateWithLifecycle()
     val dls by actions.downloadStates.collectAsStateWithLifecycle()
     val isLocal = localIndex != null
+    var review by remember(key) { mutableStateOf<List<com.pyusic.app.data.ReviewItem>>(emptyList()) }
+    var reviewOpen by remember(key) { mutableStateOf(false) }
+    LaunchedEffect(key) { if (localIndex != null) review = runCatching { AppGraph.repository.playlistReview(localIndex) }.getOrDefault(emptyList()) }
+    LaunchedEffect(key) { if (isLocal) vm.load(silent = true) }       // a cached screen may be older than the playlist (import, edits elsewhere)
     val isFavorites = !isLocal && detail.url == null
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.pyusic
@@ -203,6 +212,10 @@ fun PlaylistScreen(
                 if (ui.refreshing) Text(stringResource(R.string.plc_refreshing), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
                 if (ui.refreshFailed) Banner(stringResource(R.string.plc_refresh_failed), onClick = { vm.load() })
                 else if (ui.stale && !isFavorites && !isLocal) Banner(stringResource(R.string.plc_offline_saved), onClick = { vm.load() })
+                if (review.isNotEmpty()) Banner(
+                    androidx.compose.ui.res.pluralStringResource(R.plurals.rv_banner, review.size, review.size),
+                    kind = com.pyusic.app.ui.components.BannerKind.Info, onClick = { reviewOpen = true },
+                )
             }
 
             when {
@@ -319,6 +332,32 @@ fun PlaylistScreen(
         }
 
         // ---- add selection to a local playlist
+        PyusicSheet(visible = reviewOpen, onDismiss = { reviewOpen = false }, title = stringResource(R.string.rv_title)) {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()).padding(Dimens.Space16), verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+                Text(stringResource(R.string.rv_hint), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+                review.forEach { item ->
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
+                        Text(stringResource(R.string.rv_item, item.artists.substringBefore(","), item.title), style = MaterialTheme.pyusicText.rowTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (item.state == "missing") stringResource(R.string.rv_missing) else stringResource(R.string.rv_unsure, item.video),
+                            style = MaterialTheme.pyusicText.rowSub, color = if (item.state == "missing") colors.error else colors.dim, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                            TuiButton(stringResource(R.string.rv_search), modifier = Modifier.weight(1f), primary = true, onClick = {
+                                reviewOpen = false
+                                AppGraph.searchRequest.value = item.query
+                                (actions as? com.pyusic.app.ui.AppViewModel)?.tab?.value = com.pyusic.app.ui.Tab.Search
+                            })
+                            TuiButton(stringResource(R.string.rv_done), modifier = Modifier.weight(1f), onClick = {
+                                review = review.filterNot { it.query == item.query }
+                                if (review.isEmpty()) reviewOpen = false
+                                scope.launch { runCatching { AppGraph.repository.playlistReviewDone(localIndex ?: return@launch, item.query) } }
+                            })
+                        }
+                    }
+                }
+            }
+        }
         PyusicSheet(visible = pickFor != null, onDismiss = { pickFor = null }, title = stringResource(R.string.addpl_title)) {
             if (locals.isEmpty()) {
                 Text(stringResource(R.string.plc_pick_empty), style = MaterialTheme.pyusicText.body, color = colors.dim, modifier = Modifier.padding(vertical = Dimens.Space12))
