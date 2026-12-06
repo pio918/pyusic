@@ -29,13 +29,15 @@ from pathlib import Path
 PLAY_MIN_MS = 30_000
 MAX_SLICE_MS = 6 * 3600 * 1000          # a single slice longer than this is a bug upstream: ignored
 SERIES_DAYS = 14
-VERSION = 2          # 2: label channels resolved to artists, genres read from titles (older aggregates are rebuilt from the log)
+VERSION = 3          # 3: reposts credited to the artist in the title, no "?" artist; 2: label channels, genres from titles (older aggregates are rebuilt from the log)
+UNKNOWN = "?"        # kept in the data; never shown as an artist (summaries leave it out)
 PERIODS = ("today", "week", "month", "year", "all")
 
 
 # Channels of labels and compilation uploaders: the channel is not the artist, the title ("Artist - Song | Genre | NCS ...") is.
 LABELS = {"nocopyrightsounds", "ncs", "monstercat", "monstercat uncaged", "monstercat instinct", "trap nation", "proximity",
           "chill nation", "majestic casual", "the sound you need", "selected", "mrsuicidesheep", "lyrical lemonade", "colors"}
+_DASH = re.compile(r"\s+[-\u2013\u2014]\s+")
 _FEAT = re.compile(r"\s+(?:feat\.?|ft\.?|featuring|with)\s+|\s+&\s+|\s+x\s+|\s+vs\.?\s+|,\s*", re.I)
 _TAG_GENRE = re.compile(r"\|\s*([^|]{2,40}?)\s*\|\s*(?:NCS|Monstercat|Copyright Free)", re.I)
 
@@ -45,22 +47,31 @@ def title_parts(title: str) -> tuple[str, str | None]:
     t = title or ""
     m = _TAG_GENRE.search(t)
     head = t.split(" | ")[0]
-    artist = _FEAT.split(head.split(" - ")[0].strip())[0].strip() if " - " in head else ""
+    parts = _DASH.split(head, maxsplit=1)
+    artist = _FEAT.split(parts[0].strip())[0].strip() if len(parts) == 2 else ""
     return artist, (m.group(1).strip() if m else None)
+
+
+def _flat(s: str) -> str:
+    return "".join(re.findall(r"\w+", s.casefold()))
 
 
 def artist_of(channel: str, topic: bool = False, title: str = "") -> str:
     """Artist name from a YouTube channel name: ' - Topic', 'VEVO' and 'OFFICIAL' lose their suffix; a label channel
-    (NoCopyrightSounds...) gives way to the artist named in [title]."""
+    (NoCopyrightSounds...) or a re-uploader (a channel that is not named in a title like 'Artist - Song (Lyrics)')
+    gives way to the artist named in [title]. '?' when there is nothing to go on."""
     a = (channel or "").strip()
+    official = topic or a.endswith((" - Topic", "VEVO", "Vevo", " OFFICIAL", " Official"))
     for suf in (" - Topic", "VEVO", "Vevo", " OFFICIAL", " Official"):
         if a.endswith(suf) and len(a) > len(suf):
             a = a[: -len(suf)].strip()
-    if a.casefold() in LABELS:
-        named = title_parts(title)[0]
+    named = title_parts(title)[0]
+    if a.casefold() in LABELS or a in ("", UNKNOWN):
         if named:
             a = named
-    return a or "?"
+    elif named and not official and _flat(a) not in _flat(title) and _flat(named) != _flat(a) and len(named.split()) <= 4:
+        a = named                              # a repost: the channel is not the artist, the title says who is
+    return a or UNKNOWN
 
 
 def _empty() -> dict:
@@ -286,7 +297,7 @@ class Stats:
                     cell = dst.setdefault(k, [0, 0])
                     cell[0] += ms
                     cell[1] += pl
-        top_artists = sorted(artists.items(), key=lambda kv: (-kv[1][0], kv[0]))[:n]
+        top_artists = sorted(((k, v) for k, v in artists.items() if k != UNKNOWN), key=lambda kv: (-kv[1][0], kv[0]))[:n]
         top_tracks = sorted(tracks.items(), key=lambda kv: (-kv[1][1], -kv[1][0], kv[0]))[:n]
         series = []
         for i in range(SERIES_DAYS - 1, -1, -1):
@@ -301,7 +312,7 @@ class Stats:
             "days_active": len([d for d in days if d["ms"] > 0]),
             "top_artists": [{"name": k, "ms": v[0], "plays": v[1], **({"genre": genre_of(k)} if genre_of else {})}
                             for k, v in top_artists],
-            "top_tracks": [{"id": k, "title": a["tracks"].get(k, ["", ""])[0], "artist": a["tracks"].get(k, ["", ""])[1],
+            "top_tracks": [{"id": k, "title": a["tracks"].get(k, ["", ""])[0], "artist": a["tracks"].get(k, ["", ""])[1].replace(UNKNOWN, ""),
                             "ms": v[0], "plays": v[1]} for k, v in top_tracks],
             "series": series,
             "total_ms": a["total_ms"], "total_plays": a["total_plays"], "first_ts": a["first_ts"],
@@ -316,7 +327,8 @@ class Stats:
         tot: dict[str, int] = {}
         for k in self._days_in("month", today):
             for a, (ms, _pl) in self.agg["days"][k]["artists"].items():
-                tot[a] = tot.get(a, 0) + ms
+                if a != UNKNOWN:
+                    tot[a] = tot.get(a, 0) + ms
         if not tot:
             return None
         name = min(tot, key=lambda a: (-tot[a], a))
@@ -329,6 +341,8 @@ class Stats:
             return None
         out: dict[str | None, list[int]] = {}
         for a, (ms, pl) in artists.items():
+            if a == UNKNOWN:
+                continue
             cell = out.setdefault(genre_of(a), [0, 0])
             cell[0] += ms
             cell[1] += pl

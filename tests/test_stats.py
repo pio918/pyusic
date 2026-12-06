@@ -188,7 +188,8 @@ def test_title_parts_and_label_channels():
     assert artist_of("NoCopyrightSounds", title=NCS) == "Janji"
     assert artist_of("NoCopyrightSounds", title="no dash here") == "NoCopyrightSounds"      # nothing to go on: keep the label
     assert artist_of("Walking On Rivers OFFICIAL") == "Walking On Rivers"
-    assert artist_of("Some Band", title="Other - Song") == "Some Band"                       # normal channels are left alone
+    assert artist_of("Some Band", title="Other - Song") == "Other"                           # a re-upload: the title names the artist
+    assert artist_of("Some Band", title="Some Band - Song") == "Some Band"
 
 
 def test_label_plays_count_for_the_artist_and_carry_a_genre(st):
@@ -213,3 +214,21 @@ def test_old_aggregates_are_rebuilt_with_the_new_rules(tmp_path, clock):
     again = Stats(tmp_path / "s", clock)
     assert {a["name"] for a in again.summary("all")["top_artists"]} == {"Band", "Janji"}
     assert again.tag_genre("Janji") == "Progressive House" and again.agg["total_ms"] == 120_000
+
+
+def test_reposts_are_credited_to_the_artist_in_the_title():
+    assert artist_of("Rizvscreation", title="Linkin Park - Crawling (Lyrics)") == "Linkin Park"
+    assert artist_of("YOUMUSIC", title="Linkin Park – Crawling (Audio)") == "Linkin Park"          # en dash
+    assert artist_of("Linkin Park", title="Crawling [Official HD Music Video] - Linkin Park") == "Linkin Park"
+    assert artist_of("Queen Official", title="Queen – Bohemian Rhapsody") == "Queen"
+    assert artist_of("Oasis - Topic", True, "Wonderwall - Remastered") == "Oasis"                  # official audio is trusted
+    assert artist_of("Some Channel", title="Just a title") == "Some Channel"
+    assert artist_of("", title="Saybia - In Spite Of (Live)") == "Saybia" and artist_of("") == "?"
+
+
+def test_unknown_artist_is_never_listed(st, clock):
+    st.record({"id": "u", "title": "no way to know", "channel": "", "duration": 200}, 60_000, "p1")
+    st.record(T("a", "Band"), 40_000, "p2")
+    s = st.summary("all")
+    assert [x["name"] for x in s["top_artists"]] == ["Band"] and s["artist_month"]["name"] == "Band"
+    assert next(t for t in s["top_tracks"] if t["id"] == "u")["artist"] == ""                      # shown as nothing, not "?"
