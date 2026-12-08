@@ -279,3 +279,9 @@ Piano della sezione in `ROADMAP-MOBILE.md` ("Sezione Video").
   pagina canale 20+20, feed di due canali, "carica altri" delle canzoni (30 → 50 candidati).
 - **Da provare sul telefono:** schede di ricerca, schermata canale, preferiti e Home, numero per pagina, "Carica altri" delle canzoni,
   nei tre stili.
+- Prova sul Mi 9T (2026-12-08): la prima ricerca video restava in caricamento per sempre (aspettava `scrollToItem` su una lista non
+  ancora in schermo); corretto con `requestScrollToItem`. Dopo la correzione la ricerca mostra scheda canale, miniature, viste e data
+  (stile Pure, interfaccia inglese). Canale, preferiti, Home, impostazioni, "Carica altri" e altri stili ancora da provare.
+- **Aperto:** gli elenchi arrivano in inglese, quindi YouTube traduce alcuni titoli. Con `youtube:lang=it` i titoli sono giusti ma
+  yt-dlp perde le date e sbaglia le visualizzazioni. Strada verificata dal PC: secondo elenco in parallelo solo per i titoli, unito per
+  id (copre 13-16 risultati su 20 in ricerca, tutti nella scheda del canale, stesso tempo).
