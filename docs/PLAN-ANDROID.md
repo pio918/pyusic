@@ -282,6 +282,8 @@ Piano della sezione in `ROADMAP-MOBILE.md` ("Sezione Video").
 - Prova sul Mi 9T (2026-12-08): la prima ricerca video restava in caricamento per sempre (aspettava `scrollToItem` su una lista non
   ancora in schermo); corretto con `requestScrollToItem`. Dopo la correzione la ricerca mostra scheda canale, miniature, viste e data
   (stile Pure, interfaccia inglese). Canale, preferiti, Home, impostazioni, "Carica altri" e altri stili ancora da provare.
-- **Aperto:** gli elenchi arrivano in inglese, quindi YouTube traduce alcuni titoli. Con `youtube:lang=it` i titoli sono giusti ma
-  yt-dlp perde le date e sbaglia le visualizzazioni. Strada verificata dal PC: secondo elenco in parallelo solo per i titoli, unito per
-  id (copre 13-16 risultati su 20 in ricerca, tutti nella scheda del canale, stesso tempo).
+- Titoli: gli elenchi si leggono in inglese (date e visualizzazioni giuste) e un secondo elenco con `youtube:lang=it` dà i titoli,
+  unito per id (`TITLE_LANG` in `video.py`). In ricerca qualche titolo può restare tradotto in inglese; nella scheda canale nessuno.
+- Verificato sul Mi 9T (2026-12-09): ricerca, canale, preferiti, Home e feed; stili Pure, Soft e Classico; interfaccia italiana;
+  titoli in italiano; nessun crash. **Da provare a mano:** "Carica altri" (ricerca video, canale, canzoni), "Risultati per pagina",
+  link al canale dal player.

@@ -222,7 +222,7 @@ schermo spento, swipe giù per ridurre e su per riaprire, tre stili.
 
 **Passo 5 — Library video** (video salvati, playlist) · **6 — Statistiche video** · **7 — Video nel backup** · **8 — TUI**.
 
-### Piano dei passi 3 e 4 (2026-12-08, in corso)
+### Piano dei passi 3 e 4 (2026-12-08, realizzato; restano le prove a mano in `PLAN-ANDROID.md`)
 1. Core: elenchi con data approssimata, canale dei risultati, pagina canale paginata, canali preferiti e feed (cache 30 min, date
    esatte dal feed RSS del canale), numero di risultati per pagina (10/20/30/50, predefinito 20).
 2. Cerca video: schede con miniatura grande, scheda canale in cima, "Carica altri".
