@@ -18,6 +18,7 @@ from . import localplaylist as lp
 from . import spotify as sp
 from . import stats as st
 from . import video as vd
+from .videolib import VideoLibrary
 from . import youtube as yt
 from . import ytdlp_api
 from . import ytdlp_update
@@ -29,6 +30,7 @@ from .youtube import ResolveCache, Store, Track, YtError
 _store: Store | None = None
 _stats: st.Stats | None = None
 _genres: gn.GenreCache | None = None
+_videos: VideoLibrary | None = None
 _downloads: Downloads | None = None
 _ytdlp_dir = ""
 _dl_progress = {"done": 0, "failed": 0, "total": 0, "running": False}
@@ -39,7 +41,7 @@ _sp_cancel = False
 
 def init(config_dir: str, cache_dir: str) -> str:
     """Prepare the core with the app's own folders. Returns the yt-dlp version."""
-    global _store, _downloads, _ytdlp_dir, _stats, _genres
+    global _store, _downloads, _ytdlp_dir, _stats, _genres, _videos
     base = Path(config_dir).parent
     _ytdlp_dir = str(base / "ytdlp")
     ytdlp_update.activate(_ytdlp_dir)        # a downloaded yt-dlp, if valid, takes the place of the bundled one
@@ -48,6 +50,7 @@ def init(config_dir: str, cache_dir: str) -> str:
     _downloads = Downloads(base / "offline")
     _stats = st.Stats(Path(config_dir) / "stats")
     _genres = gn.GenreCache(Path(config_dir) / "stats")
+    _videos = VideoLibrary(config_dir)
     return ytdlp_api.version()
 
 
@@ -196,6 +199,54 @@ def video_resolve(video_id: str) -> str:
         return _err(e)
     return _ok(url=v.master_url, user_agent=v.user_agent, heights=v.heights, title=v.title,
                channel=v.channel, duration=v.duration)
+
+
+def _v() -> VideoLibrary:
+    if _videos is None:
+        raise RuntimeError("pyusic.core.api.init() was not called")
+    return _videos
+
+
+def video_search(query: str, n: int = 25) -> str:
+    try:
+        found = _run(vd.search(query, n))
+    except YtError as e:
+        return _err(e)
+    _v().add_search(query)
+    return _ok(videos=found)
+
+
+def video_state() -> str:
+    """Everything the section shows without the network: watched videos, searches and preferences."""
+    v = _v()
+    return _ok(recent=v.recent(), searches=v.searches(), quality=v.quality)
+
+
+def video_start(video_id: str, channel: str = "") -> str:
+    """Where to resume this video from, and whether it should start as audio only."""
+    entry = _v().entry(video_id) or {}
+    return _ok(position=entry.get("position", 0), audio_only=_v().audio_only(channel or entry.get("channel", "")),
+               quality=_v().quality)
+
+
+def video_progress(video_json: str, position: float) -> None:
+    _v().progress(json.loads(video_json), position)
+
+
+def video_remove(video_id: str) -> None:
+    _v().remove(video_id)
+
+
+def video_remove_search(query: str = "") -> None:
+    _v().remove_search(query)
+
+
+def video_set_quality(quality: int) -> None:
+    _v().set_quality(quality)
+
+
+def video_set_audio_only(channel: str, on: bool) -> None:
+    _v().set_audio_only(channel, bool(on))
 
 
 # ---- library ----
@@ -475,6 +526,7 @@ def wipe_all() -> str:
     if _genres is not None:
         _genres.clear()
     _s().reset()
+    _v().clear()
     _cache.clear()
     return _ok(downloads_removed=n)
 

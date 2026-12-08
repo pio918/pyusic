@@ -63,6 +63,15 @@ def pick_video(data: dict) -> Video | None:
     )
 
 
+async def search(query: str, n: int = 25) -> list[dict]:
+    """YouTube's own order: here the user looks for a video, not for the one right version of a song."""
+    entries = yt._entries(await yt._ytdlp_json(f"ytsearch{n}:{query}"))
+    if not entries:
+        raise YtError("No results")
+    return [{"id": t.id, "title": t.title, "channel": t.channel, "duration": t.duration, "views": views}
+            for t, _, views in entries]
+
+
 async def resolve(video_id: str) -> Video:
     """Raises YtError with the reason when the video cannot be played."""
     url = Track(id=video_id, title="").url
