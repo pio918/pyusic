@@ -11,14 +11,17 @@ import androidx.compose.runtime.getValue
 import com.pyusic.app.ui.PyusicRoot
 import com.pyusic.app.ui.debug.ComponentGalleryRoot
 import com.pyusic.app.ui.theme.PyusicTheme
+import com.pyusic.app.video.VideoEngine
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        handleOpenPlayer(intent)
-        DebugIntents.handle(this, intent)
+        if (savedInstanceState == null) {     // a rotation must not replay what the intent asked for
+            handleOpenPlayer(intent)
+            DebugIntents.handle(this, intent)
+        }
         setContent {
             val gallery by AppGraph.galleryThemes.collectAsState()
             val g = gallery
@@ -34,9 +37,24 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleOpenPlayer(intent: android.content.Intent?) {
         if (intent?.getBooleanExtra(EXTRA_OPEN_PLAYER, false) == true) AppGraph.openPlayerRequests.value++
+        if (intent?.getBooleanExtra(EXTRA_OPEN_VIDEO, false) == true) {
+            AppGraph.setVideoMode(true)
+            if (VideoEngine.state.value.current != null) VideoEngine.expanded.value = true
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        VideoEngine.setForeground(true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) VideoEngine.setForeground(false)      // rotating is not leaving
     }
 
     companion object {
         const val EXTRA_OPEN_PLAYER = "com.pyusic.app.OPEN_PLAYER"
+        const val EXTRA_OPEN_VIDEO = "com.pyusic.app.OPEN_VIDEO"
     }
 }

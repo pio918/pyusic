@@ -1,0 +1,34 @@
+<resources>
+    <string name="mode_music">Musica</string>
+    <string name="mode_video">Video</string>
+    <string name="vd_views">%1$s visualizzazioni</string>
+    <string name="vd_remove_cd">Rimuovi %1$s dalla cronologia</string>
+    <string name="vd_home_empty">Cerca un video: quello che guardi compare qui.</string>
+    <string name="vd_continue">Continua a guardare</string>
+    <string name="vd_recent">Visti di recente</string>
+    <string name="vd_search_hint">Video, podcast, canali</string>
+    <string name="vd_search_idle">Cerca tra i video di YouTube.</string>
+    <string name="vd_cannot_play">Impossibile riprodurre questo video.</string>
+    <string name="vd_loading">Caricamento…</string>
+    <string name="vd_audio_only_note">Solo audio</string>
+    <string name="vd_position_cd">Posizione, %1$s di %2$s</string>
+    <string name="vd_back10">-10s</string>
+    <string name="vd_forward10">+10s</string>
+    <string name="vd_quality">Qualità</string>
+    <string name="vd_auto">Auto</string>
+    <string name="vd_auto_note">segue la rete</string>
+    <string name="vd_quality_auto">Qualità: auto</string>
+    <string name="vd_quality_auto_at">Auto (%1$dp)</string>
+    <string name="vd_quality_fixed">Qualità: %1$dp</string>
+    <string name="vd_data_note">Consumo massimo all\'ora. Con i dati mobili, Auto si ferma a 720p.</string>
+    <string name="vd_mb_hour">%1$d MB/h</string>
+    <string name="vd_gb_hour">%1$s GB/h</string>
+    <string name="vd_speed">Velocità: %1$s</string>
+    <string name="vd_speed_title">Velocità</string>
+    <string name="vd_fullscreen">Schermo intero</string>
+    <string name="vd_exit_fullscreen">Esci</string>
+    <string name="vd_audio_only">Solo audio</string>
+    <string name="vd_audio_only_desc">Senza immagine: molti meno dati.</string>
+    <string name="vd_always_channel">Sempre per %1$s</string>
+    <string name="vd_stop">Chiudi il video</string>
+</resources>

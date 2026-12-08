@@ -58,7 +58,7 @@ fun HomeScreen(app: AppViewModel, onOpen: (Detail) -> Unit, modifier: Modifier =
     val empty = ui.loaded && ui.top.isEmpty() && ui.recommended.isEmpty() && ui.playlists.isEmpty()
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.Space16)) {
-        item(key = "header") { ScreenHeader(stringResource(R.string.home_title)) }
+        item(key = "header") { ScreenHeader(stringResource(R.string.home_title)) { com.pyusic.app.ui.video.ModeSwitch() } }
         if (empty) item(key = "empty") { StatusView(StatusKind.Empty, stringResource(R.string.home_empty)) }
         if (ui.top.isNotEmpty()) item(key = "top") {
             SongSection("top", stringResource(R.string.home_top), ui.top, rows, vm, app, player.current?.id, player.isPlaying)

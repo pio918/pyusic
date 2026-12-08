@@ -9,7 +9,11 @@ import com.google.common.collect.ImmutableList
 import com.pyusic.app.R
 
 /** The system media notification with Pyusic's own previous / play-pause / next glyphs (`ic_np_*`) instead of the stock icons. */
-class PyusicNotificationProvider(private val ctx: Context) : DefaultMediaNotificationProvider(ctx) {
+class PyusicNotificationProvider(private val ctx: Context, notificationId: Int = DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID) :
+    DefaultMediaNotificationProvider(
+        ctx, { notificationId }, DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID,
+        DefaultMediaNotificationProvider.DEFAULT_CHANNEL_NAME_RESOURCE_ID,
+    ) {
     init { setSmallIcon(R.drawable.ic_stat_pyusic) }          // `>_`
 
     override fun getMediaButtons(

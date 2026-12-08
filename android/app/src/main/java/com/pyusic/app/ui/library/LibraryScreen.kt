@@ -56,6 +56,7 @@ fun LibraryScreen(app: AppViewModel, onOpen: (Detail) -> Unit, modifier: Modifie
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.Space16)) {
         item(key = "header") {
             ScreenHeader(stringResource(R.string.lib_title)) {
+                com.pyusic.app.ui.video.ModeSwitch()
                 TuiGlyphButton(Glyphs.ADD, stringResource(R.string.lib_add_cd), onClick = { vm.showSheet(LibrarySheet.Add) })
             }
         }

@@ -1,5 +1,8 @@
 package com.pyusic.app
 
+import com.pyusic.app.video.VideoEngine
+import com.pyusic.app.video.VideoItem
+import com.pyusic.app.video.VideoSheet
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.util.Log
@@ -33,6 +36,17 @@ object DebugIntents {
             Log.i("PYUSIC", "ytdlp update(force): " + AppGraph.repository.ytdlpUpdate(true))
             Log.i("PYUSIC", "ytdlp status: " + AppGraph.repository.ytdlpStatus())
         }
+        // video section: --es mode video|music, --es vsearch "text", --es video <id>, --ei vquality 720 (0 = auto),
+        // --ez vaudio true, --ez vfull true, --es vsheet quality|speed|none, --ez vexpand false
+        intent.getStringExtra("mode")?.let { AppGraph.setVideoMode(it == "video") }
+        intent.getStringExtra("vsearch")?.let { AppGraph.setVideoMode(true); AppGraph.videoSearchRequest.value = it }
+        intent.getStringExtra("video")?.let { AppGraph.setVideoMode(true); VideoEngine.play(VideoItem(it, it)) }
+        if (intent.hasExtra("vquality")) VideoEngine.setQuality(intent.getIntExtra("vquality", 0))
+        if (intent.hasExtra("vaudio")) VideoEngine.setAudioOnly(intent.getBooleanExtra("vaudio", false))
+        if (intent.hasExtra("vfull")) VideoEngine.fullscreen.value = intent.getBooleanExtra("vfull", false)
+        if (intent.hasExtra("vexpand")) VideoEngine.expanded.value = intent.getBooleanExtra("vexpand", true)
+        intent.getStringExtra("vsheet")?.let { s -> VideoEngine.sheet.value = VideoSheet.entries.firstOrNull { it.name.equals(s, true) } }
+
         val q = intent.getStringExtra("search") ?: return
         CoroutineScope(Dispatchers.Main).launch {
             val r = AppGraph.repository.search(q)

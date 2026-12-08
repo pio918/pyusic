@@ -72,7 +72,7 @@ fun SearchScreen(actions: TrackActions, onOpenPlaylist: (String, String) -> Unit
     LaunchedEffect(request) { request?.let { AppGraph.searchRequest.value = null; submit(it) } }
 
     Column(modifier.fillMaxSize()) {
-        com.pyusic.app.ui.library.ScreenHeader(stringResource(R.string.sc_title))
+        com.pyusic.app.ui.library.ScreenHeader(stringResource(R.string.sc_title)) { com.pyusic.app.ui.video.ModeSwitch() }
         TuiTextField(
             query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenMargin),
             prefix = Glyphs.SEARCH, placeholder = stringResource(R.string.sc_placeholder),

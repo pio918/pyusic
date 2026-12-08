@@ -25,6 +25,12 @@
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/>
         </provider>
+        <!-- the video player's own session (system controls reach it through the session token, not by binding) -->
+        <service android:name=".video.VideoService" android:exported="false" android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService"/>
+            </intent-filter>
+        </service>
         <service android:name=".playback.DownloadService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <!-- keeps the chosen app language across restarts on Android < 13 -->
         <service android:name="androidx.appcompat.app.AppLocalesMetadataHolderService" android:enabled="false" android:exported="false">

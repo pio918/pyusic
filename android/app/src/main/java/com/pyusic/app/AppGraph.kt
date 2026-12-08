@@ -41,9 +41,20 @@ object AppGraph {
     fun setSoftStyle(on: Boolean) = setStyle(if (on) "soft" else "pure")
     fun loadStyle() {
         val p = appContext.getSharedPreferences("ui", 0)
+        videoMode.value = p.getBoolean("video", false)
         setStyleState(p.getString("style", null) ?: if (p.getBoolean("soft", false)) "soft" else "pure")
     }
     private fun setStyleState(mode: String) { softStyle.value = mode != "pure"; classicStyle.value = mode == "classic" }
+
+    /** The Music / Video switch: which half of the app is shown. Remembered. */
+    val videoMode = MutableStateFlow(false)
+    fun setVideoMode(on: Boolean) {
+        videoMode.value = on
+        appContext.getSharedPreferences("ui", 0).edit().putBoolean("video", on).apply()
+    }
+
+    /** A video search asked from outside the screen (debug builds). */
+    val videoSearchRequest = MutableStateFlow<String?>(null)
 
     /** Bumped after a backup import so screens that cache the library reload it. */
     val libraryReloads = MutableStateFlow(0)

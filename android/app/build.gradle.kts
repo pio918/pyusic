@@ -24,7 +24,7 @@ android {
             isDebuggable = false
             isMinifyEnabled = false
         }
-        // Throwaway video prototype: a separate app, so the installed Pyusic and its data are never touched.
+        // The video work in progress as a separate app ("Pyusic Video"): the installed Pyusic and its data are never touched.
         create("videoproto") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".videoproto"
@@ -78,5 +78,5 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-datasource:$media3")
     implementation("androidx.media3:media3-session:$media3")
-    "videoprotoImplementation"("androidx.media3:media3-ui:$media3")
+    implementation("androidx.media3:media3-ui:$media3")
 }

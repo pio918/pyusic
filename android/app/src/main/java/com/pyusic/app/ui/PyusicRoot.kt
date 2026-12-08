@@ -50,6 +50,11 @@ import com.pyusic.app.ui.player.MiniPlayer
 import com.pyusic.app.ui.player.NowPlayingScreen
 import com.pyusic.app.ui.playlist.PlaylistScreen
 import com.pyusic.app.ui.search.SearchScreen
+import com.pyusic.app.ui.video.VideoHomeScreen
+import com.pyusic.app.ui.video.VideoMiniPlayer
+import com.pyusic.app.ui.video.VideoPlayerScreen
+import com.pyusic.app.ui.video.VideoSearchScreen
+import com.pyusic.app.video.VideoEngine
 import com.pyusic.app.ui.theme.pyusic
 
 /** App shell: tabs, persistent mini player, expandable Now Playing, snackbars. */
@@ -65,6 +70,14 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
     val reduce = rememberReduceMotion()
     val dls by app.downloadStates.collectAsStateWithLifecycle()
     val running = dls.count { it.value == "queued" || it.value == "downloading" }
+    val video by AppGraph.videoMode.collectAsStateWithLifecycle()
+    val videoUi by VideoEngine.state.collectAsStateWithLifecycle()
+    // the video half has its own home and search; its library and downloads are not there yet
+    val tabs = if (video) listOf(Tab.Home, Tab.Search, Tab.Settings) else Tab.entries
+    LaunchedEffect(video, tab) { if (tab !in tabs) app.tab.value = Tab.Home }
+    // the bar above the navigation shows what is playing, otherwise what belongs to the half on screen
+    val videoBar = videoUi.current != null && (videoUi.playing || (video && !state.isPlaying))
+    val musicBar = !videoBar && (!video || state.isPlaying)
 
     var seenOpenRequest by rememberSaveable { mutableIntStateOf(0) }   // survives rotation: no spurious re-open
     LaunchedEffect(Unit) {
@@ -87,7 +100,7 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
     val win = com.pyusic.app.ui.adaptive.LocalWindowInfo.current
     Box(Modifier.fillMaxSize()) {
       Row(Modifier.fillMaxSize()) {
-        if (win.useRail) PyusicNavRail(tab, running, app::selectTab)      // wide or short windows: navigation on the side
+        if (win.useRail) PyusicNavRail(tabs, tab, running, app::selectTab)      // wide or short windows: navigation on the side
         Scaffold(
             modifier = Modifier.weight(1f),
             containerColor = MaterialTheme.colorScheme.background,
@@ -95,22 +108,23 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 Column {
-                    MiniPlayer(state, player, onOpen = { app.nowPlayingOpen.value = true })
-                    if (!win.useRail) PyusicNavBar(tab, running, app::selectTab)
+                    if (videoBar) Box(if (win.useRail) Modifier.navigationBarsPadding() else Modifier) { VideoMiniPlayer(videoUi) }
+                    if (musicBar) MiniPlayer(state, player, onOpen = { app.nowPlayingOpen.value = true })
+                    if (!win.useRail) PyusicNavBar(tabs, tab, running, app::selectTab)
                 }
             },
         ) { pad ->
           Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = com.pyusic.app.ui.adaptive.ContentMaxWidth).fillMaxSize()) {   // readable column on wide screens
                 when (tab) {
-                    Tab.Home -> com.pyusic.app.ui.home.HomeScreen(app, onOpen = { app.detail.value = it; app.tab.value = Tab.Library })
+                    Tab.Home -> if (video) VideoHomeScreen() else com.pyusic.app.ui.home.HomeScreen(app, onOpen = { app.detail.value = it; app.tab.value = Tab.Library })
                     Tab.Library -> {
                         val d = detail
                         if (d == null) LibraryScreen(app, onOpen = { app.detail.value = it })
                         else if (d.kind == "stats") com.pyusic.app.ui.stats.StatsScreen(app, onBack = { app.detail.value = null })
                         else PlaylistScreen(d, app, onBack = { app.closeDetail() }, localIndex = d.index.takeIf { d.kind == "local" })
                     }
-                    Tab.Search -> SearchScreen(app, onOpenPlaylist = { name, url -> app.openFromSearch(name, url) })
+                    Tab.Search -> if (video) VideoSearchScreen() else SearchScreen(app, onOpenPlaylist = { name, url -> app.openFromSearch(name, url) })
                     Tab.Downloads -> DownloadsScreen(app)
                     Tab.Settings -> SettingsScreen(app)
                 }
@@ -125,6 +139,7 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
         ) {
             NowPlayingScreen(state, player, app, streamMode, app::setStreamMode, snackbar) { app.nowPlayingOpen.value = false }
         }
+        VideoPlayerScreen()
         com.pyusic.app.ui.components.SheetHost(app)   // in-window sheets driven by AppViewModel state (Add to playlist)
         com.pyusic.app.ui.library.SpotifyImportScreen(app, androidx.lifecycle.viewmodel.compose.viewModel())
         LibrarySheets(app)                            // Library: add menu, new playlist, add link, rename
@@ -146,20 +161,20 @@ private fun navLabelRes(t: Tab) = when (t) {
  * queued or downloading. No icons.
  */
 @Composable
-private fun PyusicNavBar(current: Tab, running: Int, onSelect: (Tab) -> Unit) {
+private fun PyusicNavBar(tabs: List<Tab>, current: Tab, running: Int, onSelect: (Tab) -> Unit) {
     val colors = MaterialTheme.pyusic
     val soft = com.pyusic.app.ui.theme.isSoftStyle()
     Row(
         Modifier.fillMaxWidth().background(colors.panelDark).navigationBarsPadding()
             .drawBehind { if (!soft) drawRect(colors.frame, Offset.Zero, Size(size.width, Dimens.Border.toPx())) },
     ) {
-        Tab.entries.forEach { t -> NavItem(t, t == current, running, soft, Modifier.weight(1f), onSelect) }
+        tabs.forEach { t -> NavItem(t, t == current, running, soft, Modifier.weight(1f), onSelect) }
     }
 }
 
 /** Side navigation for wide or short windows (tablets, landscape phones): the same entries in a column. */
 @Composable
-private fun PyusicNavRail(current: Tab, running: Int, onSelect: (Tab) -> Unit) {
+private fun PyusicNavRail(tabs: List<Tab>, current: Tab, running: Int, onSelect: (Tab) -> Unit) {
     val colors = MaterialTheme.pyusic
     val soft = com.pyusic.app.ui.theme.isSoftStyle()
     androidx.compose.foundation.layout.Column(
@@ -168,7 +183,7 @@ private fun PyusicNavRail(current: Tab, running: Int, onSelect: (Tab) -> Unit) {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
-        Tab.entries.forEach { t -> NavItem(t, t == current, running, soft, Modifier.fillMaxWidth(), onSelect) }
+        tabs.forEach { t -> NavItem(t, t == current, running, soft, Modifier.fillMaxWidth(), onSelect) }
     }
 }
 
