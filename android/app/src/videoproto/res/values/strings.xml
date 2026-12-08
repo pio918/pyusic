@@ -3,7 +3,10 @@
     <string name="vp_hint">YouTube link or video id</string>
     <string name="vp_play">Play</string>
     <string name="vp_audio_only">Audio only</string>
-    <string name="vp_max">Max %1$dp</string>
+    <string name="vp_auto">Auto</string>
+    <string name="vp_lines">%1$dp</string>
+    <string name="vp_quality">Quality %1$dp</string>
+    <string name="vp_quality_auto">Quality auto</string>
     <string name="vp_resolving">Resolving…</string>
     <string name="vp_error">Error: %1$s</string>
     <string name="vp_status">%1$s\nresolve %2$.1f s · first frame/sound %3$.1f s\nquality %4$s\ndownloaded: video %5$.1f MB · audio %6$.1f MB</string>

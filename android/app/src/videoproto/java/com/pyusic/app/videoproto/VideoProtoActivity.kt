@@ -1,6 +1,7 @@
 package com.pyusic.app.videoproto
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
@@ -36,7 +37,7 @@ import kotlin.concurrent.thread
 /**
  * Step 1 of the video section: does the core's HLS master play on the phone, how long does it take, and does
  * "audio only" really stop downloading the picture? Not part of the app: built only by the `videoproto` type.
- * adb: am start -n com.pyusic.app.videoproto/com.pyusic.app.videoproto.VideoProtoActivity --es video <id> [--ez audioOnly true] [--ei max 360]
+ * adb: am start -n com.pyusic.app.videoproto/com.pyusic.app.videoproto.VideoProtoActivity --es video <id> [--ez audioOnly true] [--ei quality 1080] (0 = auto)
  */
 class VideoProtoActivity : Activity() {
     private var player: ExoPlayer? = null
@@ -45,7 +46,7 @@ class VideoProtoActivity : Activity() {
     private lateinit var audioOnly: CheckBox
     private lateinit var quality: Button
     private lateinit var status: TextView
-    private var maxHeight = 720
+    private var chosen = 0            // fixed quality in lines, 0 = auto (adapts to the network)
     private var title = ""
     private var resolveSeconds = 0f
     private var startedAt = 0L
@@ -61,9 +62,7 @@ class VideoProtoActivity : Activity() {
         input = EditText(this).apply { setHint(R.string.vp_hint); isSingleLine = true }
         view = PlayerView(this)
         audioOnly = CheckBox(this).apply { setText(R.string.vp_audio_only); setOnCheckedChangeListener { _, _ -> applyTracks() } }
-        quality = Button(this).apply {
-            setOnClickListener { maxHeight = when (maxHeight) { 360 -> 480; 480 -> 720; 720 -> 1080; else -> 360 }; applyTracks() }
-        }
+        quality = Button(this).apply { setOnClickListener { askQuality() } }
         val play = Button(this).apply { setText(R.string.vp_play); setOnClickListener { load(input.text.toString()) } }
         status = TextView(this).apply { setPadding(24, 12, 24, 12) }
         val controls = LinearLayout(this).apply { addView(play); addView(audioOnly); addView(quality) }
@@ -82,7 +81,7 @@ class VideoProtoActivity : Activity() {
     }
 
     private fun fromIntent(i: Intent) {
-        maxHeight = i.getIntExtra("max", maxHeight)
+        chosen = i.getIntExtra("quality", chosen)
         if (i.hasExtra("audioOnly")) audioOnly.isChecked = i.getBooleanExtra("audioOnly", false)
         applyTracks()
         i.getStringExtra("video")?.let { input.setText(it); load(it) }
@@ -127,7 +126,10 @@ class VideoProtoActivity : Activity() {
                     show()
                 }
             }
-            override fun onTracksChanged(tracks: Tracks) = preferBestAudio(p, tracks)
+            override fun onTracksChanged(tracks: Tracks) {
+                preferBestAudio(p, tracks)
+                applyQuality(p, tracks)
+            }
             override fun onPlayerError(error: PlaybackException) = fail("${error.errorCodeName} ${error.cause?.message ?: ""}")
         })
         p.addAnalyticsListener(object : AnalyticsListener {
@@ -184,14 +186,52 @@ class VideoProtoActivity : Activity() {
     }
 
     private fun applyTracks() {
-        quality.text = getString(R.string.vp_max, maxHeight)
+        quality.text = if (chosen == 0) getString(R.string.vp_quality_auto) else getString(R.string.vp_quality, chosen)
         val p = player ?: return
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-            .setMaxVideoSize(Int.MAX_VALUE, maxHeight)
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, audioOnly.isChecked)
             .build()
-        Log.i(TAG, "tracks audioOnly=${audioOnly.isChecked} max=$maxHeight")
+        applyQuality(p, p.currentTracks)
+        Log.i(TAG, "tracks audioOnly=${audioOnly.isChecked} quality=$chosen")
         show()
+    }
+
+    /** The video variants as (group, index, quality): quality is the short side, so vertical videos count right. */
+    private fun variants(tracks: Tracks) = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.flatMap { g ->
+        (0 until g.length).filter { g.isTrackSupported(it) }.map { i ->
+            val f = g.getTrackFormat(i)
+            Triple(g, i, minOf(f.width, f.height))
+        }
+    }.filter { it.third in 1..MAX_QUALITY }
+
+    private fun askQuality() {
+        val offered = player?.let { p -> variants(p.currentTracks).map { it.third }.distinct().sortedDescending() }.orEmpty()
+        val values = listOf(0) + offered
+        val labels = values.map { if (it == 0) getString(R.string.vp_auto) else getString(R.string.vp_lines, it) }.toTypedArray()
+        AlertDialog.Builder(this).setSingleChoiceItems(labels, values.indexOf(chosen)) { dialog, which ->
+            chosen = values[which]
+            applyTracks()
+            dialog.dismiss()
+        }.show()
+    }
+
+    /**
+     * A fixed quality is an override of one variant: the highest not above the choice, and among those of that height
+     * the lightest (YouTube also offers a high-bitrate 1080p, about twice the data). Auto leaves ExoPlayer adapting.
+     */
+    private fun applyQuality(p: Player, tracks: Tracks) {
+        val all = variants(tracks)
+        if (all.isEmpty()) return
+        val params = p.trackSelectionParameters
+        val builder = params.buildUpon().clearOverridesOfType(C.TRACK_TYPE_VIDEO).setMaxVideoSize(MAX_QUALITY * 16 / 9, MAX_QUALITY * 16 / 9)
+        if (chosen > 0) {
+            val height = all.filter { it.third <= chosen }.maxOfOrNull { it.third } ?: all.minOf { it.third }
+            val (group, index, _) = all.filter { it.third == height }.minBy { it.first.getTrackFormat(it.second).bitrate }
+            builder.setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, index))
+            Log.i(TAG, "fixed ${height}p bitrate=${group.getTrackFormat(index).bitrate}")
+        }
+        val next = builder.build()
+        if (next != params) p.trackSelectionParameters = next
     }
 
     private fun show() {
@@ -218,5 +258,8 @@ class VideoProtoActivity : Activity() {
         super.onDestroy()
     }
 
-    private companion object { const val TAG = "PYUSICVIDEO" }
+    private companion object {
+        const val TAG = "PYUSICVIDEO"
+        const val MAX_QUALITY = 1080      // the phone screen is 1080 wide: more would only cost data
+    }
 }

@@ -252,6 +252,9 @@ Piano della sezione in `ROADMAP-MOBILE.md` ("Sezione Video").
   avviato in solo audio scarica 0 byte di video (audio ~131 kbps, circa 60 MB l'ora). Log: tag `PYUSICVIDEO`.
 - **Da riportare nell'app:** ExoPlayer di suo sceglie l'audio basso (HE-AAC, itag 233): serve forzare l'AAC-LC (234), come
   fa `preferBestAudio` nella prova. Per il video sceglie VP9 (itag 605–609).
+- **Selettore qualità (provato su Mi 9T):** Auto o qualità fissa fino a 1080p. Fissa = la variante più leggera di quell'altezza
+  (360p itag 605, 720p 609, 1080p 614). In Auto su Wi-Fi ExoPlayer sale al 1080p ad alto bitrate (616, circa il doppio dei dati):
+  nel player vero limitare anche Auto alle varianti leggere (override con più tracce) e a 720p sui dati mobili.
 - **Non ancora provato:** schermo spento e uscita dall'app (servono il servizio multimediale), schermo intero, salti nel video,
   rete mobile, sessioni lunghe, dirette, video doppiati in più lingue, altri telefoni.
 - Mi 9T: `adb install` e i tocchi simulati sono bloccati da MIUI: l'APK va copiato in Download e installato a mano.
