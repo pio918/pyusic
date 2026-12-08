@@ -229,3 +229,22 @@ schermo spento, swipe giù per ridurre e su per riaprire, tre stili.
 3. Schermata canale (da un risultato, dalla Home e dal player): avatar, preferito, video, "Carica altri".
 4. Home video: canali preferiti, continua a guardare, ultime uscite dei preferiti, visti di recente.
 5. Impostazioni: numero per pagina. Cerca canzoni: "Carica altri" (la prima pagina resta di 30 candidati per l'ordinamento).
+
+## Piano dopo la release 0.4 (2026-12-09)
+
+La 0.4 è una pre-release di prova dal branch `feature/video-prototype` (non ancora in `main`). L'utente la prova su altri dispositivi
+e segnala i bug. In ordine:
+
+1. **Bug dalle prove → 0.4.x.** Per ognuno: dispositivo e versione di Android, riprodurre, correggere, test, nuova release
+   (aumentare `versionCode`). Da controllare, mai provato: "Carica altri" (ricerca video, canale, canzoni), "Risultati per pagina",
+   canale dal player, preferito col dito, schermo spento a lungo, rete mobile, dirette, video verticali o doppiati, tablet e
+   orizzontale nella sezione video, schermi di 320 dp.
+2. **Stabile → pull request verso `main`** (solo su richiesta esplicita).
+3. **Video nel backup:** `video.json` (preferiti, cronologia, posizioni, preferenze) dentro l'esportazione e l'importazione di
+   `core/backup.py`, con unione dei preferiti; i backup vecchi restano validi.
+4. **Libreria video:** scheda Library nella modalità video: salvati ("guarda dopo"), playlist video, elenco dei canali preferiti.
+5. **Statistiche video:** tempo guardato e tempo solo ascoltato, canali e video più visti; file separato dalle statistiche musicali.
+6. **TUI:** sezione video con mpv in finestra separata (`tools/video-proto.py` è il punto di partenza; serve `http_persistent=0`).
+
+**Limiti noti, da valutare se danno fastidio:** in ricerca qualche titolo resta tradotto in inglese; Short e dirette non compaiono
+nelle pagine canale (stanno in altre schede); gli iscritti ci sono solo quando YouTube li fornisce; download video rimandati.

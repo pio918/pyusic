@@ -29,6 +29,10 @@ code base and one `library.json` format. Hobby project for personal use: not for
 - **Downloads** for offline listening, Wi-Fi only by default.
 - **Statistics** on your own device: time per day, week, month, year; top artists and songs, artist of the month, listening streak, genres.
   Genres come from the song titles when they say it, from your own choice, or (opt-in, off by default) from an online lookup that sends only artist names.
+- **Video** (new in 0.4, still being tested): a separate section behind the `Music | Video` switch, with its own search (dates, views,
+  channels), channel pages, favorite channels with their latest videos on the home, resume where you left off, quality up to 1080p,
+  speed, full screen, and "Audio only" to save data. It needs no YouTube account. Video history and favorite channels are not in the
+  backup yet.
 - **Backup**: export or import everything (playlists, favorites, settings, statistics) as one JSON file, then keep it wherever you like. "Delete all data" wipes the app, with two confirmations.
 - Three looks, **Pure** (sharp TUI), **Soft** (rounded, filled) and **Classic** (traditional player: system font, plain headers), six themes, English and Italian.
 - Adaptive layout: side navigation and a two-column player on tablets and in landscape, large text sizes supported.
