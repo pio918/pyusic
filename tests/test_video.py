@@ -79,7 +79,9 @@ def test_channel_tab_entries_get_the_channel_and_the_square_avatar():
 def test_search_pages(monkeypatch):
     calls = []
 
-    async def fake(url, first, last):
+    async def fake(url, first, last, lang=""):
+        if lang:
+            return listing()
         calls.append((url, first, last))
         return listing(*[{"id": f"v{i}", "title": "t"} for i in range(first, min(last, 25) + 1)])
 
@@ -113,3 +115,25 @@ def test_latest_skips_a_broken_channel_and_prefers_exact_dates(monkeypatch):
     monkeypatch.setattr(video, "_fetch_rss", lambda cid: {"v1": 50})
     got = asyncio.run(video.latest(["good", "bad"]))
     assert got == {"good": [{"id": "v1", "published": 50}, {"id": "v2", "published": 6}]}
+
+
+def test_titles_come_from_the_second_listing(monkeypatch):
+    async def fake(url, first, last, lang=""):
+        if lang:
+            return listing({"id": "v1", "title": "Titolo"})
+        return listing({"id": "v1", "title": "Title", "view_count": 9, "timestamp": 5}, {"id": "v2", "title": "Only here"})
+
+    monkeypatch.setattr(video, "_listing", fake)
+    for page in (asyncio.run(video.search("q")), asyncio.run(video.channel_page(CID))):
+        assert [v["title"] for v in page["videos"]] == ["Titolo", "Only here"]
+        assert page["videos"][0]["views"] == 9 and page["videos"][0]["published"] == 5
+
+
+def test_a_failing_title_listing_is_ignored(monkeypatch):
+    async def fake(url, first, last, lang=""):
+        if lang:
+            raise video.YtError("no")
+        return listing({"id": "v1", "title": "Title"})
+
+    monkeypatch.setattr(video, "_listing", fake)
+    assert asyncio.run(video.search("q"))["videos"][0]["title"] == "Title"

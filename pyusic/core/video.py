@@ -76,6 +76,9 @@ def pick_video(data: dict) -> Video | None:
 CHANNEL_ID = re.compile(r"UC[\w-]{22}")
 _HIDDEN = {"subscriber_only", "premium_only", "needs_auth", "private"}      # members' videos and the like: unplayable
 _RSS = "https://www.youtube.com/feeds/videos.xml?channel_id="
+# Listings are read in English, the only way yt-dlp gets dates and counts right; but then YouTube translates some
+# titles into English, so a second listing in this language supplies them.
+TITLE_LANG = "it"
 
 
 def _avatar(thumbnails) -> str:
@@ -114,10 +117,12 @@ def parse_listing(data: dict, channel: str = "", channel_id: str = "") -> tuple[
     return videos, channels
 
 
-async def _listing(url: str, first: int, last: int) -> dict:
-    """Entries `first`..`last` (from 1) of a listing, with their approximate publication dates."""
+async def _listing(url: str, first: int, last: int, lang: str = "") -> dict:
+    """Entries `first`..`last` (from 1) of a listing, with their approximate publication dates (English only: with
+    `lang` the dates are lost and the counts are wrong)."""
     if yt._extractor is not None:
-        extra = {"playliststart": first, "extractor_args": {"youtubetab": {"approximate_date": ["1"]}}}
+        args = {"youtube": {"lang": [lang]}} if lang else {"youtubetab": {"approximate_date": ["1"]}}
+        extra = {"playliststart": first, "extractor_args": args}
         try:
             data = await asyncio.to_thread(yt._extractor, url, True, last, extra)
         except Exception as e:  # noqa: BLE001
@@ -125,7 +130,7 @@ async def _listing(url: str, first: int, last: int) -> dict:
     else:
         proc = await asyncio.create_subprocess_exec(
             "yt-dlp", "--no-warnings", "--ignore-errors", "-J", "--flat-playlist", "--playlist-start", str(first),
-            "--playlist-end", str(last), "--extractor-args", "youtubetab:approximate_date", url,
+            "--playlist-end", str(last), "--extractor-args", f"youtube:lang={lang}" if lang else "youtubetab:approximate_date", url,
             stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
         out, err = await proc.communicate()
         try:
@@ -138,11 +143,25 @@ async def _listing(url: str, first: int, last: int) -> dict:
     return data
 
 
+async def _titles(url: str, first: int, last: int) -> dict[str, str]:
+    """video id -> title in TITLE_LANG. Empty if it cannot be read: the English listing is still good."""
+    try:
+        data = await _listing(url, first, last, TITLE_LANG)
+    except YtError:
+        return {}
+    return {str(e["id"]): yt.clean(str(e["title"]).strip()) for e in data.get("entries") or []
+            if e and e.get("id") and str(e.get("title") or "").strip()}
+
+
 async def search(query: str, offset: int = 0, count: int = 20) -> dict:
     """YouTube's own order: here the user looks for a video, not for the one right version of a song.
     {videos, channels, more, next}: `next` is the offset of the following page."""
-    data = await _listing(f"ytsearch{offset + count}:{query}", offset + 1, offset + count)
+    # the two languages rank a little differently: ask for some more titles than the page holds
+    wide = offset + count + 10
+    data, titles = await asyncio.gather(_listing(f"ytsearch{offset + count}:{query}", offset + 1, offset + count),
+                                        _titles(f"ytsearch{wide}:{query}", 1, wide))
     videos, channels = parse_listing(data)
+    videos = [{**v, "title": titles.get(v["id"], v["title"])} for v in videos]
     if offset == 0 and not videos and not channels:
         raise YtError("No results")
     got = len([e for e in data.get("entries") or [] if e])
@@ -153,9 +172,11 @@ async def channel_page(channel_id: str, offset: int = 0, count: int = 20) -> dic
     """The channel's latest videos (its "Videos" tab): {channel, videos, more, next}."""
     if not CHANNEL_ID.fullmatch(channel_id):
         raise YtError("not a channel")
-    data = await _listing(f"https://www.youtube.com/channel/{channel_id}/videos", offset + 1, offset + count)
+    url = f"https://www.youtube.com/channel/{channel_id}/videos"
+    data, titles = await asyncio.gather(_listing(url, offset + 1, offset + count), _titles(url, offset + 1, offset + count))
     name = yt.clean(str(data.get("channel") or data.get("uploader") or ""))
     videos, _ = parse_listing(data, name, channel_id)
+    videos = [{**v, "title": titles.get(v["id"], v["title"])} for v in videos]
     got = len([e for e in data.get("entries") or [] if e])
     return {"channel": {"id": channel_id, "name": name, "avatar": _avatar(data.get("thumbnails")),
                         "followers": int(data.get("channel_follower_count") or 0)},
