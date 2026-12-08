@@ -19,6 +19,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -125,6 +127,7 @@ class VideoProtoActivity : Activity() {
                     show()
                 }
             }
+            override fun onTracksChanged(tracks: Tracks) = preferBestAudio(p, tracks)
             override fun onPlayerError(error: PlaybackException) = fail("${error.errorCodeName} ${error.cause?.message ?: ""}")
         })
         p.addAnalyticsListener(object : AnalyticsListener {
@@ -144,6 +147,30 @@ class VideoProtoActivity : Activity() {
         p.setMediaSource(HlsMediaSource.Factory(http).createMediaSource(item))
         p.prepare()
         p.play()
+    }
+
+    /**
+     * YouTube's master has a low (HE-AAC) and a normal (AAC-LC) audio rendition under the same name, and ExoPlayer
+     * settles on the low one: pick AAC-LC, in the language it had chosen.
+     */
+    private fun preferBestAudio(p: Player, tracks: Tracks) {
+        val audio = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+            .flatMap { g -> (0 until g.length).map { g to it } }
+        audio.forEach { (g, i) ->
+            val f = g.getTrackFormat(i)
+            Log.i(TAG, "audio track id=${f.id} codecs=${f.codecs} bitrate=${f.bitrate} lang=${f.language} selected=${g.isTrackSelected(i)}")
+        }
+        val current = audio.firstOrNull { (g, i) -> g.isTrackSelected(i) } ?: return
+        val language = current.first.getTrackFormat(current.second).language
+        val (group, index) = audio.filter { (g, i) -> g.isTrackSupported(i) && g.getTrackFormat(i).language == language }
+            .maxByOrNull { (g, i) ->
+                val f = g.getTrackFormat(i)
+                (if (f.codecs?.contains("mp4a.40.2") == true) 1_000_000_000L else 0L) + f.bitrate.coerceAtLeast(0)
+            } ?: return
+        val wanted = TrackSelectionOverride(group.mediaTrackGroup, index)
+        if (p.trackSelectionParameters.overrides[group.mediaTrackGroup] != wanted) {
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setOverrideForType(wanted).build()
+        }
     }
 
     /** Bytes per kind, told apart by the itag in YouTube's segment URLs (233/234 are the audio renditions). */

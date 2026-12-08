@@ -247,4 +247,11 @@ Piano della sezione in `ROADMAP-MOBILE.md` ("Sezione Video").
 - PC (`tools/video-proto.py`, mpv senza finestra): videoclip a 720p e podcast di 56 min a 480p dal minuto 30, video e audio
   decodificati; risoluzione ~3,5 s. Serve `--demuxer-lavf-o=http_persistent=0`, se no un avviso a ogni segmento.
 - Android: app di prova separata `com.pyusic.app.videoproto` (`./gradlew assembleVideoproto`), non tocca Pyusic.
-- **Da provare sul telefono:** avvio, tempi, "Solo audio" (byte video fermi), cambio qualità. Log: tag `PYUSICVIDEO`.
+- **Provato su Mi 9T (Android 11), Wi-Fi: passo 1 superato.** Ricerca del flusso 2,8–3,9 s, poi 1,5–2,8 s per partire; video
+  720p fluido a giudizio dell'utente; limite 360p rispettato; "Solo audio" a metà video ferma i segmenti video; un podcast
+  avviato in solo audio scarica 0 byte di video (audio ~131 kbps, circa 60 MB l'ora). Log: tag `PYUSICVIDEO`.
+- **Da riportare nell'app:** ExoPlayer di suo sceglie l'audio basso (HE-AAC, itag 233): serve forzare l'AAC-LC (234), come
+  fa `preferBestAudio` nella prova. Per il video sceglie VP9 (itag 605–609).
+- **Non ancora provato:** schermo spento e uscita dall'app (servono il servizio multimediale), schermo intero, salti nel video,
+  rete mobile, sessioni lunghe, dirette, video doppiati in più lingue, altri telefoni.
+- Mi 9T: `adb install` e i tocchi simulati sono bloccati da MIUI: l'APK va copiato in Download e installato a mano.
