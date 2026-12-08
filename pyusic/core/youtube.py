@@ -224,7 +224,7 @@ def _track(e: dict) -> Track | None:
 
 
 _channel_urls: dict[str, dict[str, str]] = {}      # flat channel name -> {"main": url, "topic": url}, from the latest searches
-_recent_searches: dict[str, tuple[float, list]] = {}      # query -> (time, entries): the album lookup reuses the song search
+_recent_searches: dict[tuple[str, int], tuple[float, list]] = {}      # (query, n) -> (time, entries): the album lookup reuses the song search
 
 
 def channel_urls(name: str) -> list[str]:
@@ -239,7 +239,8 @@ def _entries(data: dict) -> list[tuple[Track, bool, int]]:
     for e in data.get("entries") or []:
         t = _track(e)
         if t:
-            out.append((t, bool(e.get("channel_is_verified")), int(e.get("view_count") or 0)))
+            if e.get("ie_key") != "YoutubeTab":         # a search can return the channel itself: not something to play
+                out.append((t, bool(e.get("channel_is_verified")), int(e.get("view_count") or 0)))
             if e.get("channel_url") and t.channel:
                 _channel_urls.setdefault("".join(re.findall(r"\w+", t.channel.casefold())), {})["topic" if t.topic else "main"] = str(e["channel_url"])
                 if len(_channel_urls) > 500:
@@ -294,11 +295,11 @@ def rank_results(tracks: list[Track], query: str) -> list[Track]:
 
 
 async def search_entries(query: str, n: int = 30) -> list[tuple[Track, bool, int]]:
-    hit = _recent_searches.get(query)
+    hit = _recent_searches.get((query, n))
     if hit and time.time() - hit[0] < 120:
         return hit[1]
     entries = await _search_entries(query, n)
-    _recent_searches[query] = (time.time(), entries)
+    _recent_searches[(query, n)] = (time.time(), entries)
     if len(_recent_searches) > 8:
         _recent_searches.pop(next(iter(_recent_searches)))
     return entries

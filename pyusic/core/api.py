@@ -89,6 +89,16 @@ def _err(e: Exception) -> str:
 
 # ---- catalog ----
 
+def search_more(query: str, asked: int = 30) -> str:
+    """The song search again with one page more of candidates than `asked`: the front-end appends what it does not show
+    yet, and passes the returned `asked` next time."""
+    n = max(30, int(asked)) + _v().page_size
+    r = json.loads(search(query, n))
+    if r["ok"]:
+        r["asked"] = n
+    return json.dumps(r)
+
+
 def search(query: str, n: int = 30) -> str:
     """Best match first: the artist's own channel, then the rest. With the opt-in `search_online`, the song the text
     means is looked up online in parallel (only the typed text is sent) and sharpens the order."""
@@ -192,13 +202,13 @@ def forget_stream(track_id: str) -> None:
 
 
 def video_resolve(video_id: str) -> str:
-    """The video to play: {url (HLS master), user_agent, heights, title, channel, duration}."""
+    """The video to play: {url (HLS master), user_agent, heights, title, channel, channel_id, duration, published, views}."""
     try:
         v = _run(vd.resolve(video_id))
     except YtError as e:
         return _err(e)
-    return _ok(url=v.master_url, user_agent=v.user_agent, heights=v.heights, title=v.title,
-               channel=v.channel, duration=v.duration)
+    return _ok(url=v.master_url, user_agent=v.user_agent, heights=v.heights, title=v.title, channel=v.channel,
+               channel_id=v.channel_id, duration=v.duration, published=v.published, views=v.views)
 
 
 def _v() -> VideoLibrary:
@@ -207,19 +217,62 @@ def _v() -> VideoLibrary:
     return _videos
 
 
-def video_search(query: str, n: int = 25) -> str:
+def _marked(channels: list[dict]) -> list[dict]:
+    return [{**c, "favorite": _v().is_favorite(c["id"])} for c in channels]
+
+
+def video_search(query: str, offset: int = 0) -> str:
+    """One page of results: {videos, channels, more, next}."""
     try:
-        found = _run(vd.search(query, n))
+        page = _run(vd.search(query, offset, _v().page_size))
     except YtError as e:
         return _err(e)
-    _v().add_search(query)
-    return _ok(videos=found)
+    if offset == 0:
+        _v().add_search(query)
+    return _ok(**{**page, "channels": _marked(page["channels"])})
+
+
+def video_channel(channel_id: str, offset: int = 0) -> str:
+    """One page of a channel's videos: {channel, videos, more, next}."""
+    try:
+        page = _run(vd.channel_page(channel_id, offset, _v().page_size))
+    except YtError as e:
+        return _err(e)
+    saved = next((c for c in _v().channels() if c["id"] == channel_id), {})
+    channel = {**page["channel"], "followers": page["channel"]["followers"] or saved.get("followers", 0)}
+    return _ok(**{**page, "channel": _marked([channel])[0]})
+
+
+def video_set_favorite(channel_json: str, on: bool) -> None:
+    _v().set_favorite(json.loads(channel_json), bool(on))
+
+
+def video_feed(refresh: bool = False) -> str:
+    """The newest videos of the favorite channels. Asks YouTube when `refresh` or the cache is old, else answers at once."""
+    lib = _v()
+    failed = 0
+    if refresh or lib.feed()["stale"]:
+        ids = [c["id"] for c in lib.channels()]
+        found = _run(vd.latest(ids))
+        failed = len(ids) - len(found)
+        if found or not ids:
+            lib.set_feed(found)
+        elif failed:
+            return _err(YtError("the favorite channels could not be read"))
+    feed = lib.feed()
+    return _ok(videos=feed["videos"], at=feed["at"], failed=failed)
 
 
 def video_state() -> str:
-    """Everything the section shows without the network: watched videos, searches and preferences."""
+    """Everything the section shows without the network: watched videos, searches, favorites, feed and preferences."""
     v = _v()
-    return _ok(recent=v.recent(), searches=v.searches(), quality=v.quality)
+    feed = v.feed()
+    return _ok(recent=v.recent(), searches=v.searches(), quality=v.quality, channels=v.channels(),
+               feed=feed["videos"], feed_stale=feed["stale"], page_size=v.page_size)
+
+
+def video_set_page_size(size: int) -> None:
+    _v().set_page_size(int(size))
 
 
 def video_start(video_id: str, channel: str = "") -> str:

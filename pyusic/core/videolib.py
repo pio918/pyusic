@@ -12,6 +12,9 @@ SCHEMA_VERSION = 1
 MAX_VIDEOS = 200
 MAX_SEARCHES = 20
 RESUME_AFTER = 15          # seconds: below this a video simply starts over
+PAGE_SIZES = (10, 20, 30, 50)
+DEFAULT_PAGE_SIZE = 20
+FEED_TTL = 30 * 60         # seconds before the favorite channels are asked again
 END_SLACK = 30             # seconds from the end (or the last 5%) that count as finished
 
 
@@ -36,10 +39,13 @@ class VideoLibrary:
                 pass
             data = {}
         data.setdefault("schema_version", SCHEMA_VERSION)     # unknown keys are kept as they are
-        for key in ("videos", "searches", "audio_channels"):
+        if not isinstance(data.get("feed"), dict):
+            data["feed"] = {}
+        for key in ("videos", "searches", "audio_channels", "channels"):
             if not isinstance(data.get(key), list):
                 data[key] = []
-        data["videos"] = [v for v in data["videos"] if isinstance(v, dict) and v.get("id")]
+        for key in ("videos", "channels"):
+            data[key] = [v for v in data[key] if isinstance(v, dict) and v.get("id")]
         return data
 
     def _save(self) -> None:
@@ -75,6 +81,7 @@ class VideoLibrary:
             entry = {**old, "id": vid,
                      "title": str(video.get("title") or old.get("title") or vid),
                      "channel": str(video.get("channel") or old.get("channel") or ""),
+                     "channel_id": str(video.get("channel_id") or old.get("channel_id") or ""),
                      "duration": duration,
                      "position": 0 if finished or position < RESUME_AFTER else position,
                      "finished": finished,
@@ -113,7 +120,67 @@ class VideoLibrary:
             self.data["searches"] = [q for q in self.data["searches"] if query and q != query]
             self._save()
 
+    # ---- favorite channels and what they published ----
+
+    def channels(self) -> list[dict]:
+        """Favorites, in the order they were added."""
+        with self._lock:
+            return [dict(c) for c in self.data["channels"]]
+
+    def is_favorite(self, channel_id: str) -> bool:
+        return any(c["id"] == channel_id for c in self.data["channels"])
+
+    def set_favorite(self, channel: dict, on: bool) -> None:
+        cid = str(channel.get("id") or "")
+        if not cid:
+            return
+        with self._lock:
+            old = next((c for c in self.data["channels"] if c["id"] == cid), None)
+            others = [c for c in self.data["channels"] if c["id"] != cid]
+            if on:
+                entry = {**(old or {"added_at": self._clock()}), "id": cid}
+                for key in ("name", "avatar", "followers"):
+                    entry[key] = channel.get(key) or entry.get(key) or ("" if key != "followers" else 0)
+                self.data["channels"] = others + [entry] if old is None else [entry if c["id"] == cid else c for c in self.data["channels"]]
+            else:
+                self.data["channels"] = others
+                feed = self.data["feed"]
+                feed["videos"] = [v for v in feed.get("videos", []) if v.get("channel_id") != cid]
+            if old is None and on:
+                self.data["feed"].pop("at", None)          # a new favorite: the feed is out of date
+            self._save()
+
+    def feed(self) -> dict:
+        """{videos (newest first), at, stale}."""
+        with self._lock:
+            at = self.data["feed"].get("at", 0)
+            return {"videos": [dict(v) for v in self.data["feed"].get("videos", [])], "at": at,
+                    "stale": bool(self.data["channels"]) and (not at or self._clock() - at >= FEED_TTL)}
+
+    def set_feed(self, by_channel: dict[str, list[dict]]) -> None:
+        """New videos per channel. A favorite missing from `by_channel` (it could not be read) keeps its old ones."""
+        with self._lock:
+            favorites = {c["id"] for c in self.data["channels"]}
+            videos = [v for v in self.data["feed"].get("videos", []) if v.get("channel_id") not in by_channel]
+            for found in by_channel.values():
+                videos += found
+            videos = [v for v in videos if v.get("channel_id") in favorites]
+            videos.sort(key=lambda v: v.get("published", 0), reverse=True)
+            self.data["feed"] = {"videos": videos, "at": self._clock()}
+            self._save()
+
     # ---- preferences ----
+
+    @property
+    def page_size(self) -> int:
+        n = self.data.get("page_size", DEFAULT_PAGE_SIZE)
+        return n if n in PAGE_SIZES else DEFAULT_PAGE_SIZE
+
+    def set_page_size(self, size: int) -> None:
+        if size in PAGE_SIZES:
+            with self._lock:
+                self.data["page_size"] = size
+                self._save()
 
     @property
     def quality(self) -> int:

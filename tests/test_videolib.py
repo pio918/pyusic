@@ -73,3 +73,31 @@ def test_clear(tmp_path):
     lib.set_quality(720)
     lib.clear()
     assert lib.recent() == [] and lib.quality == 0 and not (tmp_path / "video.json").exists()
+
+
+def test_favorites_and_feed(tmp_path):
+    now = [1000.0]
+    lib = VideoLibrary(tmp_path, clock=lambda: now[0])
+    assert not lib.feed()["stale"]                                   # no favorites: nothing to ask
+    lib.set_favorite({"id": "c1", "name": "One", "followers": 3}, True)
+    lib.set_favorite({"id": "c2", "name": "Two"}, True)
+    assert lib.feed()["stale"] and lib.is_favorite("c1")
+    lib.set_feed({"c1": [{"id": "a", "channel_id": "c1", "published": 10}], "c2": [{"id": "b", "channel_id": "c2", "published": 20}]})
+    assert [v["id"] for v in lib.feed()["videos"]] == ["b", "a"] and not lib.feed()["stale"]
+    lib.set_favorite({"id": "c1"}, True)                             # again, without details: they are kept
+    assert [(c["id"], c["name"], c["followers"]) for c in lib.channels()] == [("c1", "One", 3), ("c2", "Two", 0)]
+    assert not lib.feed()["stale"]
+    lib.set_feed({"c1": [{"id": "a2", "channel_id": "c1", "published": 30}]})     # c2 failed: its videos stay
+    assert [v["id"] for v in lib.feed()["videos"]] == ["a2", "b"]
+    now[0] += 3600
+    assert VideoLibrary(tmp_path, clock=lambda: now[0]).feed()["stale"]
+    lib.set_favorite({"id": "c2"}, False)
+    assert [v["id"] for v in lib.feed()["videos"]] == ["a2"] and not lib.is_favorite("c2")
+
+
+def test_page_size(tmp_path):
+    lib = VideoLibrary(tmp_path)
+    assert lib.page_size == 20
+    lib.set_page_size(50)
+    lib.set_page_size(999)
+    assert VideoLibrary(tmp_path).page_size == 50

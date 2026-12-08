@@ -221,3 +221,11 @@ schermo spento, swipe giù per ridurre e su per riaprire, tre stili.
 - Da decidere: ogni quanto aggiornare l'elenco (all'apertura, con una cache), e quanti video per canale.
 
 **Passo 5 — Library video** (video salvati, playlist) · **6 — Statistiche video** · **7 — Video nel backup** · **8 — TUI**.
+
+### Piano dei passi 3 e 4 (2026-12-08, in corso)
+1. Core: elenchi con data approssimata, canale dei risultati, pagina canale paginata, canali preferiti e feed (cache 30 min, date
+   esatte dal feed RSS del canale), numero di risultati per pagina (10/20/30/50, predefinito 20).
+2. Cerca video: schede con miniatura grande, scheda canale in cima, "Carica altri".
+3. Schermata canale (da un risultato, dalla Home e dal player): avatar, preferito, video, "Carica altri".
+4. Home video: canali preferiti, continua a guardare, ultime uscite dei preferiti, visti di recente.
+5. Impostazioni: numero per pagina. Cerca canzoni: "Carica altri" (la prima pagina resta di 30 candidati per l'ordinamento).
