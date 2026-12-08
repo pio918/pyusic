@@ -269,3 +269,13 @@ Piano della sezione in `ROADMAP-MOBILE.md` ("Sezione Video").
   `--ei vquality`, `--ez vaudio`, `--ez vfull`, `--ez vexpand`, `--es vsheet quality|speed|none`. I gesti vanno provati a mano.
 - **Non ancora provato:** schermo spento a lungo, rete mobile, dirette, video verticali, video doppiati, testi in italiano, 320 dp.
 - Prossimi passi in `ROADMAP-MOBILE.md`.
+
+### Ricerca video, canali e preferiti (2026-12-08)
+
+- Core: `video.py` (elenchi con data approssimata, canale nei risultati, pagina canale, feed dei preferiti con date esatte dal feed
+  RSS), `videolib.py` (preferiti, cache del feed 30 min, risultati per pagina). Un canale restituito dalla ricerca non finisce più tra
+  i brani; la cache della ricerca ora distingue il numero di risultati.
+- Provato dal PC con YouTube vero: ricerca con canale in cima e seconda pagina (le pagine si sovrappongono: l'app scarta i doppi),
+  pagina canale 20+20, feed di due canali, "carica altri" delle canzoni (30 → 50 candidati).
+- **Da provare sul telefono:** schede di ricerca, schermata canale, preferiti e Home, numero per pagina, "Carica altri" delle canzoni,
+  nei tre stili.
