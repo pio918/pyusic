@@ -1,0 +1,195 @@
+package com.pyusic.app.videoproto
+
+import android.app.Activity
+import android.content.Intent
+import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
+import androidx.media3.ui.PlayerView
+import com.chaquo.python.Python
+import com.pyusic.app.R
+import org.json.JSONObject
+import kotlin.concurrent.thread
+
+/**
+ * Step 1 of the video section: does the core's HLS master play on the phone, how long does it take, and does
+ * "audio only" really stop downloading the picture? Not part of the app: built only by the `videoproto` type.
+ * adb: am start -n com.pyusic.app.videoproto/com.pyusic.app.videoproto.VideoProtoActivity --es video <id> [--ez audioOnly true] [--ei max 360]
+ */
+class VideoProtoActivity : Activity() {
+    private var player: ExoPlayer? = null
+    private lateinit var view: PlayerView
+    private lateinit var input: EditText
+    private lateinit var audioOnly: CheckBox
+    private lateinit var quality: Button
+    private lateinit var status: TextView
+    private var maxHeight = 720
+    private var title = ""
+    private var resolveSeconds = 0f
+    private var startedAt = 0L
+    private var readySeconds = 0f
+    private var playingHeight = 0
+    private val bytes = HashMap<String, Long>()      // "video" / "audio" -> downloaded
+    private var request = 0
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
+        input = EditText(this).apply { setHint(R.string.vp_hint); isSingleLine = true }
+        view = PlayerView(this)
+        audioOnly = CheckBox(this).apply { setText(R.string.vp_audio_only); setOnCheckedChangeListener { _, _ -> applyTracks() } }
+        quality = Button(this).apply {
+            setOnClickListener { maxHeight = when (maxHeight) { 360 -> 480; 480 -> 720; 720 -> 1080; else -> 360 }; applyTracks() }
+        }
+        val play = Button(this).apply { setText(R.string.vp_play); setOnClickListener { load(input.text.toString()) } }
+        status = TextView(this).apply { setPadding(24, 12, 24, 12) }
+        val controls = LinearLayout(this).apply { addView(play); addView(audioOnly); addView(quality) }
+        root.addView(input, MATCH_PARENT, WRAP_CONTENT)
+        root.addView(view, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        root.addView(controls, MATCH_PARENT, WRAP_CONTENT)
+        root.addView(status, MATCH_PARENT, WRAP_CONTENT)
+        setContentView(root)
+        applyTracks()
+        fromIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        fromIntent(intent)
+    }
+
+    private fun fromIntent(i: Intent) {
+        maxHeight = i.getIntExtra("max", maxHeight)
+        if (i.hasExtra("audioOnly")) audioOnly.isChecked = i.getBooleanExtra("audioOnly", false)
+        applyTracks()
+        i.getStringExtra("video")?.let { input.setText(it); load(it) }
+    }
+
+    private fun load(text: String) {
+        val id = Regex("(?:v=|youtu\\.be/|shorts/|live/)([\\w-]{11})").find(text)?.groupValues?.get(1) ?: text.trim()
+        if (id.isEmpty()) return
+        val mine = ++request
+        player?.release(); player = null
+        status.setText(R.string.vp_resolving)
+        val asked = SystemClock.elapsedRealtime()
+        thread {
+            val r = runCatching {
+                JSONObject(Python.getInstance().getModule("pyusic.core.api").callAttr("video_resolve", id).toString())
+            }.getOrElse { JSONObject().put("ok", false).put("error", it.message) }
+            runOnUiThread {
+                if (mine != request || isDestroyed) return@runOnUiThread
+                if (!r.optBoolean("ok")) { fail(r.optString("error")); return@runOnUiThread }
+                resolveSeconds = (SystemClock.elapsedRealtime() - asked) / 1000f
+                title = r.getString("title")
+                Log.i(TAG, "resolved $id in ${resolveSeconds}s heights=${r.getJSONArray("heights")}")
+                start(r.getString("url"), r.getString("user_agent"))
+            }
+        }
+    }
+
+    private fun start(url: String, userAgent: String) {
+        bytes.clear(); readySeconds = 0f; playingHeight = 0
+        startedAt = SystemClock.elapsedRealtime()
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+        if (userAgent.isNotEmpty()) http.setUserAgent(userAgent)
+        val p = ExoPlayer.Builder(this).build()
+        player = p
+        // takes the audio focus, so music playing elsewhere pauses
+        p.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+        p.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY && readySeconds == 0f) {
+                    readySeconds = (SystemClock.elapsedRealtime() - startedAt) / 1000f
+                    Log.i(TAG, "ready in ${readySeconds}s")
+                    show()
+                }
+            }
+            override fun onPlayerError(error: PlaybackException) = fail("${error.errorCodeName} ${error.cause?.message ?: ""}")
+        })
+        p.addAnalyticsListener(object : AnalyticsListener {
+            override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) =
+                count(loadEventInfo)
+            override fun onLoadCanceled(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) =
+                count(loadEventInfo)
+            override fun onVideoSizeChanged(eventTime: AnalyticsListener.EventTime, videoSize: androidx.media3.common.VideoSize) {
+                playingHeight = videoSize.height
+                if (videoSize.height > 0) Log.i(TAG, "video ${videoSize.width}x${videoSize.height}")
+                show()
+            }
+        })
+        view.player = p
+        applyTracks()
+        val item = MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).build()
+        p.setMediaSource(HlsMediaSource.Factory(http).createMediaSource(item))
+        p.prepare()
+        p.play()
+    }
+
+    /** Bytes per kind, told apart by the itag in YouTube's segment URLs (233/234 are the audio renditions). */
+    private fun count(load: LoadEventInfo) {
+        val itag = Regex("/itag/(\\d+)/").find(load.uri.toString())?.groupValues?.get(1) ?: return
+        if (!load.uri.toString().contains("seg.ts")) return
+        val kind = if (itag == "233" || itag == "234") "audio" else "video"
+        bytes[kind] = (bytes[kind] ?: 0L) + load.bytesLoaded
+        Log.i(TAG, "segment $kind itag=$itag bytes=${load.bytesLoaded} total video=${bytes["video"] ?: 0} audio=${bytes["audio"] ?: 0}")
+        show()
+    }
+
+    private fun applyTracks() {
+        quality.text = getString(R.string.vp_max, maxHeight)
+        val p = player ?: return
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setMaxVideoSize(Int.MAX_VALUE, maxHeight)
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, audioOnly.isChecked)
+            .build()
+        Log.i(TAG, "tracks audioOnly=${audioOnly.isChecked} max=$maxHeight")
+        show()
+    }
+
+    private fun show() {
+        if (player == null) return
+        status.text = getString(
+            R.string.vp_status, title, resolveSeconds, readySeconds,
+            if (audioOnly.isChecked || playingHeight == 0) "-" else "${playingHeight}p",
+            (bytes["video"] ?: 0L) / 1e6f, (bytes["audio"] ?: 0L) / 1e6f,
+        )
+    }
+
+    private fun fail(message: String) {
+        Log.w(TAG, "error: $message")
+        status.text = getString(R.string.vp_error, message)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        player?.pause()        // background playback belongs to the real implementation (the media service)
+    }
+
+    override fun onDestroy() {
+        player?.release(); player = null
+        super.onDestroy()
+    }
+
+    private companion object { const val TAG = "PYUSICVIDEO" }
+}

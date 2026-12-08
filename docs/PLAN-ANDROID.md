@@ -237,3 +237,14 @@ o non necessari alla prima versione).
 - **Norme di distribuzione** e condizioni di YouTube.
 - **Dimensioni dell'APK** con runtime Python e yt-dlp.
 - **Refactoring**: la parte più delicata è `app.py`; mitigata da test verdi a ogni passo e da un passo per commit.
+
+## Video: prototipo (2026-12-08, branch `feature/video-prototype`)
+
+Piano della sezione in `ROADMAP-MOBILE.md` ("Sezione Video").
+
+- Gli indirizzi video diretti hanno `spc` (YouTube li rifiuta, come per l'audio). Si usa l'HLS: il manifest principale ha tutte le
+  qualità come varianti e l'audio come traccia separata, quindi non serve unire flussi (`pyusic/core/video.py`).
+- PC (`tools/video-proto.py`, mpv senza finestra): videoclip a 720p e podcast di 56 min a 480p dal minuto 30, video e audio
+  decodificati; risoluzione ~3,5 s. Serve `--demuxer-lavf-o=http_persistent=0`, se no un avviso a ogni segmento.
+- Android: app di prova separata `com.pyusic.app.videoproto` (`./gradlew assembleVideoproto`), non tocca Pyusic.
+- **Da provare sul telefono:** avvio, tempi, "Solo audio" (byte video fermi), cambio qualità. Log: tag `PYUSICVIDEO`.

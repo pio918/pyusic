@@ -24,6 +24,12 @@ android {
             isDebuggable = false
             isMinifyEnabled = false
         }
+        // Throwaway video prototype: a separate app, so the installed Pyusic and its data are never touched.
+        create("videoproto") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".videoproto"
+            matchingFallbacks += "debug"
+        }
     }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -72,4 +78,5 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-datasource:$media3")
     implementation("androidx.media3:media3-session:$media3")
+    "videoprotoImplementation"("androidx.media3:media3-ui:$media3")
 }

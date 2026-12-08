@@ -184,3 +184,20 @@ cancellare i backup `pyusic-before-update-*.json` dopo un aggiornamento riuscito
 - Fonte: pagina pubblica `embed` di Spotify (nessun account, nessuna chiave; si invia solo l'id). Limite: 100 brani per lista, segnalato all'utente. Playlist private o rimosse non si leggono.
 - Abbinamento: per ogni brano ricerca "primo artista + titolo"; vince il canale dell'artista (o Topic) con durata entro 45 s da Spotify, poi qualsiasi upload entro 15 s, altrimenti il primo risultato segnato "versione incerta".
 - Prova: Today's Top Hits 49/50 (sul telefono), Nevermind 13/13 tutti dal canale Nirvana. Core: `pyusic/core/spotify.py`, test in `tests/test_spotify.py`.
+
+## Sezione Video (idea dell'utente, 2026-12-08)
+
+Una sezione separata dalla musica, che funziona più o meno allo stesso modo.
+
+- **Accesso:** selettore `Music | Video` in alto a destra, che cambia modalità a tutta l'app (la barra in basso ha già 5 voci).
+- **Home:** continua a guardare, visti di recente. **Library:** video salvati, playlist video, canali seguiti (solo nell'app, senza
+  account). **Search:** a sé, senza le regole per trovare la canzone giusta.
+- **Player:** video, schermo intero, velocità, ripresa della posizione, pulsante "Solo audio" (per un video o ricordato per canale:
+  i podcast partono senza immagine).
+- **Statistiche separate:** tempo guardato, tempo solo ascoltato, canali e video più visti, senza generi.
+- **Convivenza:** suona una cosa alla volta; la coda musicale resta; i dati video vanno in file separati da quelli musicali.
+- **Proposte non ancora confermate:** uscendo dall'app continua solo l'audio; download video rimandati.
+- **TUI:** stessa sezione, video in una finestra mpv separata con i comandi nella TUI. Nucleo in comune, interfaccia dopo Android.
+
+Ordine: 1. prototipo (flussi sul telefono, "Solo audio" scarica solo l'audio) · 2. selettore, ricerca, player · 3. Library e
+canali · 4. statistiche · 5. TUI.
