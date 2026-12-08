@@ -44,6 +44,10 @@ class PythonRepository(private val io: CoroutineDispatcher = Dispatchers.IO) : P
     }
 
     override suspend fun search(query: String) = tracksOf("search", query)
+
+    override suspend fun searchMore(query: String, asked: Int): Result<Pair<List<Track>, Int>> = call("search_more", query, asked).let {
+        if (it.optBoolean("ok")) Result.success(it.getJSONArray("tracks").tracks() to it.optInt("asked")) else it.failure()
+    }
     override suspend fun radio(trackId: String) = tracksOf("radio", trackId)
 
     override suspend fun searchPlaylists(query: String): List<PlaylistHit> = runCatching {

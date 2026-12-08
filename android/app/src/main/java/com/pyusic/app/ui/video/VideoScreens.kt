@@ -1,21 +1,19 @@
 package com.pyusic.app.ui.video
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,144 +21,152 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil3.compose.AsyncImage
 import com.pyusic.app.AppGraph
 import com.pyusic.app.R
 import com.pyusic.app.ui.components.SkeletonList
 import com.pyusic.app.ui.components.StatusKind
 import com.pyusic.app.ui.components.StatusView
-import com.pyusic.app.ui.components.formatTime
 import com.pyusic.app.ui.library.ScreenHeader
 import com.pyusic.app.ui.theme.Dimens
-import com.pyusic.app.ui.theme.isClassicStyle
 import com.pyusic.app.ui.theme.pyusic
-import com.pyusic.app.ui.theme.pyusicShape
 import com.pyusic.app.ui.theme.pyusicText
 import com.pyusic.app.ui.tui.Glyphs
 import com.pyusic.app.ui.tui.TuiButton
 import com.pyusic.app.ui.tui.TuiGlyphButton
 import com.pyusic.app.ui.tui.TuiTextField
 import com.pyusic.app.ui.tui.rememberTuiIndication
+import com.pyusic.app.video.ChannelItem
 import com.pyusic.app.video.VideoData
 import com.pyusic.app.video.VideoEngine
 import com.pyusic.app.video.VideoItem
+import com.pyusic.app.video.VideoNav
 import com.pyusic.app.video.VideoShelf
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** 16:9 thumbnail with the duration in a corner and, for a video left halfway, how far it got. */
-@Composable
-fun VideoThumbnail(v: VideoItem, modifier: Modifier = Modifier, showDuration: Boolean = true) {
-    val colors = MaterialTheme.pyusic
-    val classic = isClassicStyle()
-    val shape = pyusicShape(if (classic) 10.dp else 8.dp)
-    Box(modifier.clip(shape).background(colors.panelDark).let { if (classic) it else it.border(1.dp, colors.frame, shape) }) {
-        AsyncImage(model = v.thumbnailUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        if (showDuration && v.durationSec > 0) Text(
-            formatTime(v.durationSec.toLong()), style = MaterialTheme.pyusicText.label, color = Color.White, maxLines = 1,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).background(Color.Black.copy(alpha = 0.75f), pyusicShape(4.dp)).padding(horizontal = 4.dp),
-        )
-        val done = if (v.finished) 1f else if (v.durationSec > 0) v.positionSec.toFloat() / v.durationSec else 0f
-        if (done > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.Black.copy(alpha = 0.6f))) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(done.coerceIn(0f, 1f)).background(colors.accent))
+private const val HALFWAY_SHOWN = 5
+
+data class VideoHomeState(
+    val shelf: VideoShelf? = null, val refreshing: Boolean = false, val failed: Boolean = false, val shown: Int = 0,
+)
+
+class VideoHomeViewModel : ViewModel() {
+    val state = MutableStateFlow(VideoHomeState())
+    val list = LazyListState()
+    private var feedJob: Job? = null
+    private var lastTry = 0L
+
+    /** Reads what is stored; asks YouTube for the favorites only when that list is old, and not again within a minute. */
+    fun load() {
+        viewModelScope.launch {
+            val shelf = runCatching { VideoData.shelf() }.getOrDefault(VideoShelf())
+            state.update { it.copy(shelf = shelf, shown = if (it.shown == 0 || it.shelf?.pageSize != shelf.pageSize) shelf.pageSize else it.shown) }
+            if (shelf.feedStale && System.currentTimeMillis() - lastTry > 60_000) refresh(force = false)
         }
     }
-}
 
-@Composable
-private fun VideoRow(v: VideoItem, onRemove: (() -> Unit)? = null) {
-    val colors = MaterialTheme.pyusic
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f)
-                .clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null) { VideoEngine.play(v) }
-                .padding(start = Dimens.ScreenMargin, end = Dimens.Space4, top = 6.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.Space12),
-        ) {
-            VideoThumbnail(v, Modifier.size(width = 128.dp, height = 72.dp))
-            Column(Modifier.weight(1f)) {
-                Text(v.title, style = MaterialTheme.pyusicText.rowTitle, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val views = if (v.views > 0) stringResource(R.string.vd_views, compact(v.views)) else null
-                Text(
-                    listOfNotNull(v.channel.takeIf { it.isNotBlank() }, views).joinToString(" ${Glyphs.SEPARATOR} "),
-                    style = MaterialTheme.pyusicText.rowSub, color = colors.dim, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-            }
+    fun refresh(force: Boolean = true) {
+        if (feedJob?.isActive == true) return
+        lastTry = System.currentTimeMillis()
+        state.update { it.copy(refreshing = true, failed = false) }
+        feedJob = viewModelScope.launch {
+            val ok = runCatching { VideoData.feed(force) }.isSuccess
+            val shelf = runCatching { VideoData.shelf() }.getOrNull()
+            state.update { it.copy(shelf = shelf ?: it.shelf, refreshing = false, failed = !ok) }
         }
-        if (onRemove != null) TuiGlyphButton(Glyphs.CLEAR, stringResource(R.string.vd_remove_cd, v.title), onClick = onRemove)
     }
+
+    fun remove(id: String) { viewModelScope.launch { VideoData.remove(id); load() } }
+
+    fun more() = state.update { it.copy(shown = it.shown + (it.shelf?.pageSize ?: 20)) }
 }
 
-private fun compact(n: Long): String = android.icu.text.CompactDecimalFormat
-    .getInstance(java.util.Locale.getDefault(), android.icu.text.CompactDecimalFormat.CompactStyle.SHORT).format(n)
-
+/** Video home: favorite channels, what was left halfway, what the favorites published, then the rest of the history. */
 @Composable
-private fun SectionTitle(text: String) {
-    val classic = isClassicStyle()
-    Text(
-        text, style = MaterialTheme.pyusicText.rowTitle, fontWeight = if (classic) FontWeight.Bold else null,
-        color = if (classic) MaterialTheme.colorScheme.onBackground else MaterialTheme.pyusic.accent,
-        modifier = Modifier.padding(horizontal = Dimens.ScreenMargin, vertical = Dimens.Space8).semantics { heading() },
-    )
-}
-
-/** Video home: what was left halfway, then everything watched, newest first. */
-@Composable
-fun VideoHomeScreen(modifier: Modifier = Modifier) {
-    var shelf by remember { mutableStateOf<VideoShelf?>(null) }
-    var reloads by remember { mutableStateOf(0) }
+fun VideoHomeScreen(modifier: Modifier = Modifier, vm: VideoHomeViewModel = viewModel()) {
+    val ui by vm.state.collectAsStateWithLifecycle()
     val changes by VideoEngine.shelfChanges.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(changes, reloads) { shelf = runCatching { VideoData.shelf() }.getOrNull() ?: VideoShelf() }
+    LaunchedEffect(changes) { vm.load() }
+    val shelf = ui.shelf
     val recent = shelf?.recent.orEmpty()
-    val halfway = recent.filter { it.positionSec > 0 }
-    val others = recent.filter { it.positionSec == 0 }
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Dimens.Space16)) {
+    val halfway = recent.filter { it.positionSec > 0 }.take(HALFWAY_SHOWN)
+    val others = recent.filterNot { r -> halfway.any { it.id == r.id } }
+    val channels = shelf?.channels.orEmpty()
+    val feed = shelf?.feed.orEmpty()
+    val colors = MaterialTheme.pyusic
+    LazyColumn(modifier.fillMaxSize(), state = vm.list, contentPadding = PaddingValues(bottom = Dimens.Space16)) {
         item(key = "header") { ScreenHeader(stringResource(R.string.home_title)) { ModeSwitch() } }
-        if (shelf != null && recent.isEmpty()) item(key = "empty") {
+        if (shelf != null && recent.isEmpty() && channels.isEmpty()) item(key = "empty") {
             StatusView(StatusKind.Empty, stringResource(R.string.vd_home_empty))
         }
+        if (channels.isNotEmpty()) item(key = "channels") {
+            Column {
+                SectionTitle(stringResource(R.string.vd_favorite_channels))
+                LazyRow(contentPadding = PaddingValues(horizontal = Dimens.ScreenMargin), horizontalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+                    items(channels, key = { it.id }) { c ->
+                        Column(
+                            Modifier.width(80.dp).clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null) { VideoNav.open(c) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            ChannelAvatar(c, 56.dp)
+                            Text(c.name, style = MaterialTheme.pyusicText.label, color = MaterialTheme.colorScheme.onBackground, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
+                }
+            }
+        }
         if (halfway.isNotEmpty()) item(key = "h-title") { SectionTitle(stringResource(R.string.vd_continue)) }
-        items(halfway, key = { "h-${it.id}" }) { v -> VideoRow(v) { scope.launch { VideoData.remove(v.id); reloads++ } } }
+        items(halfway, key = { "h-${it.id}" }) { v -> VideoRow(v) { vm.remove(v.id) } }
+        if (channels.isNotEmpty()) {
+            item(key = "f-title") {
+                Row(Modifier.fillMaxWidth().padding(end = Dimens.ScreenMargin), verticalAlignment = Alignment.CenterVertically) {
+                    SectionTitle(stringResource(R.string.vd_new_from_channels), Modifier.weight(1f))
+                    TuiButton(stringResource(R.string.vd_refresh), onClick = { vm.refresh() }, loading = ui.refreshing)
+                }
+            }
+            if (ui.failed) item(key = "f-failed") {
+                Text(stringResource(R.string.vd_feed_failed), style = MaterialTheme.pyusicText.rowSub, color = colors.warning,
+                    modifier = Modifier.padding(horizontal = Dimens.ScreenMargin, vertical = Dimens.Space4))
+            }
+            if (feed.isEmpty() && ui.refreshing) item(key = "f-loading") { SkeletonList(3) }
+            items(feed.take(ui.shown), key = { "f-${it.id}" }) { VideoCard(it) }
+            if (feed.size > ui.shown) item(key = "f-more") { LoadMore(false) { vm.more() } }
+        }
         if (others.isNotEmpty()) item(key = "r-title") { SectionTitle(stringResource(R.string.vd_recent)) }
-        items(others, key = { "r-${it.id}" }) { v -> VideoRow(v) { scope.launch { VideoData.remove(v.id); reloads++ } } }
+        items(others, key = { "r-${it.id}" }) { v -> VideoRow(v) { vm.remove(v.id) } }
     }
 }
 
-sealed interface VideoSearchState {
-    data object Idle : VideoSearchState
-    data object Loading : VideoSearchState
-    data class Results(val query: String, val videos: List<VideoItem>) : VideoSearchState
-    data class Failed(val query: String, val message: String) : VideoSearchState
-}
+data class VideoSearchState(
+    val query: String = "", val loading: Boolean = false, val failed: Boolean = false,
+    val videos: List<VideoItem> = emptyList(), val channels: List<ChannelItem> = emptyList(),
+    val more: Boolean = false, val next: Int = 0, val loadingMore: Boolean = false, val moreFailed: Boolean = false,
+)
 
 class VideoSearchViewModel : ViewModel() {
-    val state = MutableStateFlow<VideoSearchState>(VideoSearchState.Idle)
+    /** Idle while [VideoSearchState.query] is empty. */
+    val state = MutableStateFlow(VideoSearchState())
     val searches = MutableStateFlow<List<String>>(emptyList())
+    val list = LazyListState()
     private var job: Job? = null
 
     init { refresh() }
@@ -168,29 +174,83 @@ class VideoSearchViewModel : ViewModel() {
     private fun refresh() { viewModelScope.launch { searches.value = runCatching { VideoData.shelf().searches }.getOrDefault(emptyList()) } }
 
     fun search(query: String) {
-        if (query.isBlank()) return
+        val q = query.trim()
+        if (q.isEmpty()) return
         job?.cancel()
-        state.value = VideoSearchState.Loading
+        state.value = VideoSearchState(q, loading = true)
         job = viewModelScope.launch {
-            state.value = try {
-                VideoSearchState.Results(query, VideoData.search(query.trim()))
+            list.scrollToItem(0)
+            try {
+                val p = VideoData.search(q)
+                state.value = VideoSearchState(q, videos = p.videos, channels = p.channels, more = p.more, next = p.next)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                VideoSearchState.Failed(query, e.message.orEmpty())
+                state.value = VideoSearchState(q, failed = true)
             }
             refresh()
         }
     }
 
-    fun clear() { job?.cancel(); state.value = VideoSearchState.Idle }
+    fun loadMore() {
+        val s = state.value
+        if (s.loadingMore || !s.more) return
+        state.value = s.copy(loadingMore = true, moreFailed = false)
+        job = viewModelScope.launch {
+            try {
+                val p = VideoData.search(s.query, s.next)
+                val seen = s.videos.mapTo(HashSet()) { it.id }      // YouTube's pages overlap a little
+                state.update { it.copy(videos = it.videos + p.videos.filterNot { v -> v.id in seen }, more = p.more, next = p.next, loadingMore = false) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                state.update { it.copy(loadingMore = false, moreFailed = true) }
+            }
+        }
+    }
+
+    fun setFavorite(c: ChannelItem, on: Boolean) {
+        state.update { s -> s.copy(channels = s.channels.map { if (it.id == c.id) it.copy(favorite = on) else it }) }
+        viewModelScope.launch { VideoData.setFavorite(c, on); VideoEngine.shelfChanges.value++ }
+    }
+
+    /** After a channel page: its favorite mark may have changed there. */
+    fun syncFavorites() {
+        viewModelScope.launch {
+            val fav = runCatching { VideoData.shelf().channels }.getOrNull()?.mapTo(HashSet()) { it.id } ?: return@launch
+            state.update { s -> s.copy(channels = s.channels.map { it.copy(favorite = it.id in fav) }) }
+        }
+    }
+
+    fun clear() { job?.cancel(); state.value = VideoSearchState() }
 
     fun forget(query: String) { viewModelScope.launch { VideoData.removeSearch(query); refresh() } }
 }
 
 @Composable
+private fun ChannelCard(c: ChannelItem, onFavorite: () -> Unit) {
+    val colors = MaterialTheme.pyusic
+    Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenMargin).padding(bottom = Dimens.Space12)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null) { VideoNav.open(c) }
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.Space12),
+        ) {
+            ChannelAvatar(c, 64.dp)
+            Column(Modifier.weight(1f)) {
+                Text(c.name, style = MaterialTheme.pyusicText.rowTitle, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (c.followers > 0) Text(stringResource(R.string.vd_followers, compact(c.followers)), style = MaterialTheme.pyusicText.rowSub, color = colors.dim)
+            }
+            Text(Glyphs.OPEN, style = MaterialTheme.pyusicText.body, color = colors.dim)
+        }
+        FavoriteButton(c.favorite, onFavorite)
+    }
+}
+
+@Composable
 fun VideoSearchScreen(modifier: Modifier = Modifier, vm: VideoSearchViewModel = viewModel()) {
-    val state by vm.state.collectAsStateWithLifecycle()
+    val s by vm.state.collectAsStateWithLifecycle()
     val searches by vm.searches.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
@@ -199,6 +259,8 @@ fun VideoSearchScreen(modifier: Modifier = Modifier, vm: VideoSearchViewModel = 
     fun submit(q: String = query) { query = q; focus.clearFocus(); keyboard?.hide(); vm.search(q) }
     val request by AppGraph.videoSearchRequest.collectAsStateWithLifecycle()
     LaunchedEffect(request) { request?.let { AppGraph.videoSearchRequest.value = null; submit(it) } }
+    LaunchedEffect(Unit) { vm.syncFavorites() }
+    LaunchedEffect(vm.list.isScrollInProgress) { if (vm.list.isScrollInProgress) { focus.clearFocus(); keyboard?.hide() } }
 
     Column(modifier.fillMaxSize()) {
         ScreenHeader(stringResource(R.string.sc_title)) { ModeSwitch() }
@@ -209,8 +271,8 @@ fun VideoSearchScreen(modifier: Modifier = Modifier, vm: VideoSearchViewModel = 
             onClear = { query = ""; vm.clear() },
         )
         Box(Modifier.padding(top = Dimens.Space8))
-        when (val s = state) {
-            VideoSearchState.Idle -> if (searches.isEmpty()) StatusView(StatusKind.Empty, stringResource(R.string.vd_search_idle))
+        when {
+            s.query.isEmpty() -> if (searches.isEmpty()) StatusView(StatusKind.Empty, stringResource(R.string.vd_search_idle))
             else LazyColumn {
                 item(key = "title") { SectionTitle(stringResource(R.string.sc_recent_panel)) }
                 items(searches, key = { it }) { q ->
@@ -232,14 +294,21 @@ fun VideoSearchScreen(modifier: Modifier = Modifier, vm: VideoSearchViewModel = 
                     TuiButton(stringResource(R.string.sc_history_clear), onClick = { vm.forget("") }, modifier = Modifier.padding(horizontal = Dimens.ScreenMargin, vertical = Dimens.Space8))
                 }
             }
-            VideoSearchState.Loading -> SkeletonList(5)
-            is VideoSearchState.Failed -> StatusView(
+            s.loading -> SkeletonList(5)
+            s.failed -> StatusView(
                 StatusKind.Error, stringResource(R.string.sc_error),
                 actionLabel = stringResource(R.string.sc_retry), onAction = { vm.search(s.query) },
             )
-            is VideoSearchState.Results ->
-                if (s.videos.isEmpty()) StatusView(StatusKind.Empty, stringResource(R.string.sc_no_results, s.query))
-                else LazyColumn(contentPadding = PaddingValues(bottom = Dimens.Space16)) { items(s.videos, key = { it.id }) { VideoRow(it) } }
+            s.videos.isEmpty() && s.channels.isEmpty() -> StatusView(StatusKind.Empty, stringResource(R.string.sc_no_results, s.query))
+            else -> LazyColumn(state = vm.list, contentPadding = PaddingValues(bottom = Dimens.Space16)) {
+                items(s.channels, key = { "c-${it.id}" }) { c -> ChannelCard(c) { vm.setFavorite(c, !c.favorite) } }
+                items(s.videos, key = { it.id }) { VideoCard(it) }
+                if (s.moreFailed) item(key = "more-failed") {
+                    Text(stringResource(R.string.sc_error), style = MaterialTheme.pyusicText.rowSub, color = colors.warning,
+                        modifier = Modifier.padding(horizontal = Dimens.ScreenMargin))
+                }
+                if (s.more) item(key = "more") { LoadMore(s.loadingMore) { vm.loadMore() } }
+            }
         }
     }
 }

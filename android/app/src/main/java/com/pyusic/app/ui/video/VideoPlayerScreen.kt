@@ -78,7 +78,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.ui.PlayerView
+import com.pyusic.app.AppGraph
 import com.pyusic.app.R
+import com.pyusic.app.video.ChannelItem
+import com.pyusic.app.video.VideoNav
 import com.pyusic.app.ui.components.PyusicSheet
 import com.pyusic.app.ui.components.formatTime
 import com.pyusic.app.ui.theme.Dimens
@@ -242,7 +245,24 @@ private fun Expanded(ui: VideoUi, item: VideoItem, fullscreen: Boolean, sheet: V
                 Column {
                     Text(item.title, style = MaterialTheme.pyusicText.rowTitle, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                    Text(item.channel, style = MaterialTheme.pyusicText.rowSub, color = colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val facts = videoFacts(item)
+                    if (facts.isNotEmpty()) Text(facts, style = MaterialTheme.pyusicText.rowSub, color = colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val open = item.channelId.isNotBlank()
+                    if (item.channel.isNotBlank()) Row(
+                        Modifier.heightIn(min = Dimens.MinTouch).let { m ->
+                            if (open) m.clickable(role = Role.Button, indication = rememberTuiIndication(), interactionSource = null) {
+                                VideoNav.open(ChannelItem(item.channelId, item.channel))
+                                AppGraph.setVideoMode(true)
+                                VideoEngine.expanded.value = false
+                            } else m
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.Space8),
+                    ) {
+                        Text(item.channel, style = MaterialTheme.pyusicText.body, color = if (open) colors.accent else colors.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false))
+                        if (open) Text(Glyphs.OPEN, style = MaterialTheme.pyusicText.body, color = colors.accent)
+                    }
                 }
                 SeekBar(ui)
                 Transport(ui)

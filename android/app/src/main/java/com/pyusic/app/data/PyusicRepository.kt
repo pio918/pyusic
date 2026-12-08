@@ -11,6 +11,8 @@ interface PyusicRepository {
     /** The queue and position saved by the playback service, or null on a first run. */
     suspend fun resume(): ResumeData?
     suspend fun search(query: String): Result<List<Track>>
+    /** The same search with more candidates than [asked]; returns them with the number to pass next time. */
+    suspend fun searchMore(query: String, asked: Int): Result<Pair<List<Track>, Int>>
     /** Albums and playlists matching the query; empty on any trouble. */
     suspend fun searchPlaylists(query: String): List<PlaylistHit>
     suspend fun searchOnline(): Boolean

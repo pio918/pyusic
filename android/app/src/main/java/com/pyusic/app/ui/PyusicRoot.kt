@@ -50,11 +50,13 @@ import com.pyusic.app.ui.player.MiniPlayer
 import com.pyusic.app.ui.player.NowPlayingScreen
 import com.pyusic.app.ui.playlist.PlaylistScreen
 import com.pyusic.app.ui.search.SearchScreen
+import com.pyusic.app.ui.video.ChannelScreen
 import com.pyusic.app.ui.video.VideoHomeScreen
 import com.pyusic.app.ui.video.VideoMiniPlayer
 import com.pyusic.app.ui.video.VideoPlayerScreen
 import com.pyusic.app.ui.video.VideoSearchScreen
 import com.pyusic.app.video.VideoEngine
+import com.pyusic.app.video.VideoNav
 import com.pyusic.app.ui.theme.pyusic
 
 /** App shell: tabs, persistent mini player, expandable Now Playing, snackbars. */
@@ -72,11 +74,14 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
     val running = dls.count { it.value == "queued" || it.value == "downloading" }
     val video by AppGraph.videoMode.collectAsStateWithLifecycle()
     val videoUi by VideoEngine.state.collectAsStateWithLifecycle()
+    val channel by VideoNav.channel.collectAsStateWithLifecycle()
+    // choosing a tab leaves the channel page that was open over it
+    val select: (Tab) -> Unit = { VideoNav.close(); app.selectTab(it) }
     // the video half has its own home and search; its library and downloads are not there yet
     val tabs = if (video) listOf(Tab.Home, Tab.Search, Tab.Settings) else Tab.entries
     LaunchedEffect(video, tab) { if (tab !in tabs) app.tab.value = Tab.Home }
     val videoSearch by AppGraph.videoSearchRequest.collectAsStateWithLifecycle()
-    LaunchedEffect(videoSearch) { if (videoSearch != null) app.tab.value = Tab.Search }
+    LaunchedEffect(videoSearch) { if (videoSearch != null) { VideoNav.close(); app.tab.value = Tab.Search } }
     // the bar above the navigation shows what is playing, otherwise what belongs to the half on screen
     val videoBar = videoUi.current != null && (videoUi.playing || (video && !state.isPlaying))
     val musicBar = !videoBar && (!video || state.isPlaying)
@@ -102,7 +107,7 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
     val win = com.pyusic.app.ui.adaptive.LocalWindowInfo.current
     Box(Modifier.fillMaxSize()) {
       Row(Modifier.fillMaxSize()) {
-        if (win.useRail) PyusicNavRail(tabs, tab, running, app::selectTab)      // wide or short windows: navigation on the side
+        if (win.useRail) PyusicNavRail(tabs, tab, running, select)      // wide or short windows: navigation on the side
         Scaffold(
             modifier = Modifier.weight(1f),
             containerColor = MaterialTheme.colorScheme.background,
@@ -112,13 +117,14 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
                 Column {
                     if (videoBar) Box(if (win.useRail) Modifier.navigationBarsPadding() else Modifier) { VideoMiniPlayer(videoUi) }
                     if (musicBar) MiniPlayer(state, player, onOpen = { app.nowPlayingOpen.value = true })
-                    if (!win.useRail) PyusicNavBar(tabs, tab, running, app::selectTab)
+                    if (!win.useRail) PyusicNavBar(tabs, tab, running, select)
                 }
             },
         ) { pad ->
           Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = com.pyusic.app.ui.adaptive.ContentMaxWidth).fillMaxSize()) {   // readable column on wide screens
-                when (tab) {
+                val openChannel = channel.takeIf { video }
+                if (openChannel != null) ChannelScreen(openChannel) else when (tab) {
                     Tab.Home -> if (video) VideoHomeScreen() else com.pyusic.app.ui.home.HomeScreen(app, onOpen = { app.detail.value = it; app.tab.value = Tab.Library })
                     Tab.Library -> {
                         val d = detail

@@ -169,6 +169,7 @@ fun SearchScreen(actions: TrackActions, onOpenPlaylist: (String, String) -> Unit
                                 onClick = { if (t.dead) actions.notify(ctx.getString(R.string.common_unavailable_named, t.title)) else actions.play(s.tracks, i) },
                             )
                         }
+                        if (s.more) item(key = "more") { com.pyusic.app.ui.video.LoadMore(s.loadingMore) { vm.loadMore() } }
                     }
                 }
         }

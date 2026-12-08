@@ -30,6 +30,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pyusic.app.AppGraph
 import com.pyusic.app.AppLanguage
 import com.pyusic.app.R
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import com.pyusic.app.video.VideoData
 import com.pyusic.app.ui.AppViewModel
 import com.pyusic.app.ui.components.TuiDialog
 import com.pyusic.app.ui.library.ScreenHeader
@@ -114,6 +119,17 @@ fun SettingsScreen(app: AppViewModel, modifier: Modifier = Modifier, vm: Setting
                     TuiRadioRow(streamMode == "auto", { app.setStreamMode("auto") }, stringResource(R.string.set_stream_auto), description = stringResource(R.string.set_stream_auto_desc))
                     TuiRadioRow(streamMode == "opus", { app.setStreamMode("opus") }, stringResource(R.string.set_stream_opus), description = stringResource(R.string.set_stream_opus_desc))
                     TuiRadioRow(streamMode == "hls", { app.setStreamMode("hls") }, stringResource(R.string.set_stream_hls), description = stringResource(R.string.set_stream_hls_desc))
+                }
+            }
+            TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_results)) {
+                var size by remember { mutableStateOf(0) }
+                val scope = rememberCoroutineScope()
+                LaunchedEffect(Unit) { size = runCatching { VideoData.shelf().pageSize }.getOrDefault(20) }
+                Column {
+                    Text(stringResource(R.string.set_results_desc), style = MaterialTheme.pyusicText.rowSub, color = colors.dim, modifier = Modifier.padding(horizontal = Dimens.Space8, vertical = Dimens.Space4))
+                    listOf(10, 20, 30, 50).forEach { n ->
+                        TuiRadioRow(size == n, { size = n; scope.launch { VideoData.setPageSize(n) } }, stringResource(R.string.set_results_count, n))
+                    }
                 }
             }
             TuiPanel(Modifier.fillMaxWidth(), title = stringResource(R.string.set_panel_ytdlp)) {

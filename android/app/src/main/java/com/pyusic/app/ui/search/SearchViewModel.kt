@@ -17,11 +17,16 @@ import kotlinx.coroutines.launch
 sealed interface SearchState {
     data object Idle : SearchState
     data object Loading : SearchState
-    data class Results(val query: String, val tracks: List<Track>, val albums: List<PlaylistHit> = emptyList()) : SearchState
+    data class Results(
+        val query: String, val tracks: List<Track>, val albums: List<PlaylistHit> = emptyList(),
+        val asked: Int = FIRST_CANDIDATES, val more: Boolean = true, val loadingMore: Boolean = false,
+    ) : SearchState
     data class Error(val query: String, val message: String, val offline: Boolean = false) : SearchState
 }
 
 private const val MAX_HISTORY = 20
+private const val FIRST_CANDIDATES = 30
+private const val MAX_CANDIDATES = 150
 
 class SearchViewModel : ViewModel() {
     private val repo = AppGraph.repository
@@ -64,6 +69,24 @@ class SearchViewModel : ViewModel() {
                     (_state.value as? SearchState.Results)?.let { cur -> if (cur.query == q) _state.value = cur.copy(albums = a) }
                 }
                 .onFailure { _state.value = SearchState.Error(q, it.message ?: AppGraph.string(R.string.common_network_error), offline = !online()) }
+        }
+    }
+
+    /** Appends the songs a wider search finds; what is already on screen keeps its place. */
+    fun loadMore() {
+        val s = _state.value as? SearchState.Results ?: return
+        if (s.loadingMore || !s.more) return
+        _state.value = s.copy(loadingMore = true)
+        viewModelScope.launch {
+            val found = repo.searchMore(s.query, s.asked).getOrNull()
+            val now = _state.value as? SearchState.Results ?: return@launch
+            if (now.query != s.query) return@launch
+            _state.value = if (found == null) now.copy(loadingMore = false) else {
+                val (tracks, asked) = found
+                val seen = now.tracks.mapTo(HashSet()) { it.id }
+                val new = tracks.filterNot { it.id in seen }
+                now.copy(tracks = now.tracks + new, asked = asked, more = new.isNotEmpty() && asked < MAX_CANDIDATES, loadingMore = false)
+            }
         }
     }
 

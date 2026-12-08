@@ -158,6 +158,9 @@ object VideoEngine {
                 val known = item.copy(
                     title = stream.title.ifBlank { item.title }, channel = stream.channel.ifBlank { item.channel },
                     durationSec = if (stream.durationSec > 0) stream.durationSec else item.durationSec,
+                    channelId = stream.channelId.ifBlank { item.channelId },
+                    published = if (stream.published > 0) stream.published else item.published,
+                    views = if (stream.views > 0) stream.views else item.views,
                 )
                 val p = playerFor(AppGraph.appContext)
                 state.update {

@@ -31,4 +31,36 @@
     <string name="vd_audio_only_desc">Senza immagine: molti meno dati.</string>
     <string name="vd_always_channel">Sempre per %1$s</string>
     <string name="vd_stop">Chiudi il video</string>
+    <string name="vd_today">oggi</string>
+    <string name="vd_live">IN DIRETTA</string>
+    <string name="vd_in_favorites">Nei preferiti</string>
+    <string name="vd_add_favorite">Aggiungi ai preferiti</string>
+    <string name="vd_load_more">Carica altri</string>
+    <string name="vd_favorite_channels">Canali preferiti</string>
+    <string name="vd_new_from_channels">Novità dai tuoi canali</string>
+    <string name="vd_refresh">Aggiorna</string>
+    <string name="vd_feed_failed">Impossibile aggiornare i canali.</string>
+    <string name="vd_followers">%1$s iscritti</string>
+    <string name="vd_latest">Ultimi video</string>
+    <string name="vd_channel_failed">Impossibile aprire questo canale.</string>
+    <string name="vd_channel_empty">Questo canale non ha video da mostrare.</string>
+    <string name="set_panel_results">Risultati per pagina</string>
+    <string name="set_results_desc">Video mostrati per volta, e brani aggiunti da Carica altri.</string>
+    <string name="set_results_count">%1$d per pagina</string>
+    <plurals name="vd_days_ago">
+        <item quantity="one">%1$d giorno fa</item>
+        <item quantity="other">%1$d giorni fa</item>
+    </plurals>
+    <plurals name="vd_weeks_ago">
+        <item quantity="one">%1$d settimana fa</item>
+        <item quantity="other">%1$d settimane fa</item>
+    </plurals>
+    <plurals name="vd_months_ago">
+        <item quantity="one">%1$d mese fa</item>
+        <item quantity="other">%1$d mesi fa</item>
+    </plurals>
+    <plurals name="vd_years_ago">
+        <item quantity="one">%1$d anno fa</item>
+        <item quantity="other">%1$d anni fa</item>
+    </plurals>
 </resources>
