@@ -258,3 +258,14 @@ Piano della sezione in `ROADMAP-MOBILE.md` ("Sezione Video").
 - **Non ancora provato:** schermo spento e uscita dall'app (servono il servizio multimediale), schermo intero, salti nel video,
   rete mobile, sessioni lunghe, dirette, video doppiati in più lingue, altri telefoni.
 - Mi 9T: `adb install` e i tocchi simulati sono bloccati da MIUI: l'APK va copiato in Download e installato a mano.
+
+## Video: sezione nell'app (2026-12-08, branch `feature/video-prototype`)
+
+- `pyusic/core/videolib.py` (`video.json`, separato dalla musica), `android/.../video/` (motore e `VideoService`, sessione e notifica
+  propri), `android/.../ui/video/`. La build `videoproto` è l'app completa col nome "Pyusic Video" e id separato.
+- **Provato su Mi 9T:** riproduzione, ripresa della posizione, qualità e menu, "Solo audio", uscita dall'app (immagine spenta, audio
+  e notifica attivi), schermo intero, una sola cosa che suona (musica/video nei due sensi), stili Pure, Soft e Classico.
+- **Comandi di prova (solo build debug):** `--es mode video`, `--es video <id>`, `--es vsearch testo` (parole singole o tra apici),
+  `--ei vquality`, `--ez vaudio`, `--ez vfull`, `--ez vexpand`, `--es vsheet quality|speed|none`. I gesti vanno provati a mano.
+- **Non ancora provato:** schermo spento a lungo, rete mobile, dirette, video verticali, video doppiati, testi in italiano, 320 dp.
+- Prossimi passi in `ROADMAP-MOBILE.md`.

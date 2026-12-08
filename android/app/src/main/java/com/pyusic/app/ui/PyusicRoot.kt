@@ -75,6 +75,8 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
     // the video half has its own home and search; its library and downloads are not there yet
     val tabs = if (video) listOf(Tab.Home, Tab.Search, Tab.Settings) else Tab.entries
     LaunchedEffect(video, tab) { if (tab !in tabs) app.tab.value = Tab.Home }
+    val videoSearch by AppGraph.videoSearchRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(videoSearch) { if (videoSearch != null) app.tab.value = Tab.Search }
     // the bar above the navigation shows what is playing, otherwise what belongs to the half on screen
     val videoBar = videoUi.current != null && (videoUi.playing || (video && !state.isPlaying))
     val musicBar = !videoBar && (!video || state.isPlaying)

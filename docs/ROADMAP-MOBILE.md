@@ -201,3 +201,23 @@ Una sezione separata dalla musica, che funziona più o meno allo stesso modo.
 
 Ordine: 1. prototipo (flussi sul telefono, "Solo audio" scarica solo l'audio) · 2. selettore, ricerca, player · 3. Library e
 canali · 4. statistiche · 5. TUI.
+
+### Stato al 2026-12-08 e prossimi passi (idee dell'utente dopo la prima prova)
+
+**Fatto (passo 2):** selettore, Home e Cerca video, player con qualità, velocità, schermo intero, "Solo audio", ripresa, audio a
+schermo spento, swipe giù per ridurre e su per riaprire, tre stili.
+
+**Passo 3 — Ricerca video diversa da quella delle canzoni**
+- Ogni risultato con **data di pubblicazione** (oltre a durata, visualizzazioni, canale). Provato: yt-dlp la dà in elenco con
+  `youtubetab:approximate_date`; per i video vecchi è approssimata, quindi mostrarla come "1 anno fa".
+- **Schermata del canale**, come su YouTube: gli ultimi 20 video e un pulsante "Carica altri". Il canale si apre dal risultato e dal
+  player. Provato: l'elenco `/videos` del canale si legge, con le date.
+- Numero di video per pagina: 20 è un valore di partenza, eventualmente **regolabile nelle Impostazioni**.
+- Il pulsante "Carica altri" anche nella **ricerca delle canzoni**.
+
+**Passo 4 — Canali preferiti**
+- Si aggiunge un canale ai preferiti dalla sua schermata (solo nell'app, senza account YouTube).
+- La **Home video** mostra gli ultimi video pubblicati dai canali seguiti, sotto "Continua a guardare".
+- Da decidere: ogni quanto aggiornare l'elenco (all'apertura, con una cache), e quanti video per canale.
+
+**Passo 5 — Library video** (video salvati, playlist) · **6 — Statistiche video** · **7 — Video nel backup** · **8 — TUI**.

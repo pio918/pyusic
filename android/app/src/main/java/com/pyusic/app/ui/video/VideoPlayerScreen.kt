@@ -5,6 +5,27 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import com.pyusic.app.ui.components.rememberReduceMotion
+import com.pyusic.app.video.VideoItem
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -98,7 +119,7 @@ private fun Picture(ui: VideoUi, modifier: Modifier) {
             update = { it.player = player; it.keepScreenOn = ui.playing },
             onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),
-        ) else {
+        ).also { Box(Modifier.fillMaxSize().pointerInput(Unit) {}) } else {
             VideoThumbnail(item, Modifier.fillMaxSize(), showDuration = false)
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)))
         }
@@ -156,7 +177,6 @@ private fun qualityLabel(ui: VideoUi): String = when {
 }
 
 /** The expanded player, over the whole app. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VideoPlayerScreen() {
     val ui by VideoEngine.state.collectAsStateWithLifecycle()
@@ -165,11 +185,47 @@ fun VideoPlayerScreen() {
     val sheet by VideoEngine.sheet.collectAsStateWithLifecycle()
     val item = ui.current
     FullscreenEffect(expanded && fullscreen && item != null)
-    if (!expanded || item == null) return
+    val reduce = rememberReduceMotion()
+    // same movement as the music player: up from the bottom, and back down
+    AnimatedVisibility(
+        visible = expanded && item != null,
+        enter = if (reduce) fadeIn(tween(200)) else slideInVertically(tween(300, easing = FastOutSlowInEasing)) { it },
+        exit = if (reduce) fadeOut(tween(200)) else slideOutVertically(tween(300, easing = FastOutSlowInEasing)) { it },
+    ) {
+        if (item != null) Expanded(ui, item, fullscreen, sheet, reduce)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Expanded(ui: VideoUi, item: VideoItem, fullscreen: Boolean, sheet: VideoSheet?, reduce: Boolean) {
     BackHandler { if (VideoEngine.fullscreen.value) VideoEngine.fullscreen.value = false else VideoEngine.expanded.value = false }
     val colors = MaterialTheme.pyusic
-    Box(Modifier.fillMaxSize().clickable(indication = null, interactionSource = null, onClick = {})) {   // nothing below gets taps
-        if (fullscreen) Fullscreen(ui) else Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding()) {
+    // dragging down follows the finger; on release it slides the rest of the way out and collapses, or springs back
+    val dragY = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val closeAt = with(LocalDensity.current) { 120.dp.toPx() }
+    val screenPx = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    val swipeDown = Modifier.draggable(
+        orientation = Orientation.Vertical,
+        state = rememberDraggableState { d -> scope.launch { dragY.snapTo((dragY.value + d).coerceAtLeast(0f)) } },
+        onDragStopped = { velocity ->
+            scope.launch {
+                if (dragY.value > closeAt || velocity > 1800f) {
+                    dragY.animateTo(screenPx, tween(if (reduce) 0 else 140))
+                    VideoEngine.expanded.value = false
+                } else dragY.animateTo(0f, tween(if (reduce) 0 else 160))
+            }
+        },
+    )
+    Box(
+        Modifier.fillMaxSize().offset { IntOffset(0, dragY.value.roundToInt()) }
+            .clickable(indication = null, interactionSource = null, onClick = {}),   // nothing below gets taps
+    ) {
+        val scroll = rememberScrollState()
+        if (fullscreen) Fullscreen(ui) else Column(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().then(swipeDown),
+        ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TuiGlyphButton(Glyphs.COLLAPSE, stringResource(R.string.cd_collapse), onClick = { VideoEngine.expanded.value = false })
                 Box(Modifier.weight(1f))
@@ -180,7 +236,7 @@ fun VideoPlayerScreen() {
                 Picture(ui, Modifier.widthIn(max = 640.dp).fillMaxWidth().aspectRatio(ui.aspect.coerceIn(1.4f, 2.4f)))
             }
             Column(
-                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.Space16, vertical = Dimens.Space12),
+                Modifier.fillMaxWidth().weight(1f).verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(horizontal = Dimens.Space16, vertical = Dimens.Space12),
                 verticalArrangement = Arrangement.spacedBy(Dimens.Space12),
             ) {
                 Column {
@@ -328,8 +384,16 @@ fun VideoMiniPlayer(ui: VideoUi) {
     val colors = MaterialTheme.pyusic
     val classic = isClassicStyle()
     val shape = pyusicShape(if (classic) 16.dp else 10.dp)
+    var lifted by remember { mutableFloatStateOf(0f) }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = if (classic || isSoftStyle()) 8.dp else 0.dp)
+        Modifier.fillMaxWidth()
+            .draggable(
+                orientation = Orientation.Vertical,
+                state = rememberDraggableState { d -> lifted += d },
+                onDragStarted = { lifted = 0f },
+                onDragStopped = { velocity -> if (lifted < -40f || velocity < -900f) VideoEngine.expanded.value = true },
+            )
+            .padding(horizontal = if (classic || isSoftStyle()) 8.dp else 0.dp)
             .background(colors.panel, shape).let { if (classic) it else it.border(Dimens.Border, colors.frame, shape) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
