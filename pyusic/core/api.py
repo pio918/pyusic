@@ -17,6 +17,7 @@ from . import genres as gn
 from . import localplaylist as lp
 from . import spotify as sp
 from . import stats as st
+from . import video as vd
 from . import youtube as yt
 from . import ytdlp_api
 from . import ytdlp_update
@@ -185,6 +186,16 @@ def resolve(track_id: str, mode: str = "auto") -> str:
 
 def forget_stream(track_id: str) -> None:
     _cache.drop(track_id)
+
+
+def video_resolve(video_id: str) -> str:
+    """The video to play: {url (HLS master), user_agent, heights, title, channel, duration}."""
+    try:
+        v = _run(vd.resolve(video_id))
+    except YtError as e:
+        return _err(e)
+    return _ok(url=v.master_url, user_agent=v.user_agent, heights=v.heights, title=v.title,
+               channel=v.channel, duration=v.duration)
 
 
 # ---- library ----
