@@ -55,6 +55,7 @@ object AppGraph {
 
     /** A video search asked from outside the screen (debug builds). */
     val videoSearchRequest = MutableStateFlow<String?>(null)
+    val tabRequest = MutableStateFlow<String?>(null)      // debug intents only
 
     /** Bumped after a backup import so screens that cache the library reload it. */
     val libraryReloads = MutableStateFlow(0)

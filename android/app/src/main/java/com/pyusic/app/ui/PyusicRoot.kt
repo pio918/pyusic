@@ -82,6 +82,11 @@ fun PyusicRoot(app: AppViewModel = viewModel()) {
     LaunchedEffect(video, tab) { if (tab !in tabs) app.tab.value = Tab.Home }
     val videoSearch by AppGraph.videoSearchRequest.collectAsStateWithLifecycle()
     LaunchedEffect(videoSearch) { if (videoSearch != null) { VideoNav.close(); app.tab.value = Tab.Search } }
+    val tabRequest by AppGraph.tabRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(tabRequest) {
+        Tab.entries.firstOrNull { it.name.equals(tabRequest, true) }?.let { select(it) }
+        AppGraph.tabRequest.value = null
+    }
     // the bar above the navigation shows what is playing, otherwise what belongs to the half on screen
     val videoBar = videoUi.current != null && (videoUi.playing || (video && !state.isPlaying))
     val musicBar = !videoBar && (!video || state.isPlaying)

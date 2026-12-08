@@ -178,8 +178,8 @@ class VideoSearchViewModel : ViewModel() {
         if (q.isEmpty()) return
         job?.cancel()
         state.value = VideoSearchState(q, loading = true)
+        list.requestScrollToItem(0)      // never wait for it: the list is not on screen while loading
         job = viewModelScope.launch {
-            list.scrollToItem(0)
             try {
                 val p = VideoData.search(q)
                 state.value = VideoSearchState(q, videos = p.videos, channels = p.channels, more = p.more, next = p.next)

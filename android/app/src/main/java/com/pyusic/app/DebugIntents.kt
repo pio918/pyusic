@@ -1,6 +1,9 @@
 package com.pyusic.app
 
+import com.pyusic.app.video.ChannelItem
+import com.pyusic.app.video.VideoData
 import com.pyusic.app.video.VideoEngine
+import com.pyusic.app.video.VideoNav
 import com.pyusic.app.video.VideoItem
 import com.pyusic.app.video.VideoSheet
 import android.content.Intent
@@ -37,9 +40,20 @@ object DebugIntents {
             Log.i("PYUSIC", "ytdlp status: " + AppGraph.repository.ytdlpStatus())
         }
         // video section: --es mode video|music, --es vsearch "text", --es video <id>, --ei vquality 720 (0 = auto),
-        // --ez vaudio true, --ez vfull true, --es vsheet quality|speed|none, --ez vexpand false
+        // --ez vaudio true, --ez vfull true, --es vsheet quality|speed|none, --ez vexpand false,
+        // --es channel <UC id> (with --ez vfav true|false to mark it), --es channel none, --es tab home|search|settings
         intent.getStringExtra("mode")?.let { AppGraph.setVideoMode(it == "video") }
         intent.getStringExtra("vsearch")?.let { AppGraph.setVideoMode(true); AppGraph.videoSearchRequest.value = it }
+        intent.getStringExtra("tab")?.let { AppGraph.tabRequest.value = it }
+        intent.getStringExtra("channel")?.let { id ->
+            if (id == "none") VideoNav.close()
+            else if (!intent.hasExtra("vfav")) { AppGraph.setVideoMode(true); VideoNav.open(ChannelItem(id, "")) }
+            else CoroutineScope(Dispatchers.Main).launch {
+                runCatching { VideoData.channel(id).channel!!.also { VideoData.setFavorite(it, intent.getBooleanExtra("vfav", true)) } }
+                    .onSuccess { Log.i("PYUSIC", "favorite ${it.name} -> ${intent.getBooleanExtra("vfav", true)}"); VideoEngine.shelfChanges.value++ }
+                    .onFailure { Log.i("PYUSIC", "favorite failed: ${it.message}") }
+            }
+        }
         intent.getStringExtra("video")?.let { AppGraph.setVideoMode(true); VideoEngine.play(VideoItem(it, it)) }
         if (intent.hasExtra("vquality")) VideoEngine.setQuality(intent.getIntExtra("vquality", 0))
         if (intent.hasExtra("vaudio")) VideoEngine.setAudioOnly(intent.getBooleanExtra("vaudio", false))
